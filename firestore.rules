@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function owner() { return signed() && request.auth.token.email == 'mostafamosy40@gmail.com'; }
+    function hasRole() { return signed() && exists(/databases/$(database)/documents/roles/$(request.auth.uid)); }
+    function r() { return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data; }
+    function isAdmin() { return owner() || (hasRole() && r().role == 'admin'); }
+    function isRole(x) { return hasRole() && r().role == x; }
+    function canRead() { return owner() || hasRole(); }
+    function mine(id) { return id.matches('u' + request.auth.uid + '_.*') || id.matches('.*_u' + request.auth.uid); }
+
+    match /roles/{u} {
+      allow read: if signed() && (request.auth.uid == u || isAdmin());
+      allow write: if isAdmin();
+    }
+    match /app/{d} {
+      allow read: if canRead();
+      allow write: if isAdmin()
+        || ((isRole('rep') || isRole('col')) && d in ['doctors', 'customers', 'complexes', 'templates'])
+        || (isRole('col') && d == 'coll');
+    }
+    match /lines/{d} { allow read: if canRead(); allow write: if isAdmin(); }
+    match /fill/{d} { allow read: if canRead(); allow write: if isAdmin() || (isRole('rep') && mine(d)); }
+    match /ev/{d} { allow read: if canRead(); allow write: if isAdmin() || (isRole('col') && mine(d)); }
+    match /fc/{d} { allow read: if canRead(); allow write: if isAdmin() || (isRole('col') && mine(d)); }
+  }
+}
