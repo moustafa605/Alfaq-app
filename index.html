@@ -777,9 +777,12 @@ function guessSampleRegs(name){
 }
 function secImp(el){
   const file=h('input',{type:'file',accept:'.xls,.xlsx,.csv'});const out=h('div');
+  const freg=h('select',{},h('option',{value:''},'— ملف فيه كذا منطقة (هوزّع العملاء بإيدي) —'),regions().map(r=>h('option',{value:r.id},'ملف منطقة '+r.name)));
   el.append(h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:manualInvoice},'+ فاتورة يدوي (للتجربة)'));
   el.append(h('div',{class:'card'},h('b',{},'ارفع تقرير المبيعات الشهرية من السيستم'),
-    h('div',{class:'note'},'نفس شكل ملف شهر 11. أي فاتورة اتستوردت قبل كده بتتجاهل، فعادي ترفع نفس الملف تاني أو ملف فيه شهرين.'),file,out));
+    h('div',{class:'note'},'نفس شكل ملف شهر 11. أي فاتورة اتستوردت قبل كده بتتجاهل، فعادي ترفع نفس الملف تاني أو ملف فيه شهرين.'),
+    h('label',{class:'fl'},'1) الملف ده لأنهي منطقة؟'),freg,h('div',{class:'note'},'لو اخترت منطقة، كل عميل في الملف لسه مالوش منطقة هيتحط عليها لوحده.'),
+    h('label',{class:'fl'},'2) اختار الملف'),file,out));
   file.addEventListener('change',async()=>{
     const f=file.files[0];if(!f)return;out.textContent='بقرأ الملف...';
     try{await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
@@ -801,9 +804,10 @@ function secImp(el){
         h('div',{class:'btns'},h('button',{class:'btn pri'+(fresh.length?'':' dis'),onclick:()=>{
           newP.forEach(p=>{const l=fresh.find(x=>x.p===p);S.products.push({k:p,n:l.pn,vat:l.tx!==0,costs:[]})});
           newC.forEach(c=>{const l=fresh.find(x=>x.c===c);S.customers[c]=isSample(l)?{n:l.cn,regs:guessSampleRegs(l.cn)}:{n:l.cn,cx:'',reg:''}});
+          let nAssigned=0;if(freg.value){[...new Set(parsed.filter(l=>!isSample(l)).map(l=>l.c))].forEach(c=>{const cu=S.customers[c];if(cu&&!custReg(c)){S.customers[c]=Object.assign({},cu,{reg:freg.value});nAssigned++}})}
           addLines(fresh.map(l=>Object.assign({id:uid()},l)));
           saveProducts();saveCust();ui.month=ms[ms.length-1];ui.sec=newC.some(c=>!S.customers[c].reg&&!S.customers[c].regs)?'cust':'fill';render();
-          toast('اتستورد '+fresh.length+' سطر ✓');}},'استورد '+fresh.length+' سطر')));
+          toast('اتستورد '+fresh.length+' سطر ✓'+(nAssigned?' — واتحط '+nAssigned+' عميل على '+regName(freg.value):''));}},'استورد '+fresh.length+' سطر')));
       if(newP.length)out.append(h('div',{class:'note'},newP.length+' صنف جديد هيتضاف — حط تكلفتهم من "الإدارة ← الأصناف".'));
       if(newC.length)out.append(h('div',{class:'note'},newC.length+' عميل جديد — بعد الاستيراد حدد كل عميل تبع أنهي مجمع عشان يوصل لمندوب منطقته.'));
     }catch(e){out.textContent='';out.append(h('div',{class:'sample',style:'color:var(--bad)'},'تعذر قراءة الملف: '+e.message))}
@@ -832,10 +836,13 @@ function secCust(el){
   const cs=Object.entries(S.customers).filter(([c,v])=>!/عينات/.test(v.n||''));
   const sm=Object.entries(S.customers).filter(([c,v])=>/عينات/.test(v.n||''));
   const cnt={};S.lines.forEach(l=>{cnt[l.c]=cnt[l.c]||new Set();cnt[l.c].add(l.inv)});
-  const un=cs.filter(([c])=>!custReg(c));
+  const empty=cs.filter(([c])=>!cnt[c]);
+  const un=cs.filter(([c])=>!custReg(c)&&cnt[c]);
   el.append(h('div',{class:'note'},'كل عميل بيتحدد منطقته مرة واحدة بس، وبعدها كل فواتيره في أي ملف جاي بتروح لمندوب المنطقة دي على طول.'));
   el.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v '+(un.length?'neg':'pos')},un.length),h('div',{class:'l'},'عميل لسه من غير منطقة')),
     h('div',{class:'kpi'},h('div',{class:'v'},cs.length-un.length),h('div',{class:'l'},'عميل متوزع'))));
+  if(empty.length&&isAdmin())el.append(h('div',{class:'card'},h('b',{},empty.length+' عميل مالهمش أي فواتير دلوقتي'),h('div',{class:'mute'},'دول جايين من ملف اتمسح. لو مش محتاجهم امسحهم، ولو رفعت فواتيرهم تاني هيرجعوا لوحدهم.'),
+    h('div',{class:'btns'},twoStep('امسح العملاء اللي مالهمش فواتير',()=>{empty.forEach(([c])=>delete S.customers[c]);saveCust();render();toast('اتمسحوا ✓')}))));
   if(un.length){
     const sug=un.filter(([c,v])=>guessRegion(v.n));
     el.append(h('h3',{},'وزّع العملاء الجداد'));
