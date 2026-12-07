@@ -141,6 +141,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .fp{overflow-x:hidden}.fpb{width:100%}
 .mnav b{text-align:center;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}
 .printbox{max-width:none}
+.seg.scroll{flex-wrap:wrap;overflow:visible}
 .hdr{display:flex;align-items:flex-start;gap:10px}.acct{border:1px solid var(--line);background:var(--card);border-radius:99px;width:44px;height:44px;font-size:20px;cursor:pointer;flex:none;margin-top:4px}
 </style>
 </head>
@@ -460,7 +461,7 @@ function overlay(title,sub,body,foot){
   const pg=h('div',{class:'fp',style:'z-index:'+(++zTop)});
   const close=()=>{pg.remove();if(!document.querySelector('.fp'))document.body.style.overflow=''};
   pg.append(h('div',{class:'fptop'},navBtns(close),h('div',{class:'grow'},h('div',{class:'fpt'},title),sub&&h('div',{class:'mute'},sub))),
-    h('div',{class:'fpb'},body),foot&&h('div',{class:'fpf'},foot));
+    h('div',{class:'fpb'},body));if(foot)pg.append(h('div',{class:'fpf'},foot));
   document.body.append(pg);document.body.style.overflow='hidden';pg.scrollTop=0;return close;
 }
 function sheet(content){
@@ -1291,7 +1292,7 @@ function collSettings(el){
     h('label',{},'إيميل المدير (للتنبيهات)'),h('input',{type:'email',value:cfg.mgr,onchange:e=>{cfg.mgr=e.target.value.trim();save()}}),
     h('label',{},'صيغة رسالة التنبيه'),h('textarea',{onchange:e=>{cfg.tpl=e.target.value;save()}},cfg.tpl||DEF_ALERT),
     h('div',{class:'note'},'تقدر تستخدم: {العميل} {الرصيد} {المتأخر} {الأيام} {الحالة} {السبب} {المندوب}')));
-  el.append(h('h3',{},'مناديب التحصيل'),h('div',{class:'note'},'مندوب التحصيل بيفتح نفس اللينك ويبعت طلب، وإنت تربطه من "الإدارة ← المناطق والمناديب". بيشوف عملاءه بس، ويقدر يضيف ويشيل عملاء ويكتب الفوركاست ويسجل التحصيل.'));
+  el.append(h('h3',{},'مناديب التحصيل'),h('div',{class:'note'},'الأسهل: اعمل حساب لمندوب التحصيل من "الإدارة ← المناطق والمناديب ← + حساب جديد" واختار "+ مندوب تحصيل جديد" — هيتعمل هنا لوحده. أو اعمله هنا الأول وبعدين اعمله حساب.'));
   cfg.list.forEach(x=>el.append(h('div',{class:'card'},h('div',{class:'row',onclick:()=>colForm(x)},h('div',{class:'grow'},h('b',{},x.name),h('div',{class:'mute'},((x.regs||[]).map(regName).join('، ')||'من غير منطقة')+((x.custs||[]).length?' + '+x.custs.length+' عميل':'')+(x.phone?' • '+x.phone:''))),h('span',{class:'badge'+((x.uids||[]).length?'':' late')},(x.uids||[]).length?'ليه حساب ✓':'مفيش حساب')),
     h('button',{class:'btn',style:'width:100%;margin-top:8px',onclick:()=>{ui.as='col:'+x.id;ui.tab='coll';ui.csec=null;resolveRole();window.scrollTo(0,0);render()}},'👁️ عاين التطبيق زي المندوب ده'))));
   el.append(h('button',{class:'btn',style:'width:100%',onclick:()=>colForm()},'+ مندوب تحصيل'));
@@ -1593,7 +1594,7 @@ function roleDesc(r){if(!r)return'';if(r.role==='rep')return 'مندوب دعا�
 function roleSelect(val){return h('select',{value:val||''},h('option',{value:''},'— اختار الصلاحية —'),
   h('optgroup',{label:'مندوب دعاية'},regions().map(r=>h('option',{value:'rep:'+r.id},'مندوب '+r.name))),
   h('optgroup',{label:'مندوب تحصيل'},collCfg().list.map(x=>h('option',{value:'col:'+x.id},x.name))),
-  h('option',{value:'view'},'الإدارة (عرض الإحصائيات والتحصيل فقط)'),h('option',{value:'admin'},'أدمن (كل حاجة)'))}
+  h('option',{value:'colnew'},'+ مندوب تحصيل جديد'),h('option',{value:'view'},'الإدارة (عرض الإحصائيات والتحصيل فقط)'),h('option',{value:'admin'},'أدمن (كل حاجة)'))}
 function roleFromSel(v,name,email){if(v.indexOf('rep:')===0)return{role:'rep',regs:[v.slice(4)],name,email};if(v.indexOf('col:')===0)return{role:'col',colId:v.slice(4),name,email};return{role:v,name,email}}
 function linkUi(uid,r){
   const a=cl(regions());a.forEach(x=>{x.uids=(x.uids||[]).filter(y=>y!==uid)});
@@ -1606,12 +1607,17 @@ function accountForm(uid0){
   const f={n:h('input',{value:r0.name||'',placeholder:'اسم المندوب'}),e:h('input',{type:'email',dir:'ltr',value:r0.email||'',placeholder:'email@example.com',disabled:!isNew}),
     p:h('input',{type:'text',dir:'ltr',placeholder:'8 خانات على الأقل'}),r:roleSelect(r0.role==='rep'?'rep:'+(r0.regs||[])[0]:r0.role==='col'?'col:'+r0.colId:r0.role)};
   const msg=h('div',{class:'note'});
+  const cr=regionSelect('',true),crWrap=h('div',{style:'display:none'},h('label',{},'منطقة مندوب التحصيل (كل عملاء المنطقة هيظهروا عنده)'),cr);
+  f.r.addEventListener('change',()=>{crWrap.style.display=f.r.value==='colnew'?'':'none'});
   const close=sheet(h('div',{},h('h2',{},isNew?'حساب جديد':'تعديل الحساب'),
     h('label',{},'الاسم'),f.n,h('label',{},'الإيميل'),f.e,isNew&&h('div',{},h('label',{},'باسورد مبدئي (المندوب يقدر يغيره بعد كده)'),f.p),
-    h('label',{},'الصلاحية'),f.r,msg,
+    h('label',{},'الصلاحية'),f.r,crWrap,msg,
     h('div',{class:'btns'},h('button',{class:'btn pri',onclick:async()=>{
       const name=f.n.value.trim(),email=f.e.value.trim().toLowerCase();if(!name||!email||!f.r.value){msg.textContent='كمّل الاسم والإيميل والصلاحية';return}
-      const role=roleFromSel(f.r.value,name,email);
+      let sel=f.r.value;
+      if(sel==='colnew'){if(!cr.value){msg.textContent='اختار منطقة مندوب التحصيل';return}
+        const cfg=cl(collCfg());const x={id:'c'+uid(),name,phone:'',regs:[cr.value],custs:[],uids:[]};cfg.list.push(x);S.coll=cfg;await DB.doc('app/coll').set(cfg);sel='col:'+x.id}
+      const role=roleFromSel(sel,name,email);
       try{let uid=uid0;
         if(isNew){if(f.p.value.length<8){msg.textContent='الباسورد 8 خانات على الأقل';return}msg.textContent='بيعمل الحساب...';
           const sec=firebase.apps.find(a=>a.name==='sec')||firebase.initializeApp(FB_CFG,'sec');
