@@ -258,7 +258,7 @@ const sampleRegs=c=>(S.customers[c]||{}).regs||[];
 const mineReg=reg=>!S.me.regs||S.me.regs.has(reg);
 const visibleLine=l=>isSample(l)?(!S.me.regs||sampleRegs(l.c).some(r=>S.me.regs.has(r))):mineReg(lineRegion(l));
 const myDoctors=()=>S.me.regs?S.doctors.filter(d=>S.me.regs.has(cxRegion(d.complex))):S.doctors;
-const complexes=()=>[...new Set(S.doctors.map(d=>d.complex).concat(Object.keys(S.complexes),Object.values(S.customers).map(c=>c.cx)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+const complexes=()=>[...new Set(S.doctors.map(d=>d.complex).concat(Object.values(S.customers).map(c=>c.cx)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
 const myComplexes=()=>complexes().filter(c=>!S.me.regs||S.me.regs.has(cxRegion(c)));
 function repName(){if(isRep())return S.me.name||S.settings.rep||'مندوبكم';return S.settings.rep||'مندوبكم'}
 
@@ -272,7 +272,14 @@ function dueInfo(d){
   return{due:false,over:-1,txt:ds===0?'اتبعتله النهاردة':'باقي '+(ev-ds)+' يوم'};
 }
 const buildMsg=(d,t)=>t.split('{الاسم}').join(d.name).split('{المندوب}').join(repName());
-const waLink=(d,m)=>'https://wa.me/'+String(d.phone||'').replace(/\D/g,'')+'?text='+encodeURIComponent(m);
+function normPhone(v){let p=String(v||'').replace(/\D/g,'');if(!p)return '';
+  if(p.startsWith('00'))p=p.slice(2);
+  if(p.startsWith('9660'))p='966'+p.slice(4);
+  if(/^05\d{8}$/.test(p))return '966'+p.slice(1);
+  if(/^5\d{8}$/.test(p))return '966'+p;
+  if(/^01\d{9}$/.test(p))return '20'+p.slice(1);
+  return p}
+const waLink=(d,m)=>'https://wa.me/'+normPhone(d.phone)+'?text='+encodeURIComponent(m);
 function mut(id,fn){const d=S.doctors.find(x=>x.id===id);if(d){fn(d);saveDoctors();render();}}
 /* ===== ملاحظات الزيارات والتذكيرات ===== */
 const pad2=pad;
@@ -477,7 +484,7 @@ function viewToday(el){
   if(!S.loaded){el.append(h('div',{class:'empty'},'بحمّل البيانات...'));return;}
   const docs=myDoctors();
   if(!docs.length){el.append(h('div',{class:'card'},h('b',{},'لسه مفيش دكاترة'),h('div',{class:'mute'},'ضيف دكاترتك من تبويب الدكاترة.'+(isRep()?' لازم المجمع يكون تبع منطقتك.':'')),
-    isAdmin()&&h('div',{class:'btns'},h('button',{class:'btn',onclick:seed},'حمّل قايمة تجريبية'))));return;}
+    ));return;}
   const t=today();
   const list=docs.map(d=>({d,i:dueInfo(d)}));
   const due=list.filter(x=>x.i.due&&!(x.d.snz&&t<x.d.snz)).sort((a,b)=>b.i.over-a.i.over||a.d.name.localeCompare(b.d.name,'ar'));
@@ -554,7 +561,7 @@ function docForm(d){
     inp('name','الاسم'),inp('complex','المجمع الطبي',{list:'cxs'}),h('datalist',{id:'cxs'},myComplexes().map(s=>h('option',{value:s}))),
     regWrap,
     inp('specialty','التخصص',{list:'specs'}),h('datalist',{id:'specs'},SPECS.map(s=>h('option',{value:s}))),
-    inp('phone','رقم الواتساب (دولي بدون +)',{inputmode:'numeric'}),inp('every','نفكّره كل كام يوم',{type:'number',min:1}),
+    inp('phone','رقم الواتساب (اكتبه عادي زي 05xxxxxxxx)',{inputmode:'tel',placeholder:'05xxxxxxxx'}),inp('every','نفكّره كل كام يوم',{type:'number',min:1}),
     h('label',{},'ملاحظات ثابتة عن الدكتور'),f.notes,
     !isNew&&h('div',{},h('h3',{},'ملاحظات الزيارات والتذكيرات'),h('button',{class:'btn',style:'width:100%',onclick:()=>{close();noteForm(d)}},'📝 ضيف ملاحظة / تذكير'),notesList(d)),
     h('div',{class:'btns'},
@@ -562,7 +569,7 @@ function docForm(d){
         const name=f.name.value.trim(),cx=f.complex.value.trim();if(!name){toast('اكتب الاسم');return}
         if(cx&&f.reg.value&&S.complexes[cx]!==f.reg.value&&(isAdmin()||!S.complexes[cx])){S.complexes[cx]=f.reg.value;saveCx()}
         if(isRep()&&cx&&!S.me.regs.has(cxRegion(cx))){toast('المجمع ده تبع منطقة تانية');return}
-        Object.assign(d,{name,complex:cx,specialty:f.specialty.value.trim(),phone:f.phone.value.replace(/\D/g,''),
+        Object.assign(d,{name,complex:cx,specialty:f.specialty.value.trim(),phone:normPhone(f.phone.value),
           every:Math.max(1,+f.every.value||3),notes:f.notes.value.trim()});
         if(isNew)S.doctors.unshift(d);saveDoctors();close();render();}},'حفظ'),
       !isNew&&twoStep('حذف',()=>{S.doctors=S.doctors.filter(x=>x.id!==d.id);saveDoctors();close();render()}))));
@@ -1263,7 +1270,7 @@ function collAlerts(el,LG){
   if(!A.length){el.append(h('div',{class:'empty'},'مفيش تنبيهات 👏'));return}
   A.forEach(a=>{const ta=h('textarea',{class:'small'},alertMsg(a));const x=a.x;
     const gm=()=>'https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(cfg.mgr||'')+'&su='+encodeURIComponent('تنبيه تحصيل — '+x.name)+'&body='+encodeURIComponent(ta.value);
-    const wa=()=>'https://wa.me/'+String((x.col&&x.col.phone)||'').replace(/\D/g,'')+'?text='+encodeURIComponent(ta.value);
+    const wa=()=>'https://wa.me/'+normPhone(x.col&&x.col.phone)+'?text='+encodeURIComponent(ta.value);
     const gl=h('a',{class:'btn',href:gm(),target:'_blank',rel:'noopener'},'✉️ إيميل'),wl=h('a',{class:'btn',href:wa(),target:'_blank',rel:'noopener'},'💬 واتساب');
     ta.addEventListener('input',()=>{gl.setAttribute('href',gm());wl.setAttribute('href',wa())});
     el.append(h('div',{class:'ccard',style:'border-right-color:'+LVL[x.lvl].c},h('div',{class:'row'},h('b',{class:'grow',onclick:()=>openStmt(x.c)},x.name),lvlBadge(x.lvl)),
@@ -1306,7 +1313,7 @@ function collSettings(el){
 }
 function colForm(x){
   const isNew=!x;x=x?cl(x):{id:'c'+uid(),name:'',phone:'',uids:[],custs:[]};
-  const f={n:h('input',{value:x.name}),p:h('input',{value:x.phone||'',inputmode:'numeric',placeholder:'9665xxxxxxxx'})};
+  const f={n:h('input',{value:x.name}),p:h('input',{value:x.phone||'',inputmode:'numeric',placeholder:'05xxxxxxxx'})};
   const rb=regions().map(r=>{const b=h('input',{type:'checkbox',checked:(x.regs||[]).includes(r.id)});return{r,b}});
   const regBoxes=h('div',{},rb.map(({r,b})=>h('label',{class:'ck'},b,r.name)));
   const close=sheet(h('div',{},h('h2',{},isNew?'مندوب تحصيل جديد':'تعديل'),h('label',{},'الاسم'),f.n,h('label',{},'رقم الواتساب'),f.p,
@@ -1314,7 +1321,7 @@ function colForm(x){
     h('label',{},'عملاء إضافيين من برّه منطقته'),h('div',{class:'mute'},(x.custs||[]).map(custName2).join('، ')||'—'),
     (x.uids||[]).length?h('div',{},h('label',{},'الحسابات المربوطة'),x.uids.map(id=>h('div',{class:'row'},h('span',{class:'grow'},(x.names||{})[id]||'مستخدم'),h('button',{class:'chip',onclick:()=>{x.uids=x.uids.filter(y=>y!==id)}},'فك الربط')))):null,
     h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{if(!f.n.value.trim()){toast('اكتب الاسم');return}
-      x.name=f.n.value.trim();x.phone=f.p.value.replace(/\D/g,'');x.regs=rb.filter(o=>o.b.checked).map(o=>o.r.id);const cfg=cl(collCfg());const i=cfg.list.findIndex(y=>y.id===x.id);if(i<0)cfg.list.push(x);else cfg.list[i]=x;S.coll=cfg;put('app/coll',cfg);close();render()}},'حفظ'),
+      x.name=f.n.value.trim();x.phone=normPhone(f.p.value);x.regs=rb.filter(o=>o.b.checked).map(o=>o.r.id);const cfg=cl(collCfg());const i=cfg.list.findIndex(y=>y.id===x.id);if(i<0)cfg.list.push(x);else cfg.list[i]=x;S.coll=cfg;put('app/coll',cfg);close();render()}},'حفظ'),
       !isNew&&twoStep('حذف',()=>{const cfg=cl(collCfg());cfg.list=cfg.list.filter(y=>y.id!==x.id);S.coll=cfg;put('app/coll',cfg);close();render()}))));
 }
 
@@ -1503,15 +1510,14 @@ function viewMsgs(el){
 }
 function secData(el){
   el.append(h('h3',{},'استيراد قايمة دكاترة'),h('div',{class:'note'},'سطر لكل دكتور بالترتيب: الاسم، المجمع، التخصص، الرقم، كل كام يوم.'));
-  const imp=h('textarea',{placeholder:'د. أحمد، مجمع بيشه الطبي، جلدية، 9665xxxxxxxx، 2'});
-  const parse=()=>imp.value.split(/\n/).map(l=>l.split(/\t|,|،/).map(s=>s.trim())).filter(c=>c[0]).map(c=>({id:uid(),name:c[0],complex:c[1]||'',specialty:c[2]||'',phone:(c[3]||'').replace(/\D/g,''),every:Math.max(1,+c[4]||3)}));
+  const imp=h('textarea',{placeholder:'د. أحمد، مجمع بيشه الطبي، جلدية، 0501234567، 2'});
+  const parse=()=>imp.value.split(/\n/).map(l=>l.split(/\t|,|،/).map(s=>s.trim())).filter(c=>c[0]).map(c=>({id:uid(),name:c[0],complex:c[1]||'',specialty:c[2]||'',phone:normPhone(c[3]),every:Math.max(1,+c[4]||3)}));
   el.append(h('div',{class:'card'},imp,h('div',{class:'btns'},
     h('button',{class:'btn pri',onclick:()=>{const a=parse();if(!a.length){toast('مفيش بيانات');return}S.doctors=a.concat(S.doctors);saveDoctors();render();toast('اتضافوا '+a.length)}},'أضف للقايمة'),
     twoStep('استبدل القايمة كلها',()=>{const a=parse();S.doctors=a;S.settings.sample=false;saveSettings();saveDoctors();render();toast('تم الاستبدال')}))));
   el.append(h('h3',{},'مسح'));
   el.append(h('div',{class:'card'},h('div',{class:'btns'},
-    twoStep('امسح كل الدكاترة',()=>{S.doctors=[];S.settings.sample=false;saveDoctors();saveSettings();render();toast('اتمسحوا')}),
-    h('button',{class:'btn',onclick:seed},'حمّل دكاترة تجريبيين'))));
+    twoStep('امسح كل الدكاترة',()=>{S.doctors=[];S.settings.sample=false;saveDoctors();saveSettings();render();toast('اتمسحوا')}))));
   el.append(h('div',{class:'card'},h('b',{},'تصفير كل البيانات'),h('div',{class:'note'},'بيمسح الدكاترة والعملاء والفواتير وبيانات المناديب والتحصيل وتكلفة الأصناف. المناطق والمناديب وأسماء الأصناف والرسائل بتفضل.'),
     h('div',{class:'btns'},twoStep('صفّر كل حاجة',wipeAll))));
 }
