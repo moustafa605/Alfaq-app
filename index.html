@@ -163,7 +163,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796725475';
+const APP_VER='1796726531';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1542,7 +1542,9 @@ function fqChat(c,mo){
       body.append(h('label',{class:'fl'},'نماذج سريعة'),h('div',{class:'chips'},FQ_TPL.map(t=>h('button',{class:'chip',onclick:()=>{ta.value=t}},t))),ta,
         h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:()=>{const t=ta.value.trim();if(!t){toast('اكتب الملاحظة');return}fqSend([c],mo,t,false,draw)}},'إرسال'))}
   };
-  draw();close=page('💬 Chat — '+custName2(c),'Forecast '+mlabel(mo)+(custReg(c)?' • '+regName(custReg(c)):''),body);
+  const foot=isAdmin()&&!isCol()?h('div',{class:'btns'},twoStep('🗑️ حذف المحادثة',()=>{const L=fqOf(c,mo);if(!L.length){close();return}
+    saveEvBatch(L.map(e=>Object.assign({},e,{del:true})));close();toast('تم حذف المحادثة')})):null;
+  draw();close=page('💬 Chat — '+custName2(c),'Forecast '+mlabel(mo)+(custReg(c)?' • '+regName(custReg(c)):''),body,foot);
   const prev=fqRefresh;fqRefresh=draw;const _c=close;close=()=>{fqRefresh=prev;_c();if(prev)prev();else render()};
 }
 /* صندوق الملاحظات: كل المحادثات في صفحة واحدة */
