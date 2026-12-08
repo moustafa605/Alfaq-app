@@ -145,6 +145,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .regcard{background:var(--card);border:1px solid var(--line);border-right:5px solid var(--pri);border-radius:14px;padding:12px 14px;margin:8px 0;cursor:pointer;line-height:1.8}
 .regtabs{display:flex;gap:8px;margin:8px 0;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}.regtabs button{flex:1;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px 6px;font:inherit;font-size:17px;font-weight:700;color:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}.regtabs button small{font-size:13px;font-weight:400;opacity:.75}.regtabs button.on{border-color:var(--pri);background:var(--pri);color:#fff}
 .odstrip{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.odstrip span{font-size:13.5px;border-radius:8px;padding:3px 8px}
+.fcrange{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-top:8px;font-size:14.5px;font-weight:600}
 .teamcard{background:var(--soft);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14.5px;line-height:1.7}
 .bulkbar{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 2px;border-bottom:1px solid var(--line)}
 .bulkbar select{flex:1}
@@ -160,7 +161,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796721233';
+const APP_VER='1796723510';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1497,7 +1498,16 @@ function addMyCust(after){
       if(!reg)setColCust(S.me.colId,code,true);close();render();toast('تمت إضافة عميل جديد ✓');if(after)after()}},'+ عميل جديد باسم "'+v+'"'))};
   q.addEventListener('input',draw);const close=sheet(h('div',{},h('h2',{},'إضافة عميل'),h('div',{class:'note'},'ابحث عن العميل، وإن لم يكن موجودًا يمكنك إضافته كعميل جديد.'),q,list));draw();
 }
+/* تقييم الـForecast مقابل المستحق */
+function fcRange(x,mo){const T=today(),toEnd=Math.max(0,dayNum(mEnd(mo))-dayNum(T));
+  const min=x.odAmt||0,max=(x.open||[]).reduce((a,o)=>a+(o.age+toEnd>x.terms?o.rem:0),0);return{min:R2(Math.min(min,x.bal>0?x.bal:min)),max:R2(Math.max(max,min))}}
+const FCR=[{t:'✅ يغطي المستحق بالكامل',c:'#fff',bg:'#17874a'},{t:'🟢 مناسب',c:'#17874a',bg:'#e3f4ea'},{t:'🟡 قريب من المطلوب',c:'#8a6d00',bg:'#fbf3c8'},
+  {t:'🟠 أقل من المطلوب',c:'#c25e00',bg:'#fde6cf'},{t:'🔴 قليل جدًا',c:'#fff',bg:'#c0392b'},{t:'🔴 غير مدرج',c:'#fff',bg:'#7b1010'},{t:'لا يوجد مستحق',c:'#555',bg:'#eceff1'}];
+function fcRate(r,f){f=+f||0;if(r.max<0.5)return 6;if(f>=r.max-0.5)return 0;if(r.min>0.5&&f>=r.min-0.5)return 1;
+  const base=r.min>0.5?r.min:r.max,p=f/base;if(!f)return 5;return p>=0.75?2:p>=0.4?3:4}
+const fcBadge=i=>h('span',{class:'lvl',style:'color:'+FCR[i].c+';background:'+FCR[i].bg},FCR[i].t);
 function collFc(el,LG){
+  const LG0=ledger();
   const mo=ui.fcm||today().slice(0,7);
   el.append(h('div',{class:'mnav'},h('button',{onclick:()=>{ui.fcm=shiftM(mo,1);render()}},'التالي ›'),h('b',{},'Forecast '+(ui.creg?regName(ui.creg)+' — ':'')+mlabel(mo)),h('button',{onclick:()=>{ui.fcm=shiftM(mo,-1);render()}},'‹ السابق')));
   const F=(S.fc||{})[mo]||{};const f0=mo+'-01',f1=mEnd(mo);
@@ -1505,11 +1515,21 @@ function collFc(el,LG){
   const fcT=cs.reduce((s,c)=>s+(+(F[c]||{}).amt||0),0),act=cs.reduce((s,c)=>s+paidIn(c,f0,f1),0);
   el.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(fcT)),h('div',{class:'l'},'المتوقع تحصيله')),h('div',{class:'kpi'},h('div',{class:'v pos'},fmt(act)),h('div',{class:'l'},'المحصَّل فعليًا ('+pct(act,fcT)+')'))));
   if(!isCol()&&isAdmin()){const cols=collCfg().list;
-    if(cols.length)el.append(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['المندوب','عملاء','المتوقع','المحصل','التحقيق'].map(t=>h('th',{},t)))),
+    if(cols.length)el.append(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['المندوب','عملاء','الحد الأدنى المطلوب','Forecast','التغطية','المحصل','التحقيق'].map(t=>h('th',{},t)))),
       h('tbody',{},cols.flatMap(x=>{const all=Object.keys(S.customers).filter(c=>!/عينات/.test(custName2(c))&&((x.custs||[]).includes(c)||(x.regs||[]).includes(custReg(c))));
         const rs=[...new Set(all.map(custReg))].filter(r=>!ui.creg||r===ui.creg);
-        return rs.map(r=>{const cc=all.filter(c=>custReg(c)===r);const a=cc.reduce((s,c)=>s+(+(F[c]||{}).amt||0),0),b=cc.reduce((s,c)=>s+paidIn(c,f0,f1),0);
-          return h('tr',{onclick:()=>{ui.creg=r;render()}},h('td',{},x.name+(r?' — '+regName(r):'')),h('td',{},cc.length),h('td',{class:'n'},fmt(a)),h('td',{class:'n'},fmt(b)),h('td',{},pct(b,a)))})})))))}
+        return rs.map(r=>{const cc=all.filter(c=>custReg(c)===r);const a=cc.reduce((s,c)=>s+(+(F[c]||{}).amt||0),0),b=cc.reduce((s,c)=>s+paidIn(c,f0,f1),0),rq=cc.reduce((s,c)=>s+(LG0[c]?fcRange(LG0[c],mo).min:0),0);
+          return h('tr',{onclick:()=>{ui.creg=r;render()}},h('td',{},x.name+(r?' — '+regName(r):'')),h('td',{},cc.length),h('td',{class:'n'},fmt(rq)),h('td',{class:'n'},fmt(a)),h('td',{class:(a>=rq?'n pos':'n neg')},pct(a,rq)),h('td',{class:'n'},fmt(b)),h('td',{},pct(b,a)))})})))))}
+  {const ev=cs.map(c=>{const x=LG[c]||{bal:0,odAmt:0,open:[],terms:termsOf(c)};const r=fcRange(x,mo);return{c,r,i:fcRate(r,(F[c]||{}).amt)}});
+    const rq=ev.reduce((a,y)=>a+y.r.min,0),mx=ev.reduce((a,y)=>a+y.r.max,0);
+    el.append(h('div',{class:'card'},h('b',{},'تقييم الـForecast مقابل المستحق'),
+      h('div',{class:'calc'},h('div',{},h('span',{},'الحد الأدنى المطلوب (المتأخر حاليًا)'),h('span',{},fmt(rq))),h('div',{},h('span',{},'المستحق بنهاية الشهر'),h('span',{},fmt(mx))),
+        h('div',{class:'t'},h('span',{},'الـForecast / تغطية الحد الأدنى'),h('span',{class:fcT>=rq?'pos':'neg'},fmt(fcT)+' — '+pct(fcT,rq)))),
+      h('div',{class:'chips',style:'margin-top:6px'},h('button',{class:'chip'+(ui.fcf==null?' on':''),onclick:()=>{ui.fcf=null;render()}},'الكل ('+ev.length+')'),
+        FCR.map((o,i)=>{const n=ev.filter(y=>y.i===i).length;return n?h('button',{class:'chip'+(ui.fcf===i?' on':''),style:ui.fcf===i?'':'border-color:'+o.bg,onclick:()=>{ui.fcf=i;render()}},o.t+' ('+n+')'):''})),
+      h('div',{class:'note'},'الحد الأدنى = المبلغ المتأخر حاليًا (بعد '+collCfg().terms+' يوم). الحد الأعلى = المتأخر + ما يتجاوز مدة السداد قبل نهاية الشهر. 🟡 من 75% من الحد الأدنى، 🟠 من 40%، 🔴 أقل من 40%.'),
+      isAdmin()?exportBar(()=>exportXlsx([{title:'Forecast '+mlabel(mo),R:fcReport(ev,F,LG,f0,f1)}],null),()=>exportPdf('Forecast '+mlabel(mo),()=>tableEl(fcReport(ev,F,LG,f0,f1),true))):''));
+    if(ui.fcf!=null){const keep=new Set(ev.filter(y=>y.i===ui.fcf).map(y=>y.c));cs.splice(0,cs.length,...cs.filter(c=>keep.has(c)))}}
   el.append(h('div',{class:'note'},isCol()?'أدخل المبلغ المتوقع تحصيله من كل عميل هذا الشهر. في حال وجود متأخرات لن تُسدد، يرجى ذكر السبب في الملاحظة.':'يُدخل مندوب التحصيل الـForecast في بداية كل شهر.'));
   if(isCol())el.append(h('button',{class:'btn',style:'width:100%',onclick:()=>addMyCust()},'+ إضافة عميل جديد'));
   if(!cs.length){el.append(h('div',{class:'empty'},isCol()?'لا يوجد عملاء في منطقتك بعد — أضف عميلًا.':'لا يوجد عملاء عليهم أرصدة'));return}
@@ -1520,9 +1540,11 @@ function collFc(el,LG){
     const amt=h('input',{type:'number',step:'any',inputmode:'decimal',value:e.amt==null?'':e.amt,placeholder:'0',disabled:!ed,oninput:mark});
     const note=h('input',{value:e.note||'',placeholder:x.odAmt>0?'في حال عدم سداد المتأخر، ما السبب؟':'ملاحظة',disabled:!ed,oninput:mark});
     if(ed)inputs.push({c,amt,note,e});
-    const pd=paidIn(c,f0,f1);
+    const pd=paidIn(c,f0,f1),rg=fcRange(x.open?x:{bal:0,odAmt:0,open:[],terms:termsOf(c)},mo);const rb=h('span',{},fcBadge(fcRate(rg,e.amt)));
+    amt.addEventListener('input',()=>{rb.textContent='';rb.append(fcBadge(fcRate(rg,amt.value)))});
     el.append(h('div',{class:'ccard',style:'border-right-color:'+lvC(x.lvl)},h('div',{class:'row'},h('b',{class:'grow',onclick:()=>openStmt(c)},custName2(c)),lvlBadge(x.lvl)),
-      h('div',{class:'mute'},'الرصيد '+fmt(x.bal)+' • متأخر '+fmt(x.odAmt)+(pd?' • المحصَّل '+fmt(pd):'')),
+      h('div',{class:'mute'},'الرصيد '+fmt(x.bal)+' • متأخر '+fmt(x.odAmt)+(pd?' • المحصَّل '+fmt(pd):'')),odStrip(x),
+      h('div',{class:'fcrange'},h('span',{},rg.max<0.5?'لا يوجد مبلغ مستحق هذا الشهر':'المطلوب: '+(rg.min>0.5&&rg.min<rg.max-0.5?'من '+fmt(rg.min)+' إلى '+fmt(rg.max):fmt(rg.max))),rb),
       h('div',{class:'grid2',style:'margin-top:6px'},h('div',{},h('label',{},'المتوقع تحصيله هذا الشهر'),amt),h('div',{},h('label',{},'ملاحظة'),note))));
   });
   if(inputs.length)el.append(h('div',{class:'fcsave',style:'bottom:'+(tabsFor().length>1?'70px':'0')},st,h('button',{class:'btn pri',style:'width:100%;font-size:17px;padding:14px',onclick:()=>{
@@ -1531,6 +1553,10 @@ function collFc(el,LG){
       if((o.amt==null?null:+o.amt)!==a||(o.note||'')!==t||!o.at){if(a!=null||t||o.at){doc[x.c]={amt:a,note:t,at:now,by:S.me.id||'admin'};n++}}});
     S.fcDocs[did]=doc;put('fc/'+did,{m:doc});mergeEv();dirty=false;render();toast('تم حفظ الـForecast ✓ ('+n+' عميل)')}},'💾 حفظ الـForecast')));
 }
+function fcReport(ev,F,LG,f0,f1){
+  const rows=ev.map(y=>{const x=LG[y.c]||{bal:0,odAmt:0},col=collOf(y.c),f=F[y.c]||{};return[custName2(y.c),regName(custReg(y.c))||'',col?col.name:'',R2(x.bal),R2(x.odAmt),y.r.min,y.r.max,f.amt==null?'':+f.amt,FCR[y.i].t.replace(/^\S+\s/,''),R2(paidIn(y.c,f0,f1)),f.note||'']}).sort((a,b)=>b[4]-a[4]);
+  const sum=i=>R2(rows.reduce((a,r)=>a+(+r[i]||0),0));
+  return{headers:['العميل','المنطقة','مندوب التحصيل','الرصيد','المتأخر','الحد الأدنى','الحد الأعلى','Forecast','التقييم','المحصَّل','ملاحظة المندوب'],rows,totals:['الإجمالي','','',sum(3),sum(4),sum(5),sum(6),sum(7),'',sum(9),''],net:[]}}
 function alertsList(LG){
   const mo=today().slice(0,7),F=(S.fc||{})[mo]||{},day=+today().slice(8),out=[];
   Object.values(LG).forEach(x=>{if(/عينات/.test(x.name))return;const f=F[x.c];const fa=f?+f.amt||0:0;const pd=paidIn(x.c,mo+'-01',mEnd(mo));
