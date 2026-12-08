@@ -162,7 +162,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796723929';
+const APP_VER='1796724630';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1430,6 +1430,8 @@ function openStmt(c){
     if(ed)body.append(h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>payForm(c)},'💵 تسجيل تحصيل'),h('button',{class:'btn',onclick:()=>payForm(c,null,'disc')},'➖ خصم من الحساب')),h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>noteCust(c)},'📝 ملاحظة')));
     if(ed&&isAdmin())body.append(h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>payForm(c,null,'open')},'+ رصيد افتتاحي'),h('button',{class:'btn',onclick:()=>payForm(c,null,'adj')},'± تسوية'),
         h('button',{class:'btn',onclick:()=>{prompt2('مدة السداد المسموحة لهذا العميل (يوم)',x.terms,v=>{S.customers[c]=Object.assign({},S.customers[c],{terms:+v||null});saveCust();draw()})}},'⏱ مدة السداد')));
+    {const ms=[...new Set(Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='fq'&&e.c===c).map(e=>e.mo))].sort().reverse();
+      if(ms.length){body.append(h('h3',{},'📩 ملاحظات الـForecast'));ms.slice(0,4).forEach(mo=>body.append(h('div',{class:'card'},h('div',{class:'row'},h('b',{class:'grow'},'Forecast '+mlabel(mo)),h('span',{class:'lvl',style:'color:'+FQS[fqState(c,mo)].c+';background:'+FQS[fqState(c,mo)].bg},FQS[fqState(c,mo)].t)),fqThread(c,mo,draw))))}}
     const notes=Object.values(S.ev).filter(e=>!e.del&&e.k==='note'&&e.c===c).sort((a,b)=>b.at-a.at);
     if(notes.length){body.append(h('h3',{},'الملاحظات'));notes.slice(0,6).forEach(n=>body.append(h('div',{class:'remt'},h('div',{class:'mute'},n.d.split('-').reverse().join('/')),n.t)))}
     if(x.open.length){body.append(h('h3',{},'الفواتير المفتوحة (غير مسددة)'));
@@ -1468,8 +1470,10 @@ function viewColl(el){
   else if(isCol())ui.creg='';
   {const op=fqOpen(),w=op.filter(e=>isCol()?e.role==='admin':e.role==='col');
     if(w.length&&(isCol()||isAdmin())){const mo=w.map(e=>e.mo).sort().pop();
-      el.append(h('button',{class:'fqbanner',onclick:()=>{ui.csec='fc';ui.fcm=mo;ui.fqf=isCol()?'wait':'reply';if(isCol()){const r=custReg(w[0].c);if(r)ui.creg=r}window.scrollTo(0,0);render()}},
+      el.append(h('button',{class:'fqbanner',onclick:()=>fqInbox()},
         isCol()?'📩 لديك '+w.length+' ملاحظة من الإدارة بانتظار ردك — اضغط هنا':'📩 '+w.length+' رد جديد من مناديب التحصيل على ملاحظاتك — اضغط هنا'))}}
+  if((isCol()||isAdmin())&&Object.values(S.ev||{}).some(e=>!e.del&&e.k==='fq'&&(!isCol()||isMine(e.c))))el.append(h('button',{class:'chip',style:'margin:4px 0',onclick:fqInbox},'📩 صندوق ملاحظات الـForecast'));
+  if((isCol()||isAdmin())&&typeof Notification!=='undefined'&&Notification.permission==='default')el.append(notifCard());
   const LG=ledger();
   if(ui.creg)Object.keys(LG).forEach(c=>{if(custReg(c)!==ui.creg)delete LG[c]});
   ({ov:collOverview,st:collStats,cust:collCusts,fc:collFc,al:collAlerts,set:collSettings})[ui.csec](el,LG);
@@ -1509,15 +1513,68 @@ const fqState=(c,mo)=>{const L=fqOf(c,mo);if(!L.length)return'';const l=L[L.leng
 function fqOpen(){const g={};Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='fq').forEach(e=>{const k=e.c+'|'+e.mo;if(!g[k]||e.at>g[k].at)g[k]=e});
   return Object.values(g).filter(e=>!e.close&&(!isCol()||isMine(e.c)))}
 const FQS={wait:{t:'⏳ بانتظار رد المندوب',c:'#8a6d00',bg:'#fbf3c8'},reply:{t:'📩 رد جديد من المندوب',c:'#fff',bg:'#0d47a1'},done:{t:'✓ مغلقة',c:'#17874a',bg:'#e3f4ea'}};
-function fqSend(cs,mo,t,close){const role=isCol()?'col':'admin';
-  saveEvBatch(cs.map(c=>({id:'fq'+uid(),k:'fq',c,mo,t,role,by:S.me.name||(role==='admin'?'الإدارة':''),d:today(),close:!!close})));render();toast('تم الإرسال ✓')}
-function fqThread(c,mo){
+function fqSend(cs,mo,t,close,after){const role=isCol()?'col':'admin';
+  saveEvBatch(cs.map(c=>({id:'fq'+uid(),k:'fq',c,mo,t,role,by:role==='col'?((collCfg().list.find(y=>y.id===S.me.colId)||{}).name||S.me.name||'مندوب التحصيل'):'الإدارة',d:today(),close:!!close})));render();if(after)after();toast('تم الإرسال ✓')}
+function fqThread(c,mo,after){
   const L=fqOf(c,mo);if(!L.length)return '';const st=fqState(c,mo);const box=h('div',{class:'fqbox'});
   L.forEach(m=>box.append(h('div',{class:'fqmsg '+(m.role==='admin'?'adm':'col')},h('div',{class:'fqh'},(m.role==='admin'?'🧑‍💼 الإدارة':'💬 '+(m.by||'مندوب التحصيل'))+' • '+new Date(m.at).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'})),m.t)));
   if(st!=='done'){const inp=h('input',{placeholder:isCol()?'اكتب ردك على ملاحظة الإدارة':'رد أو تعليق إضافي'});
-    box.append(h('div',{class:'row',style:'gap:6px;margin-top:6px'},inp,h('button',{class:'btn pri',style:'flex:none',onclick:()=>{const t=inp.value.trim();if(!t){toast('اكتب الرد أولًا');return}fqSend([c],mo,t)}},isCol()?'رد':'إرسال')));
-    if(isAdmin()&&!isCol())box.append(h('button',{class:'chip',style:'margin-top:6px',onclick:()=>fqSend([c],mo,'✓ تم الاطلاع وإغلاق الملاحظة',true)},'✓ إغلاق الملاحظة'))}
+    box.append(h('div',{class:'row',style:'gap:6px;margin-top:6px'},inp,h('button',{class:'btn pri',style:'flex:none',onclick:()=>{const t=inp.value.trim();if(!t){toast('اكتب الرد أولًا');return}fqSend([c],mo,t,false,after)}},isCol()?'رد':'إرسال')));
+    if(isAdmin()&&!isCol())box.append(h('button',{class:'chip',style:'margin-top:6px',onclick:()=>fqSend([c],mo,'✓ تم الاطلاع وإغلاق الملاحظة',true,after)},'✓ إغلاق الملاحظة'));
+    if(isCol()&&st==='reply'&&collCfg().mgrPhone){const last=L[L.length-1];
+      box.append(h('a',{class:'chip',style:'margin-top:6px;display:inline-block',target:'_blank',rel:'noopener',href:'https://wa.me/'+normPhone(collCfg().mgrPhone)+'?text='+encodeURIComponent('رد على ملاحظة Forecast '+mlabel(mo)+'\nالعميل: '+custName2(c)+'\nالرد: '+last.t+'\n— '+(S.me.name||'')+'\n'+appLink())},'💬 إبلاغ الإدارة بالرد عبر واتساب'))}}
   return box}
+/* صندوق الملاحظات: كل المحادثات في صفحة واحدة */
+function fqInbox(){
+  const body=h('div');let close;
+  const draw=()=>{body.textContent='';const g={};
+    Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='fq'&&(!isCol()||isMine(e.c))).forEach(e=>{const k=e.c+'|'+e.mo;(g[k]=g[k]||[]).push(e)});
+    const L=Object.values(g).map(a=>a.sort((x,y)=>x.at-y.at)).map(a=>({c:a[0].c,mo:a[0].mo,last:a[a.length-1],st:fqState(a[0].c,a[0].mo)}));
+    const ord={reply:isCol()?1:0,wait:isCol()?0:1,done:2};L.sort((a,b)=>ord[a.st]-ord[b.st]||b.last.at-a.last.at);
+    const F=ui.fqi||'open';
+    body.append(h('div',{class:'chips'},[['open','المفتوحة ('+L.filter(x=>x.st!=='done').length+')'],['done','المغلقة ('+L.filter(x=>x.st==='done').length+')']].map(([k,l])=>h('button',{class:'chip'+(F===k?' on':''),onclick:()=>{ui.fqi=k;draw()}},l))));
+    if(typeof Notification!=='undefined'&&Notification.permission!=='granted')body.append(notifCard());
+    const V=L.filter(x=>F==='done'?x.st==='done':x.st!=='done');
+    if(!V.length)body.append(h('div',{class:'empty'},'لا توجد ملاحظات'));
+    V.slice(0,80).forEach(x=>{const lx=ledger()[x.c]||{bal:0,odAmt:0},f=((S.fc||{})[x.mo]||{})[x.c]||{};
+      body.append(h('div',{class:'ccard',style:'border-right-color:'+FQS[x.st].bg},h('div',{class:'row'},h('b',{class:'grow',onclick:()=>{close();openStmt(x.c)}},custName2(x.c)),h('span',{class:'lvl',style:'color:'+FQS[x.st].c+';background:'+FQS[x.st].bg},isCol()&&x.st==='wait'?'📩 تحتاج ردك':FQS[x.st].t)),
+        h('div',{class:'mute'},'Forecast '+mlabel(x.mo)+' • '+(regName(custReg(x.c))||'')+' • الرصيد '+fmt(lx.bal)+' • متأخر '+fmt(lx.odAmt)+' • الـForecast '+(f.amt==null?'—':fmt(+f.amt))+(f.note?' ('+f.note+')':'')),
+        fqThread(x.c,x.mo,draw)))});
+  };
+  draw();close=page('📩 ملاحظات الـForecast',isCol()?'ملاحظات الإدارة وردودك':'ملاحظاتك وردود مناديب التحصيل',body);fqRefresh=draw;
+  const _c=close;close=()=>{fqRefresh=null;_c()};
+}
+let fqRefresh=null;
+/* الإشعارات */
+function notifCard(){
+  const ok=typeof Notification!=='undefined';
+  return h('div',{class:'sample'},h('b',{},'🔔 الإشعارات غير مفعلة'),h('div',{},ok?'فعّل الإشعارات ليصلك تنبيه عند وصول ملاحظة أو رد جديد.':'هذا المتصفح لا يدعم الإشعارات. على iPhone: أضف التطبيق إلى الشاشة الرئيسية أولًا ثم افتحه منها.'),
+    ok?h('button',{class:'btn pri',style:'width:100%;margin-top:6px',onclick:enableNotif},'🔔 تفعيل الإشعارات'):'')}
+async function enableNotif(){try{if(typeof Notification==='undefined'){toast('الإشعارات غير مدعومة هنا');return}
+  const p=await Notification.requestPermission();if(p==='granted'){toast('تم تفعيل الإشعارات ✓');notify('ألفا كيو','الإشعارات مفعلة ✓','test')}else toast('لم يتم السماح بالإشعارات من المتصفح');render();if(fqRefresh)fqRefresh()}catch(e){toast('تعذر تفعيل الإشعارات')}}
+async function notify(title,body,tag){
+  try{toast(body)}catch(e){}
+  try{if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
+    const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
+    if(reg)reg.showNotification(title,{body,tag,icon:'icon-192.png',badge:'icon-192.png',dir:'rtl',lang:'ar'});else new Notification(title,{body,tag,icon:'icon-192.png'})}catch(e){}}
+function fqWatch(){
+  if(!S.me||!S.me.id||!(isCol()||isAdmin()))return;const K='seen_'+S.me.id;let seen=0;try{seen=+localStorage.getItem(K)||0}catch(e){}
+  const evs=Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='fq');const mx=Math.max(0,...evs.map(e=>e.at||0));
+  const now=Date.now();if(!seen){try{localStorage.setItem(K,String(Math.max(mx,now)))}catch(e){}return}
+  const inc=evs.filter(e=>e.at>seen&&(isCol()?e.role==='admin'&&isMine(e.c):e.role==='col'));
+  if(inc.length){if(inc.length<=3)inc.forEach(e=>notify(e.role==='admin'?'📩 ملاحظة من الإدارة':'📩 رد من '+(e.by||'مندوب التحصيل'),custName2(e.c)+': '+e.t,'fq'+e.id));
+    else notify('📩 ملاحظات جديدة',inc.length+(isCol()?' ملاحظة جديدة من الإدارة':' رد جديد من مناديب التحصيل'),'fqmany')}
+  if(mx>seen)try{localStorage.setItem(K,String(mx))}catch(e){}
+  if(fqRefresh)fqRefresh();
+}
+function fcWatch(){
+  if(!S.me||!S.me.id||!isAdmin()||isCol())return;const K='seenfc_'+S.me.id;let seen=0;try{seen=+localStorage.getItem(K)||0}catch(e){}
+  const L=[];Object.entries(S.fcDocs||{}).forEach(([did,m])=>{if(/_admin$/.test(did))return;Object.entries(m).forEach(([c,e])=>L.push({c,at:e.at||0,mo:did.slice(0,7)}))});
+  const mx=Math.max(0,...L.map(x=>x.at));if(!seen){try{localStorage.setItem(K,String(Math.max(mx,Date.now())))}catch(e){}return}
+  const inc=L.filter(x=>x.at>seen);if(inc.length){const ats=[...new Set(inc.map(x=>x.at))];const col=collOf(inc[0].c);
+    notify('📊 تحديث Forecast',(col?col.name+' ':'مندوب التحصيل ')+'حفظ Forecast '+mlabel(inc[0].mo)+' ('+inc.length+' عميل)','fc'+ats[0])}
+  if(mx>seen)try{localStorage.setItem(K,String(mx))}catch(e){}
+}
 const FQ_TPL=['المبلغ أقل من المتأخر المستحق، يرجى توضيح السبب.','العميل غير مدرج في الـForecast رغم وجود متأخرات، ما السبب؟','يرجى تحديد موعد سداد واضح مع العميل.','يرجى زيارة العميل هذا الأسبوع وإفادتنا بالنتيجة.','هل يوجد خلاف على فواتير مع هذا العميل؟'];
 function appLink(){return location.origin+location.pathname}
 function fqCompose(cs,mo,done){
@@ -1724,7 +1781,7 @@ function collSettings(el){
   const cfg=cl(collCfg());const save=()=>{S.coll=cfg;put('app/coll',cfg);render()};
   el.append(h('div',{class:'card'},h('label',{style:'margin-top:0'},'مدة السداد المسموحة (يوم) — يُعد العميل متأخرًا بعدها'),
     h('input',{type:'number',value:cfg.terms,onchange:e=>{cfg.terms=+e.target.value||120;cfg.termsV2=true;save()}}),
-    h('label',{},'إيميل المدير (للتنبيهات)'),h('input',{type:'email',value:cfg.mgr,onchange:e=>{cfg.mgr=e.target.value.trim();save()}}),
+    h('label',{},'رقم واتساب المدير (لإبلاغه بردود المناديب)'),h('input',{inputmode:'numeric',value:cfg.mgrPhone||'',placeholder:'05xxxxxxxx',onchange:e=>{cfg.mgrPhone=normPhone(e.target.value);save()}}),h('label',{},'إيميل المدير (للتنبيهات)'),h('input',{type:'email',value:cfg.mgr,onchange:e=>{cfg.mgr=e.target.value.trim();save()}}),
     h('label',{},'صيغة رسالة التنبيه'),h('textarea',{onchange:e=>{cfg.tpl=e.target.value;save()}},cfg.tpl||DEF_ALERT),
     h('div',{class:'note'},'تقدر تستخدم: {العميل} {الرصيد} {المتأخر} {الأيام} {الحالة} {السبب} {المندوب}')));
   const dups={};cfg.list.forEach(x=>{const k=nmCust(x.name);(dups[k]=dups[k]||[]).push(x)});
@@ -1995,6 +2052,7 @@ function accountSheet(){
     h('h3',{},'تغيير كلمة المرور'),cur,h('div',{style:'height:8px'}),nw,msg,
     h('div',{class:'btns'},h('button',{class:'btn pri',onclick:async()=>{if(nw.value.length<8){msg.textContent='يجب ألا تقل كلمة المرور الجديدة عن 8 خانات';return}
       try{const u=AUTH.currentUser;await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,cur.value));await u.updatePassword(nw.value);close();toast('تم تغيير كلمة المرور ✓')}catch(e){msg.textContent=fbErr(e)}}},'تغيير كلمة المرور')),
+    h('h3',{},'الإشعارات'),typeof Notification!=='undefined'&&Notification.permission==='granted'?h('div',{class:'note'},'🔔 الإشعارات مفعلة على هذا الجهاز ✓'):notifCard(),
     h('div',{class:'btns'},h('button',{class:'btn bad',onclick:()=>{close();AUTH.signOut()}},'خروج من الحساب'))));
 }
 function startData(){
@@ -2009,8 +2067,8 @@ function startData(){
   DB.doc('app/regions').onSnapshot(s=>{S.regions=s.exists?cl(s.data().list||[]):null;R()},err);
   DB.collection('lines').onSnapshot(s=>{S.gotL=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().list||[])});S.chunks=c;ui.month=null;rebuildLines();R()},err);
   DB.doc('app/coll').onSnapshot(s=>{S.coll=s.exists?cl(s.data()):null;R()},err);
-  DB.collection('ev').onSnapshot(s=>{S.gotE=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().m||{})});S.evDocs=c;mergeEv();R()},err);
-  DB.collection('fc').onSnapshot(s=>{S.gotC=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().m||{})});S.fcDocs=c;mergeEv();R()},err);
+  DB.collection('ev').onSnapshot(s=>{S.gotE=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().m||{})});S.evDocs=c;mergeEv();R();try{fqWatch()}catch(e){}},err);
+  DB.collection('fc').onSnapshot(s=>{S.gotC=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().m||{})});S.fcDocs=c;mergeEv();R();try{fcWatch()}catch(e){}},err);
   DB.collection('fill').onSnapshot(s=>{S.gotF=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().m||{})});S.fillDocs=c;mergeFills();R()},err);
   if(isAdmin())DB.collection('roles').onSnapshot(s=>{const r={};s.docs.forEach(d=>r[d.id]=cl(d.data()));S.roles=r;render()},()=>{});
   setTimeout(()=>{if(!S.loaded){S.loaded=true;render()}},10000);
@@ -2020,6 +2078,7 @@ async function init(){
   firebase.initializeApp(FB_CFG);AUTH=firebase.auth();
   DB=firebase.firestore();try{DB.settings({ignoreUndefinedProperties:true,merge:true})}catch(e){}
   DL=makeDL();USER=null;S.authReady=false;render();
+  try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
   AUTH.onAuthStateChanged(u=>{
     S.authReady=true;
     if(!u){if(dataStarted){location.reload();return}S.authUser=null;render();return}
