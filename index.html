@@ -141,6 +141,14 @@ html,body{max-width:100%;overflow-x:hidden}
 .fp{overflow-x:hidden}.fpb{width:100%}
 .mnav b{text-align:center;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}
 .printbox{max-width:none}
+.filterbar{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}
+.teamcard{background:var(--soft);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14.5px;line-height:1.7}
+.bulkbar{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 2px;border-bottom:1px solid var(--line)}
+.bulkbar select{flex:1}
+.custrow{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:6px 0;cursor:pointer}
+.custrow.sel{border-color:var(--pri);background:var(--soft)}.custrow input{width:22px;height:22px;flex:none}
+.confpick{margin:-2px 0 10px;padding:0 6px}
+.updbar{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--pri);color:var(--pri-ink);text-align:center;padding:12px;font-weight:700;cursor:pointer}
 .seg.scroll{flex-wrap:wrap;overflow:visible}
 .hdr{display:flex;align-items:flex-start;gap:10px}.acct{border:1px solid var(--line);background:var(--card);border-radius:99px;width:44px;height:44px;font-size:20px;cursor:pointer;flex:none;margin-top:4px}
 </style>
@@ -149,6 +157,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+const APP_VER='1796695447';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -577,7 +586,7 @@ function docForm(d){
 
 /* ================= الفواتير ================= */
 function viewSales(el){
-  const secs=isAdmin()?[['fill','استكمال الفواتير'],['smp','العينات'],['imp','استيراد'],['cust','العملاء والمناطق']]:[['fill','استكمال الفواتير'],['smp','العينات']];
+  const secs=isAdmin()?[['fill','استكمال الفواتير'],['smp','العينات'],['imp','استيراد'],['cust','👥 العملاء والمناطق']]:[['fill','استكمال الفواتير'],['smp','العينات']];
   if(!secs.some(s=>s[0]===ui.sec))ui.sec='fill';
   el.append(h('div',{class:'seg scroll'},secs.map(([k,l])=>h('button',{class:'chip'+(ui.sec===k?' on':''),onclick:()=>{ui.sec=k;render()}},l))));
   ({fill:secFill,smp:secSmp,imp:secImp,cust:secCust})[ui.sec](el);
@@ -872,43 +881,73 @@ function addLines(arr){
 }
 
 /* ---- العملاء والمجمعات ---- */
+function regionTeam(rid){
+  const r=regions().find(x=>x.id===rid);const cols=collCfg().list.filter(x=>(x.regs||[]).includes(rid)).map(x=>x.name);
+  return{rep:r?r.rep:'',cols};
+}
+function custEdit(c){
+  const v=S.customers[c]||{};const cxi=h('input',{list:'cxall2',value:v.cx||'',placeholder:'المجمع (اختياري)'});
+  const close=sheet(h('div',{},h('h2',{},v.n||c),h('datalist',{id:'cxall2'},complexes().map(x=>h('option',{value:x}))),
+    h('label',{class:'fl'},'المنطقة'),regChips(c,v.n,()=>{close();render()}),
+    h('label',{class:'fl'},'المجمع (عشان يطلع دكاترته وقت الاستكمال)'),cxi,
+    h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{const cx=cxi.value.trim();if(cx&&!S.complexes[cx]&&custReg(c)){S.complexes[cx]=custReg(c);saveCx()}S.customers[c]=Object.assign({},S.customers[c],{cx});saveCust();close();render();toast('اتحفظ')}},'حفظ المجمع')),
+    h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>{close();openStmt(c)}},'كشف الحساب'))));
+}
 function secCust(el){
   const cs=Object.entries(S.customers).filter(([c,v])=>!/عينات/.test(v.n||''));
   const sm=Object.entries(S.customers).filter(([c,v])=>/عينات/.test(v.n||''));
-  const cnt={};S.lines.forEach(l=>{cnt[l.c]=cnt[l.c]||new Set();cnt[l.c].add(l.inv)});
-  const empty=cs.filter(([c])=>!cnt[c]);
-  const un=cs.filter(([c])=>!custReg(c)&&cnt[c]);
-  el.append(h('div',{class:'note'},'كل عميل بيتحدد منطقته مرة واحدة بس، وبعدها كل فواتيره في أي ملف جاي بتروح لمندوب المنطقة دي على طول.'));
-  el.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v '+(un.length?'neg':'pos')},un.length),h('div',{class:'l'},'عميل لسه من غير منطقة')),
-    h('div',{class:'kpi'},h('div',{class:'v'},cs.length-un.length),h('div',{class:'l'},'عميل متوزع'))));
-  const conf=cs.filter(([c,v])=>(v.conf||[]).length>1);
-  if(conf.length){el.append(h('h3',{},'⚠️ عملاء ظهروا في ملفات أكتر من منطقة ('+conf.length+')'),h('div',{class:'note'},'اختار المنطقة الصح لكل عميل. لحد ما تختار، العميل فاضل على أول منطقة اتحط عليها.'));
-    conf.forEach(([c,v])=>el.append(h('div',{class:'card',style:'border-color:var(--warn)'},h('b',{},v.n),h('div',{class:'mute'},'ظهر في: '+v.conf.map(regName).join(' و ')+' • حاليًا على: '+regName(custReg(c))),regChips(c,v.n))))}
-  if(empty.length&&isAdmin())el.append(h('div',{class:'card'},h('b',{},empty.length+' عميل مالهمش أي فواتير دلوقتي'),h('div',{class:'mute'},'دول جايين من ملف اتمسح. لو مش محتاجهم امسحهم، ولو رفعت فواتيرهم تاني هيرجعوا لوحدهم.'),
-    h('div',{class:'btns'},twoStep('امسح العملاء اللي مالهمش فواتير',()=>{empty.forEach(([c])=>delete S.customers[c]);saveCust();render();toast('اتمسحوا ✓')}))));
-  if(un.length){
-    const sug=un.filter(([c,v])=>guessRegion(v.n));
-    el.append(h('h3',{},'وزّع العملاء الجداد'));
-    if(sug.length)el.append(h('button',{class:'btn',style:'width:100%',onclick:()=>{sug.forEach(([c,v])=>{S.customers[c]=Object.assign({},v,{reg:guessRegion(v.n)})});saveCust();render();toast('اتوزع '+sug.length+' عميل')}},'وافق على كل المقترح ('+sug.length+')'));
-    un.sort((a,b)=>(cnt[b[0]]||new Set()).size-(cnt[a[0]]||new Set()).size).forEach(([c,v])=>el.append(h('div',{class:'card'},h('b',{},v.n),h('div',{class:'mute'},(cnt[c]||new Set()).size+' فاتورة'),regChips(c,v.n))));
-  }
-  el.append(h('datalist',{id:'cxall'},complexes().map(c=>h('option',{value:c}))));
-  regions().forEach(r=>{
-    const list=cs.filter(([c])=>custReg(c)===r.id);if(!list.length)return;
-    const open=ui.more['rc'+r.id];
-    el.append(h('div',{class:'card'},h('div',{class:'row',onclick:()=>{ui.more['rc'+r.id]=!open;render()}},h('b',{class:'grow'},r.name+' — '+r.rep),h('span',{class:'badge'},list.length+' عميل '+(open?'▲':'▼'))),
-      open&&list.map(([c,v])=>{const inp=h('input',{list:'cxall',value:v.cx||'',placeholder:'المجمع (اختياري)'});
-        inp.addEventListener('change',()=>{const cx=inp.value.trim();if(cx&&!S.complexes[cx]){S.complexes[cx]=r.id;saveCx()}S.customers[c]=Object.assign({},v,{cx});saveCust();toast('اتحفظ')});
-        return h('div',{class:'lined'},h('div',{},v.n),h('div',{class:'grid2',style:'margin-top:4px'},inp,h('div',{},regChips(c,v.n))))})));
+  const cnt={};S.lines.forEach(l=>{cnt[l.c]=(cnt[l.c]||new Set());cnt[l.c].add(l.inv)});
+  const LG=ledger();
+  const un=cs.filter(([c])=>!custReg(c)),conf=cs.filter(([c,v])=>(v.conf||[]).length>1),empty=cs.filter(([c])=>!cnt[c]&&!(LG[c]&&Math.abs(LG[c].bal)>0.5));
+  const F=ui.cf||(ui.cf={reg:un.length?'-':'',q:'',col:'',sel:{}});
+  // شريط الفلاتر
+  const chip=(k,l,n)=>h('button',{class:'chip'+(F.reg===k?' on':''),onclick:()=>{F.reg=k;F.sel={};render()}},l+(n!=null?' ('+n+')':''));
+  el.append(h('div',{class:'filterbar'},
+    h('div',{class:'seg scroll'},chip('','الكل',cs.length),regions().map(r=>chip(r.id,'📍 '+r.name,cs.filter(([c])=>custReg(c)===r.id).length)),
+      un.length?chip('-','⚪ بدون منطقة',un.length):null,conf.length?chip('!','⚠️ مشترك',conf.length):null),
+    h('div',{class:'grid2',style:'margin-top:6px'},
+      h('input',{type:'search',placeholder:'🔎 اسم العميل',value:F.q,oninput:e=>{F.q=e.target.value;clearTimeout(F.t);F.t=setTimeout(render,350)}}),
+      h('select',{value:F.col,onchange:e=>{F.col=e.target.value;F.sel={};render()}},h('option',{value:''},'كل مناديب التحصيل'),collCfg().list.map(x=>h('option',{value:x.id},x.name)),h('option',{value:'-'},'من غير مندوب تحصيل')))));
+  // رأس المنطقة
+  if(F.reg&&F.reg!=='-'&&F.reg!=='!'){const t=regionTeam(F.reg);
+    el.append(h('div',{class:'teamcard'},h('b',{},'📍 '+regName(F.reg)),h('div',{},'مندوب الدعاية: '+(t.rep||'—')),h('div',{},'مندوب التحصيل: '+(t.cols.join('، ')||'— مفيش (حدده من التحصيل ← الإعدادات)'))))}
+  if(F.reg==='-')el.append(h('div',{class:'note'},'العملاء دول لسه مالهمش منطقة، يعني محدش من المناديب شايفهم. علّم عليهم وانقلهم لمنطقتهم.'));
+  if(F.reg==='!')el.append(h('div',{class:'note'},'العملاء دول ظهروا في ملفات أكتر من منطقة. اختار المنطقة الصح لكل واحد.'));
+  // القايمة
+  const qv=nmCust(F.q||'');
+  let L=cs.filter(([c,v])=>(F.reg===''||(F.reg==='-'?!custReg(c):F.reg==='!'?(v.conf||[]).length>1:custReg(c)===F.reg))
+    &&(!qv||nmCust(v.n).includes(qv))&&(!F.col||(F.col==='-'?!collOf(c):(collOf(c)||{}).id===F.col)));
+  L.sort((a,b)=>((LG[b[0]]||{}).bal||0)-((LG[a[0]]||{}).bal||0)||(a[1].n||'').localeCompare(b[1].n||'','ar'));
+  const selN=Object.keys(F.sel).filter(k=>F.sel[k]).length;
+  // نقل جماعي
+  const mv=regionSelect('',true);
+  el.append(h('div',{class:'bulkbar'},h('label',{class:'ck',style:'margin:0'},h('input',{type:'checkbox',checked:L.length&&L.every(([c])=>F.sel[c]),onchange:e=>{L.forEach(([c])=>{F.sel[c]=e.target.checked});render()}}),'تحديد الكل ('+L.length+')'),
+    selN?h('div',{class:'row',style:'gap:6px;margin-top:6px'},h('span',{},'انقل '+selN+' لـ'),mv,h('button',{class:'btn pri',style:'flex:none',onclick:()=>{if(!mv.value){toast('اختار المنطقة');return}
+      Object.keys(F.sel).filter(k=>F.sel[k]).forEach(c=>{S.customers[c]=Object.assign({},S.customers[c],{reg:mv.value});delete S.customers[c].conf});saveCust();F.sel={};render();toast('اتنقلوا لـ'+regName(mv.value)+' ✓')}},'نقل')):null));
+  const lim=ui.more.cl||60;
+  L.slice(0,lim).forEach(([c,v])=>{const x=LG[c],r=custReg(c),col=collOf(c);
+    el.append(h('div',{class:'custrow'+(F.sel[c]?' sel':'')},
+      h('input',{type:'checkbox',checked:!!F.sel[c],onchange:e=>{F.sel[c]=e.target.checked;render()}}),
+      h('div',{class:'grow',onclick:()=>custEdit(c)},h('b',{},v.n),
+        h('div',{class:'mute'},[r?'📍 '+regName(r):'⚪ بدون منطقة',(cnt[c]?cnt[c].size+' فاتورة':''),x&&Math.abs(x.bal)>0.5?'رصيد '+fmt(x.bal):'',col?'تحصيل: '+col.name:''].filter(Boolean).join(' • '))),
+      (v.conf||[]).length>1?h('span',{class:'badge late'},'⚠️'):null));
+    if(F.reg==='!'&&(v.conf||[]).length>1)el.append(h('div',{class:'confpick'},h('span',{class:'mute'},'ظهر في: '+v.conf.map(regName).join(' و ')),regChips(c,v.n)));
   });
+  if(!L.length)el.append(h('div',{class:'empty'},'مفيش عملاء هنا'));
+  if(L.length>lim)el.append(h('button',{class:'btn',style:'width:100%',onclick:()=>{ui.more.cl=lim+60;render()}},'اعرض كمان ('+(L.length-lim)+')'));
+  // متقدم
+  const adv=ui.more.adv;
+  el.append(h('button',{class:'chip',style:'margin-top:18px',onclick:()=>{ui.more.adv=!adv;render()}},(adv?'▲ ':'▼ ')+'إعدادات متقدمة: المجمعات وحسابات العينات'+(empty.length?' وتنظيف':'')));
+  if(!adv)return;
+  if(empty.length&&isAdmin())el.append(h('div',{class:'card'},h('b',{},empty.length+' عميل مالهمش فواتير ولا رصيد'),h('div',{class:'mute'},'لو مش محتاجهم امسحهم، ولو ليهم فواتير بعدين هيرجعوا لوحدهم.'),
+    h('div',{class:'btns'},twoStep('امسحهم',()=>{empty.forEach(([c])=>delete S.customers[c]);saveCust();render();toast('اتمسحوا ✓')}))));
   const cxs=complexes();
   el.append(h('h3',{},'مجمعات الدكاترة ← المنطقة'),h('div',{class:'note'},'ده بيحدد دكاترة كل مندوب في صفحة الدكاترة والتذكير.'));
   const tw=h('div',{class:'card'});
-  cxs.sort((a,b)=>(!!S.complexes[a])-(!!S.complexes[b])).slice(0,ui.more.cx||30).forEach(c=>{
-    const sel=regionSelect(S.complexes[c],true);sel.addEventListener('change',()=>{if(sel.value)S.complexes[c]=sel.value;else delete S.complexes[c];saveCx();toast('اتحفظ')});
+  cxs.forEach(c=>{const sel=regionSelect(S.complexes[c],true);sel.addEventListener('change',()=>{if(sel.value)S.complexes[c]=sel.value;else delete S.complexes[c];saveCx();toast('اتحفظ')});
     tw.append(h('div',{class:'row',style:'margin:6px 0'},h('div',{class:'grow'},c,h('div',{class:'mute'},S.doctors.filter(d=>d.complex===c).length+' دكتور')),h('div',{style:'width:45%'},sel)))});
+  if(!cxs.length)tw.append(h('div',{class:'mute'},'لسه مفيش مجمعات'));
   el.append(tw);
-  if(cxs.length>(ui.more.cx||30))el.append(h('button',{class:'btn',style:'width:100%',onclick:()=>{ui.more.cx=(ui.more.cx||30)+30;render()}},'اعرض كمان'));
   if(sm.length){el.append(h('h3',{},'حسابات العينات ← المنطقة'));sm.forEach(([c,v])=>el.append(sampleAcctEditor(c,v.n)))}
 }
 
@@ -1761,6 +1800,10 @@ function accountsSection(el){
   rs.sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'','ar')).forEach(([u,r])=>el.append(h('div',{class:'card',onclick:()=>accountForm(u)},h('div',{class:'row'},
     h('div',{class:'grow'},h('b',{},r.name||r.email),h('div',{class:'mute',dir:'ltr',style:'text-align:right'},r.email||'')),h('span',{class:'badge'},roleDesc(r))))));
 }
+
+function checkUpdate(){fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/APP_VER='(\d+)'/);
+  if(m&&m[1]!==APP_VER&&!document.querySelector('.updbar')){const b=document.createElement('div');b.className='updbar';b.textContent='🔄 فيه تحديث جديد للتطبيق — اضغط هنا';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.append(b)}}).catch(()=>{})}
+if(typeof document!=='undefined'){setInterval(checkUpdate,120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});setTimeout(checkUpdate,8000)}
 
 if(typeof document!=='undefined')init();
 
