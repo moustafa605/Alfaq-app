@@ -167,7 +167,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796738138';
+const APP_VER='1796738540';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -259,7 +259,7 @@ function resolveRole(){
   if(me.realAdmin&&ui.as){if(ui.as.indexOf('u:')===0){const r=(S.roles||{})[ui.as.slice(2)];if(r){applyRole(me,r);me.name=r.name||me.name;return}}
     me.own=null;me.colAlso=false;
     if(ui.as==='view'){me.role='view';me.regs=null;return}if(ui.as.indexOf('col:')===0){const x=collCfg().list.find(y=>y.id===ui.as.slice(4));if(x){me.role='col';me.regs=null;me.colId=x.id;me.custs=new Set(x.custs||[]);me.cregs=new Set(x.regs||[]);me.name=x.name;return}}const acc=Object.values(S.roles||{}).find(x=>x.role==='rep'&&(x.regs||[]).includes(ui.as));if(acc){applyRole(me,acc);me.name=acc.name||me.name;return}const r=regions().find(x=>x.id===ui.as);if(r){me.role='rep';me.regs=new Set([r.id]);me.name=r.rep;return}}
-  me.realAdmin=false;me.own=null;me.colAlso=false;
+  me.realAdmin=false;me.own=null;me.colAlso=false;me.name=(S.myRole&&S.myRole.name)||'';
   if(me.owner){me.role='admin';me.regs=null;me.realAdmin=true;return}
   const r=S.myRole;
   if(!r){me.role='none';me.regs=null;return}
@@ -1612,10 +1612,9 @@ function viewColl(el){
   else if(cr.length>1){if(ui.creg&&!cr.includes(ui.creg))ui.creg='';
     el.append(h('div',{class:'seg scroll regseg'},h('button',{class:'chip'+(!ui.creg?' on':''),onclick:()=>{ui.creg='';render()}},'جميع المناطق'),cr.map(id=>h('button',{class:'chip'+(ui.creg===id?' on':''),onclick:()=>{ui.creg=id;render()}},'📍 '+regName(id)))))}
   else if(isCol())ui.creg='';
-  {const op=fqOpen(),w=op.filter(e=>isCol()?e.role!=='col':e.role==='col');
-    if(w.length&&(isCol()||canNote())){const mo=w.map(e=>e.mo).sort().pop();
-      el.append(h('button',{class:'fqbanner',onclick:()=>fqInbox()},
-        isCol()?'📩 لديك '+w.length+' ملاحظة بانتظار ردك — اضغط هنا':'📩 '+w.length+' رد جديد من مناديب التحصيل — اضغط هنا'))}}
+  if(isCol()||canNote()){const un=fqUnread(),w=fqOpen().filter(e=>isCol()&&e.role!=='col');
+    if(un.length)el.append(h('button',{class:'fqbanner',onclick:()=>fqInbox()},'📩 '+un.length+' محادثة فيها رسائل جديدة — اضغط هنا'));
+    else if(w.length)el.append(h('button',{class:'fqbanner',onclick:()=>fqInbox()},'📩 لديك '+w.length+' ملاحظة بانتظار ردك — اضغط هنا'))}
   if((isCol()||canNote())&&Object.values(S.ev||{}).some(e=>!e.del&&e.k==='fq'&&inScope(e.c)))el.append(h('button',{class:'chip',style:'margin:4px 0',onclick:fqInbox},'📩 صندوق ملاحظات الـForecast'));
   if((isCol()||canNote())&&typeof Notification!=='undefined'&&Notification.permission==='default')el.append(notifCard());
   const LG=ledger();
@@ -1658,8 +1657,18 @@ const fqState=(c,mo)=>{const L=fqOf(c,mo);if(!L.length)return'';const l=L[L.leng
 function fqOpen(){const g={};Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='fq').forEach(e=>{const k=e.c+'|'+e.mo;if(!g[k]||e.at>g[k].at)g[k]=e});
   return Object.values(g).filter(e=>!e.close&&inScope(e.c))}
 const FQS={wait:{t:'⏳ بانتظار رد المندوب',c:'#8a6d00',bg:'#fbf3c8'},reply:{t:'📩 رد جديد من المندوب',c:'#fff',bg:'#0d47a1'},done:{t:'✓ مغلقة',c:'#17874a',bg:'#e3f4ea'}};
+const myTag=()=>isCol()?'col':isAdmin()?'admin':'sup';
+const isMyMsg=e=>(!e.u||e.u===S.me.id)&&e.role===myTag()&&(e.role!=='sup'||e.by===S.me.name);
+const _mem={};
+function fqRead(){const K='fqread_'+(S.me.id||'')+'_'+myTag()+'_'+(S.me.name||'');try{const v=JSON.parse(localStorage.getItem(K)||'null');if(v)return v}catch(e){}return _mem[K]||null}
+function fqReadSave(v){const K='fqread_'+(S.me.id||'')+'_'+myTag()+'_'+(S.me.name||'');_mem[K]=v;try{localStorage.setItem(K,JSON.stringify(v))}catch(e){}}
+function fqMarkRead(c,mo){const v=fqRead()||{base:Date.now(),m:{}};v.m[c+'|'+mo]=Date.now();fqReadSave(v)}
+function fqUnread(){let v=fqRead();if(!v){v={base:Date.now(),m:{}};fqReadSave(v)}const g={};
+  Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='fq'&&inScope(e.c)).forEach(e=>{const k=e.c+'|'+e.mo;if(!g[k]||e.at>g[k].at)g[k]=e});
+  return Object.values(g).filter(e=>!isMyMsg(e)&&e.at>Math.max(v.base||0,v.m[e.c+'|'+e.mo]||0))}
+const isUnread=(c,mo)=>fqUnread().some(e=>e.c===c&&e.mo===mo);
 function fqSend(cs,mo,t,close,after){const role=isCol()?'col':isAdmin()?'admin':'sup';
-  saveEvBatch(cs.map(c=>({id:'fq'+uid(),k:'fq',c,mo,t,role,by:role==='col'?((collCfg().list.find(y=>y.id===S.me.colId)||{}).name||S.me.name||'مندوب التحصيل'):role==='sup'?(S.me.name||'مندوب الدعاية'):'الإدارة',d:today(),close:!!close})));render();if(after)after();toast('تم الإرسال ✓')}
+  saveEvBatch(cs.map(c=>({id:'fq'+uid(),k:'fq',c,mo,t,role,u:S.me.id||'',by:role==='col'?((collCfg().list.find(y=>y.id===S.me.colId)||{}).name||S.me.name||'مندوب التحصيل'):role==='sup'?(S.me.name||'مندوب الدعاية'):'الإدارة',d:today(),close:!!close})));cs.forEach(c=>fqMarkRead(c,mo));render();if(after)after();toast('تم الإرسال ✓')}
 function fqThread(c,mo,after){
   const L=fqOf(c,mo);if(!L.length)return '';const st=fqState(c,mo);const box=h('div',{class:'fqbox'});
   L.forEach(m=>box.append(h('div',{class:'fqmsg '+(m.role==='col'?'col':'adm')},h('div',{class:'fqh'},(m.role==='admin'?'🧑‍💼 الإدارة':m.role==='sup'?'👔 '+(m.by||'مندوب الدعاية'):'💬 '+((collOf(m.c)||{}).name||'مندوب التحصيل'))+' • '+new Date(m.at).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'})),m.t)));
@@ -1670,11 +1679,11 @@ function fqThread(c,mo,after){
       box.append(h('a',{class:'chip',style:'margin-top:6px;display:inline-block',target:'_blank',rel:'noopener',href:'https://wa.me/'+normPhone(collCfg().mgrPhone)+'?text='+encodeURIComponent('رد على ملاحظة Forecast '+mlabel(mo)+'\nالعميل: '+custName2(c)+'\nالرد: '+last.t+'\n— '+(S.me.name||'')+'\n'+appLink())},'💬 إبلاغ الإدارة بالرد عبر واتساب'))}}
   else if(canNote())box.append(h('button',{class:'chip',style:'margin-top:6px',onclick:()=>fqSend([c],mo,'↺ تمت إعادة فتح الملاحظة',false,after)},'↺ إعادة فتح الملاحظة'));
   return box}
-function chatBtn(c,mo){const n=fqOf(c,mo).length,st=fqState(c,mo),hot=(isCol()&&st==='wait')||(!isCol()&&st==='reply');
-  return h('button',{class:'chatbtn'+(hot?' hot':''),onclick:ev=>{ev.stopPropagation();fqChat(c,mo)}},'💬 Chat'+(n?' ('+n+')':''),hot?h('i',{},isCol()?'تحتاج ردك':'رد جديد'):'')}
+function chatBtn(c,mo){const n=fqOf(c,mo).length,st=fqState(c,mo),nu=isUnread(c,mo),hot=nu||(isCol()&&st==='wait');
+  return h('button',{class:'chatbtn'+(hot?' hot':''),onclick:ev=>{ev.stopPropagation();fqChat(c,mo)}},'💬 Chat'+(n?' ('+n+')':''),hot?h('i',{},nu?'جديد':'تحتاج ردك'):'')}
 function fqChat(c,mo){
   const body=h('div');let close;
-  const draw=()=>{body.textContent='';const x=ledger()[c]||{bal:0,odAmt:0,open:[],terms:termsOf(c)},f=((S.fc||{})[mo]||{})[c]||{},st=fqState(c,mo);
+  const draw=()=>{body.textContent='';fqMarkRead(c,mo);const x=ledger()[c]||{bal:0,odAmt:0,open:[],terms:termsOf(c)},f=((S.fc||{})[mo]||{})[c]||{},st=fqState(c,mo);
     const rg=fcRange(x,mo);
     body.append(h('div',{class:'teamcard'},h('div',{class:'row'},h('b',{class:'grow'},custName2(c)),st?h('span',{class:'lvl',style:'color:'+FQS[st].c+';background:'+FQS[st].bg},FQS[st].t):''),
       h('div',{},'الرصيد '+fmt(x.bal)+' • متأخر '+fmt(x.odAmt)),h('div',{},'Forecast: '+(f.amt==null?'—':fmt(+f.amt))+(f.note?' ('+f.note+')':'')+' • المطلوب: '+fmt(rg.min||rg.max)),
@@ -1696,8 +1705,8 @@ function fqInbox(){
   const body=h('div');let close;
   const draw=()=>{body.textContent='';const g={};
     Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='fq'&&inScope(e.c)).forEach(e=>{const k=e.c+'|'+e.mo;(g[k]=g[k]||[]).push(e)});
-    const L=Object.values(g).map(a=>a.sort((x,y)=>x.at-y.at)).map(a=>({c:a[0].c,mo:a[0].mo,last:a[a.length-1],st:fqState(a[0].c,a[0].mo)}));
-    const ord={reply:isCol()?1:0,wait:isCol()?0:1,done:2};L.sort((a,b)=>ord[a.st]-ord[b.st]||b.last.at-a.last.at);
+    const UN=new Set(fqUnread().map(e=>e.c+'|'+e.mo));const L=Object.values(g).map(a=>a.sort((x,y)=>x.at-y.at)).map(a=>({c:a[0].c,mo:a[0].mo,last:a[a.length-1],st:fqState(a[0].c,a[0].mo),nu:UN.has(a[0].c+'|'+a[0].mo),who:[...new Set(a.map(m=>m.role==='admin'?'الإدارة':m.role==='col'?((collOf(m.c)||{}).name||'مندوب التحصيل'):(m.by||'مندوب الدعاية')))]}));
+    const ord={reply:isCol()?1:0,wait:isCol()?0:1,done:2};L.sort((a,b)=>(b.nu-a.nu)||ord[a.st]-ord[b.st]||b.last.at-a.last.at);
     const F=ui.fqi||'open';
     body.append(h('div',{class:'chips'},[['open','المفتوحة ('+L.filter(x=>x.st!=='done').length+')'],['done','المغلقة ('+L.filter(x=>x.st==='done').length+')']].map(([k,l])=>h('button',{class:'chip'+(F===k?' on':''),onclick:()=>{ui.fqi=k;draw()}},l))));
     if(typeof Notification!=='undefined'&&Notification.permission!=='granted')body.append(notifCard());
@@ -1706,7 +1715,7 @@ function fqInbox(){
     V.slice(0,80).forEach(x=>{const lx=ledger()[x.c]||{bal:0,odAmt:0},f=((S.fc||{})[x.mo]||{})[x.c]||{};
       body.append(h('div',{class:'ccard',style:'border-right-color:'+FQS[x.st].bg},h('div',{class:'row'},h('b',{class:'grow',onclick:()=>{close();openStmt(x.c)}},custName2(x.c)),h('span',{class:'lvl',style:'color:'+FQS[x.st].c+';background:'+FQS[x.st].bg},isCol()&&x.st==='wait'?'📩 تحتاج ردك':FQS[x.st].t)),
         h('div',{class:'mute'},'Forecast '+mlabel(x.mo)+' • '+(regName(custReg(x.c))||'')+' • الرصيد '+fmt(lx.bal)+' • متأخر '+fmt(lx.odAmt)+' • الـForecast '+(f.amt==null?'—':fmt(+f.amt))+(f.note?' ('+f.note+')':'')),
-        h('div',{class:'fqprev'},(x.last.role==='admin'?'🧑‍💼 ':'💬 ')+x.last.t),h('div',{style:'margin-top:6px'},chatBtn(x.c,x.mo))))});
+        x.nu?h('span',{class:'lvl',style:'color:#fff;background:#0d47a1;margin-top:4px;display:inline-block'},'🔵 رسائل جديدة'):'',h('div',{class:'mute',style:'font-size:13px'},'👥 '+x.who.join(' • ')),h('div',{class:'fqprev'},(x.last.role==='col'?'💬 ':'👔 ')+x.last.t),h('div',{style:'margin-top:6px'},chatBtn(x.c,x.mo))))});
   };
   draw();close=page('📩 ملاحظات الـForecast',isCol()?'ملاحظات الإدارة والمدير وردودك':'الملاحظات وردود مناديب التحصيل',body);fqRefresh=draw;
   const _c=close;close=()=>{fqRefresh=null;_c()};
@@ -1728,8 +1737,8 @@ function fqWatch(){
   if(!S.me||!S.me.id||!(isCol()||canNote()))return;const K='seen_'+S.me.id;let seen=0;try{seen=+localStorage.getItem(K)||0}catch(e){}
   const evs=Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='fq');const mx=Math.max(0,...evs.map(e=>e.at||0));
   const now=Date.now();if(!seen){try{localStorage.setItem(K,String(Math.max(mx,now)))}catch(e){}return}
-  const inc=evs.filter(e=>e.at>seen&&inScope(e.c)&&(isCol()?e.role!=='col':e.role==='col'));
-  if(inc.length){if(inc.length<=3)inc.forEach(e=>notify(e.role==='admin'?'📩 ملاحظة من الإدارة':e.role==='sup'?'📩 ملاحظة من '+(e.by||'المدير'):'📩 رد من '+(e.by||'مندوب التحصيل'),custName2(e.c)+': '+e.t,'fq'+e.id));
+  const inc=evs.filter(e=>e.at>seen&&inScope(e.c)&&!isMyMsg(e));
+  if(inc.length){if(inc.length<=3)inc.forEach(e=>notify(e.role==='admin'?'📩 ملاحظة من الإدارة':e.role==='sup'?'📩 رسالة من '+(e.by||'المدير'):'📩 رد من '+((collOf(e.c)||{}).name||e.by||'مندوب التحصيل'),custName2(e.c)+': '+e.t,'fq'+e.id));
     else notify('📩 ملاحظات جديدة',inc.length+(isCol()?' ملاحظة جديدة من الإدارة':' رد جديد من مناديب التحصيل'),'fqmany')}
   if(mx>seen)try{localStorage.setItem(K,String(mx))}catch(e){}
   if(fqRefresh)fqRefresh();
