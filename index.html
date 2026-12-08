@@ -167,7 +167,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796737928';
+const APP_VER='1796738138';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2131,8 +2131,9 @@ function secReg(el){
   el.append(h('div',{class:'note'},'لكل منطقة مندوب. أنشئ حسابًا للمندوب بالأسفل واختر منطقته، ليظهر له عملاء وأطباء منطقته فقط.'));
   accountsSection(el);
   el.append(h('h3',{},'معاينة'));
-  const pv=h('select',{},h('option',{value:''},'عرض التطبيق كـ...'),rs.map(r=>h('option',{value:r.id},'مندوب '+r.name+' — '+r.rep)),collCfg().list.length?collCfg().list.map(x=>h('option',{value:'col:'+x.id},'مندوب تحصيل — '+x.name)):h('option',{value:'col:new'},'مندوب تحصيل (سيتم إنشاء حساب تجريبي)'),h('option',{value:'view'},'الإدارة (عرض فقط)'));
-  el.append(h('div',{class:'card'},pv,h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{if(!pv.value)return;if(pv.value==='col:new'){const cfg=cl(collCfg());const x={id:'c'+uid(),name:'مندوب تحصيل 1',phone:'',uids:[],custs:[],regs:[regions()[0].id]};cfg.list.push(x);S.coll=cfg;put('app/coll',cfg);pv.value='col:'+x.id;if(!pv.value)return}ui.as=pv.value;ui.tab=ui.as==='view'?'stats':ui.as.indexOf('col:')===0?'coll':'today';resolveRole();window.scrollTo(0,0);render()}},'بدء المعاينة'))));
+  const accs=Object.entries(S.roles||{}).filter(([u,r])=>r&&r.role!=='admin').sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'','ar'));
+  const pv=h('select',{},h('option',{value:''},'عرض التطبيق كـ...'),accs.length?h('optgroup',{label:'👤 الحسابات (بصلاحياتها كاملة)'},accs.map(([u,r])=>h('option',{value:'u:'+u},'👤 '+(r.name||r.email||'حساب')+(r.role==='rep'&&(r.sup||[]).length?' (مشرف)':'')))):'',rs.map(r=>h('option',{value:r.id},'مندوب '+r.name+' — '+r.rep)),collCfg().list.length?collCfg().list.map(x=>h('option',{value:'col:'+x.id},'مندوب تحصيل — '+x.name)):h('option',{value:'col:new'},'مندوب تحصيل (سيتم إنشاء حساب تجريبي)'),h('option',{value:'view'},'الإدارة (عرض فقط)'));
+  el.append(h('div',{class:'card'},pv,h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{if(!pv.value)return;if(pv.value==='col:new'){const cfg=cl(collCfg());const x={id:'c'+uid(),name:'مندوب تحصيل 1',phone:'',uids:[],custs:[],regs:[regions()[0].id]};cfg.list.push(x);S.coll=cfg;put('app/coll',cfg);pv.value='col:'+x.id;if(!pv.value)return}ui.as=pv.value;resolveRole();ui.tab=ui.as==='view'?'stats':(ui.as.indexOf('col:')===0||S.me.role==='col')?'coll':'today';window.scrollTo(0,0);render()}},'بدء المعاينة'))));
   el.append(h('h3',{},'المناطق'));
   rs.forEach(r=>{const cxN=Object.values(S.complexes).filter(x=>x===r.id).length;
     el.append(h('div',{class:'card',onclick:()=>regForm(r)},h('div',{class:'row'},h('div',{class:'grow'},h('b',{},r.name),h('div',{class:'mute'},r.rep+' • '+cxN+' مجمع')),
