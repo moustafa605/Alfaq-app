@@ -150,6 +150,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .chatbtn{border:1px solid var(--pri);background:transparent;color:var(--pri);border-radius:20px;padding:6px 14px;font:inherit;font-size:15px;font-weight:700;display:inline-flex;gap:8px;align-items:center}.chatbtn.hot{background:#0d47a1;border-color:#0d47a1;color:#fff}.chatbtn i{font-style:normal;font-size:12.5px;background:#fff;color:#0d47a1;border-radius:10px;padding:1px 7px}.fqprev{margin-top:6px;font-size:14.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stkgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:8px}.stkgrid div{display:flex;flex-direction:column}.stkgrid span{font-size:13px;opacity:.7}.stkgrid b{font-size:16px}.stkprev{margin-top:6px;font-size:14px}
 .stkin{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}.stkin label{font-size:12.5px;opacity:.75;margin:0}.stkin input{padding:8px 6px;font-size:15px}
+.stkrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.stkrow:last-child{border-bottom:0}.stkrow input{width:110px;flex:none;text-align:center}
 .teamcard{background:var(--soft);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14.5px;line-height:1.7}
 .bulkbar{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 2px;border-bottom:1px solid var(--line)}
 .bulkbar select{flex:1}
@@ -165,7 +166,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796731002';
+const APP_VER='1796731718';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -435,7 +436,7 @@ function agg(rows,keyFn,labFn){
 /* ================= Stock (جرد مبسط لدى العملاء — استرشادي) ================= */
 const stkCounts=(c,p)=>(((S.customers[c]||{}).stk||{})[p]||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));
 function stkSaveCust(c,map){const cu=Object.assign({},S.customers[c]||{n:custName2(c)});const st=Object.assign({},cu.stk||{});
-  Object.entries(map).forEach(([p,e])=>{const L=(st[p]||[]).filter(x=>x.d!==e.d);if(!e.del)L.push(e);L.sort((a,b)=>a.d.localeCompare(b.d));st[p]=L.slice(-12);if(!st[p].length)delete st[p]});
+  Object.entries(map).forEach(([p,e])=>{const L=(st[p]||[]).filter(x=>x.d!==e.d);if(!e.del)L.push(e);L.sort((a,b)=>a.d.localeCompare(b.d));st[p]=L.slice(-24);if(!st[p].length)delete st[p]});
   cu.stk=st;S.customers[c]=cu;saveCust()}
 function stkScope(){const cs=Object.keys(S.customers).filter(c=>!/عينات/.test(custName2(c))&&!(S.customers[c]||{}).regs);
   if(isCol())return cs.filter(isMine);if(isRep())return cs.filter(c=>S.me.regs&&S.me.regs.has(custReg(c)));return cs}
@@ -453,64 +454,44 @@ function stkCalc(c,p){
 function stkFromSales(c,p,from,R){const o={o:0,b:0,x:0,r:0};R.forEach(r=>{if(r.cc!==c||r.pk!==p||!(r.d>from))return;if(r.ret)o.r+=Math.abs(r.q);else{o.o+=r.q;o.b+=r.fr+r.smQ;o.x+=r.bon}});return o}
 const TRD={1:{t:'⬆️ تصاعدي',c:'#17874a'},0:{t:'➡️ مستقر',c:'#8a6d00'},'-1':{t:'⬇️ تنازلي',c:'#c0392b'}};
 function stockPage(c){
-  const body=h('div');const T=today();let rows=[];
-  const draw=()=>{body.textContent='';rows=[];const R=compute().rows,PM=prodMap();
-    const used=new Set(R.filter(r=>r.cc===c&&!r.ret).map(r=>r.pk));Object.keys((S.customers[c]||{}).stk||{}).forEach(p=>used.add(p));const ps=new Set(S.products.map(z=>z.k));used.forEach(p=>ps.add(p));
-    body.append(h('div',{class:'teamcard'},h('b',{},custName2(c)),h('div',{},'📅 تاريخ الجرد: '+T.split('-').reverse().join('/')+' (تلقائي)'),
-      h('div',{class:'mute'},'اكتب الكمية الموجودة الآن لدى العميل. خانات الأوردر والبونص والإكسترا والمرتجع تخص الفترة منذ آخر جرد، وتُملأ تلقائيًا من الفواتير إن وُجدت ويمكن تعديلها يدويًا.')));
-    const list=[...ps].map(p=>({p,n:(PM[p]&&PM[p].n)||(R.find(r=>r.pk===p)||{}).pn||p})).sort((a,b)=>(used.has(b.p)-used.has(a.p))||a.n.localeCompare(b.n,'ar'));
-    if(!list.length)body.append(h('div',{class:'empty'},'لا توجد أصناف — أضفها من الإدارة ← الأصناف'));
-    list.forEach(({p,n})=>{const x=stkCalc(c,p),cur=x.C.find(e=>e.d===T),base=x.C.filter(e=>e.d<T).pop();
-      const auto=base?stkFromSales(c,p,base.d,R):{o:0,b:0,x:0,r:0};const v=cur||auto;
-      const mk=(k,l)=>{const i=h('input',{type:'number',inputmode:'decimal',step:'any',value:v[k]?qf(v[k]):'',placeholder:'0'});return{k,i,w:h('div',{},h('label',{},l),i)}};
-      const q=h('input',{type:'number',inputmode:'decimal',step:'any',placeholder:'الكمية الموجودة الآن',value:cur?cur.q:''});
-      const F=[mk('o','أوردر'),mk('b','بونص'),mk('x','إكسترا بونص'),mk('r','مرتجع')];
-      const res=h('div',{class:'stkprev'});
-      const upd=()=>{res.textContent='';if(q.value==='')return;if(!base){res.append(h('span',{class:'mute'},'أول جرد لهذا الصنف — سيُحسب معدل الحركة من الجرد القادم'));return}
-        const e={q:+q.value};F.forEach(f=>e[f.k]=+f.i.value||0);const sold=(+base.q)+inSum(e)-e.q,days=Math.max(1,dayNum(T)-dayNum(base.d));
-        res.append(sold<-0.01?h('span',{style:'color:var(--bad)'},'⚠️ الكمية أعلى من (الجرد السابق + المستلم) بـ'+qf(-sold)+' — راجع الأرقام'):h('span',{},'المسحوب منذ '+base.d.split('-').reverse().join('/')+': ',h('b',{},qf(sold)+' عبوة'),' • '+qf(sold/days*30)+' عبوة/شهر'))};
-      [q].concat(F.map(f=>f.i)).forEach(i=>i.addEventListener('input',upd));rows.push({p,q,F});
-      const tr=x.trend!=null?TRD[x.trend]:null;
-      body.append(h('div',{class:'ccard stkcard'},h('div',{class:'row'},h('b',{class:'grow'},n),tr?h('span',{class:'lvl',style:'color:#fff;background:'+tr.c},tr.t):''),
-        h('div',{class:'stkgrid'},
-          h('div',{},h('span',{},'آخر جرد'),h('b',{},base?qf(base.q)+' • '+base.d.slice(5).split('-').reverse().join('/'):'—')),
-          h('div',{},h('span',{},'معدل الحركة/شهر'),h('b',{},x.rate==null?'—':qf(x.rate))),
-          h('div',{},h('span',{},'يكفي حتى'),h('b',{class:x.cover!=null&&x.cover<30?'neg':''},x.cover==null?'—':x.cover+' يوم')),
-          h('div',{},h('span',{},'عدد مرات الجرد'),h('b',{},x.C.length))),
-        h('label',{class:'fl'},'الكمية الموجودة الآن'),q,
-        h('div',{class:'stkin'},F.map(f=>f.w)),
-        h('div',{class:'row',style:'margin-top:6px'},h('div',{class:'grow'},res),x.C.length?h('button',{class:'chip',onclick:()=>stkHistory(c,p,n,draw)},'📈 السجل'):'')));
-      if(cur)upd();
-    });
+  const body=h('div');const T=today();let rows=[];const fd=d=>d.split('-').reverse().join('/');
+  const draw=()=>{body.textContent='';rows=[];const PM=prodMap(),st=(S.customers[c]||{}).stk||{};
+    const ps=new Set(S.products.map(z=>z.k));Object.keys(st).forEach(p=>ps.add(p));
+    const list=[...ps].map(p=>({p,n:(PM[p]&&PM[p].n)||p})).sort((a,b)=>a.n.localeCompare(b.n,'ar'));
+    body.append(h('div',{class:'teamcard'},h('b',{},custName2(c)),h('div',{},'📅 جرد اليوم: '+fd(T))));
+    if(!list.length){body.append(h('div',{class:'empty'},'لا توجد أصناف — أضفها من الإدارة ← الأصناف'));return}
+    const box=h('div',{class:'card'});
+    list.forEach(({p,n})=>{const cur=(st[p]||[]).find(e=>e.d===T);
+      const q=h('input',{type:'number',inputmode:'decimal',step:'any',placeholder:'—',value:cur?cur.q:''});rows.push({p,q});
+      box.append(h('div',{class:'stkrow'},h('span',{class:'grow'},n),q))});
+    body.append(box);
+    /* السجل: كل الأصناف × التواريخ */
+    const dates=[...new Set(Object.values(st).flatMap(L=>L.map(e=>e.d)))].sort().reverse();
+    body.append(h('h3',{},'📋 سجل الجرد'));
+    if(!dates.length){body.append(h('div',{class:'note'},'لم يتم تسجيل جرد لهذا العميل بعد.'));return}
+    const D=dates.slice(0,ui.stkAll?60:6),byOf=d=>{const s2=new Set();Object.values(st).forEach(L=>L.forEach(e=>{if(e.d===d&&e.by)s2.add(e.by)}));return[...s2].join('، ')};
+    const used=list.filter(x=>(st[x.p]||[]).length);
+    body.append(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),D.map(d=>h('th',{},fd(d).slice(0,5),h('br'),h('small',{},d.slice(0,4)))))),
+      h('tbody',{},used.map(x=>h('tr',{},h('td',{},x.n),D.map(d=>{const e=(st[x.p]||[]).find(y=>y.d===d);return h('td',{class:'n'},e?qf(e.q):'—')})))))));
+    if(dates.length>6&&!ui.stkAll)body.append(h('button',{class:'chip',onclick:()=>{ui.stkAll=1;draw()}},'عرض كل التواريخ ('+dates.length+')'));
+    body.append(h('div',{style:'margin-top:10px'},D.map(d=>h('div',{class:'row',style:'padding:6px 0;border-bottom:1px solid var(--line)'},
+      h('span',{class:'grow'},fd(d)+(byOf(d)?' • '+byOf(d):'')),(isAdmin()||byOf(d)===(S.me.name||''))?twoStep('حذف جرد اليوم ده',()=>{const m={};Object.keys(st).forEach(p=>{if((st[p]||[]).some(e=>e.d===d))m[p]={d,del:true}});stkSaveCust(c,m);draw();toast('تم الحذف')},'chip'):''))));
   };
   draw();
   const foot=h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{const map={};
-    rows.forEach(({p,q,F})=>{if(q.value==='')return;const e={d:T,q:+q.value,by:S.me.name||(isAdmin()?'الإدارة':'')};F.forEach(f=>{const v=+f.i.value||0;if(v)e[f.k]=v});map[p]=e});
-    if(!Object.keys(map).length){toast('أدخل الكمية الموجودة لصنف واحد على الأقل');return}
-    stkSaveCust(c,map);draw();toast('تم حفظ الجرد ✓ ('+Object.keys(map).length+' صنف)')}},'💾 حفظ الجرد'));
+    rows.forEach(({p,q})=>{if(q.value==='')return;map[p]={d:T,q:+q.value,by:S.me.name||(isAdmin()?'الإدارة':'')}});
+    if(!Object.keys(map).length){toast('أدخل كمية صنف واحد على الأقل');return}
+    stkSaveCust(c,map);draw();render();toast('تم حفظ جرد اليوم ✓ ('+Object.keys(map).length+' صنف)')}},'💾 حفظ جرد اليوم'));
   page('📦 Stock — '+custName2(c),regName(custReg(c))||'',body,foot);
 }
-function stkHistory(c,p,n,after){
-  const body=h('div');let close;
-  const draw=()=>{body.textContent='';const x=stkCalc(c,p);
-    body.append(h('div',{class:'stkgrid'},h('div',{},h('span',{},'معدل الحركة/شهر'),h('b',{},x.rate==null?'—':qf(x.rate))),h('div',{},h('span',{},'الاتجاه'),h('b',{},x.trend!=null?TRD[x.trend].t:'—'))));
-    if(x.iv.length)body.append(h('h3',{},'الفترات بين كل جرد'),tableEl({headers:['من','إلى','البداية','أوردر','بونص','إكسترا','مرتجع','الآن','المسحوب','معدل/شهر'],
-      rows:x.iv.map(i=>[i.from.slice(5),i.to.slice(5),qf(i.start),qf(i.e.o),qf(i.e.b),qf(i.e.x),qf(i.e.r),qf(i.end),qf(i.sold),qf(i.rate)]).reverse(),totals:[],net:[]},true));
-    else body.append(h('div',{class:'note'},'يلزم جردان على الأقل لحساب معدل الحركة.'));
-    body.append(h('h3',{},'سجل الجرد'));x.C.slice().reverse().forEach(e=>body.append(h('div',{class:'row',style:'padding:6px 0;border-bottom:1px solid var(--line)'},
-      h('span',{class:'grow'},e.d.split('-').reverse().join('/')+(e.by?' • '+e.by:'')),h('b',{},qf(e.q)),
-      twoStep('حذف',()=>{stkSaveCust(c,{[p]:{d:e.d,del:true}});draw();if(after)after();toast('تم الحذف')},'chip'))));
-  };
-  draw();close=page('📈 '+n,custName2(c),body);
-}
 function stkReport(cs){const PM=prodMap(),rows=[];
-  cs.forEach(c=>Object.keys((S.customers[c]||{}).stk||{}).forEach(p=>{const x=stkCalc(c,p);if(!x.last)return;
-    rows.push([custName2(c),regName(custReg(c))||'',(PM[p]&&PM[p].n)||p,x.last.d,qf(x.last.q),x.rate==null?'':qf(x.rate),x.trend!=null?TRD[x.trend].t.replace(/^\S+\s/,''):'',x.cover==null?'':x.cover])}));
-  return{headers:['العميل','المنطقة','الصنف','آخر جرد','الكمية','معدل الحركة/شهر','الاتجاه','يكفي (يوم)'],rows,totals:[],net:[]}}
+  cs.forEach(c=>Object.entries((S.customers[c]||{}).stk||{}).forEach(([p,L])=>L.forEach(e=>rows.push([custName2(c),regName(custReg(c))||'',(PM[p]&&PM[p].n)||p,e.d,qf(e.q),e.by||'']))));
+  rows.sort((a,b)=>a[0].localeCompare(b[0],'ar')||b[3].localeCompare(a[3])||a[2].localeCompare(b[2],'ar'));
+  return{headers:['العميل','المنطقة','الصنف','التاريخ','الكمية','بواسطة'],rows,totals:[],net:[]}}
 function secStock(el){
   const cs=stkScope();const R=compute().rows;const buy={};R.forEach(r=>{if(!r.ret)buy[r.cc]=(buy[r.cc]||0)+r.q});
   const info=c=>{const st=(S.customers[c]||{}).stk||{};let last='';Object.values(st).forEach(L=>L.forEach(e=>{if(e.d>last)last=e.d}));return{last,n:Object.keys(st).length}};
-  el.append(h('div',{class:'note'},'📦 جرد استرشادي للأصناف لدى العملاء: اختر العميل وأدخل الكمية الموجودة لديه، ويُحسب المسحوب ومعدل الحركة والاتجاه.'));
+  el.append(h('div',{class:'note'},'📦 سجل الـStock لدى العملاء: اختر العميل وأدخل الكمية الموجودة من كل صنف بتاريخ اليوم، وتظهر الجرود السابقة في نفس الصفحة.'));
   el.append(liveSearch('stq',ui.stq,v=>ui.stq=v,'🔎 ابحث باسم العميل'));
   if(isAdmin()||S.me.role==='view')el.append(exportBar(()=>exportXlsx([{title:'Stock',R:stkReport(cs)}],null),()=>exportPdf('Stock',()=>tableEl(stkReport(cs),true))));
   const qv=nmCust(ui.stq||'');const I={};cs.forEach(c=>I[c]=info(c));
