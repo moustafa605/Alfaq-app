@@ -146,6 +146,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .regtabs{display:flex;gap:8px;margin:8px 0;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}.regtabs button{flex:1;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px 6px;font:inherit;font-size:17px;font-weight:700;color:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}.regtabs button small{font-size:13px;font-weight:400;opacity:.75}.regtabs button.on{border-color:var(--pri);background:var(--pri);color:#fff}
 .odstrip{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.odstrip span{font-size:13.5px;border-radius:8px;padding:3px 8px}
 .fcrange{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-top:8px;font-size:14.5px;font-weight:600}
+.fqbox{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}.fqmsg{border-radius:12px;padding:8px 10px;margin:6px 0;font-size:15px;line-height:1.6}.fqmsg.adm{background:#fff4e0;border:1px solid #f0d9a8}.fqmsg.col{background:#e6f0fb;border:1px solid #c5d9f1;margin-inline-start:18px}.fqh{font-size:12.5px;opacity:.75;margin-bottom:2px}.fqbanner{display:block;width:100%;margin:8px 0;padding:12px;border:0;border-radius:14px;background:#0d47a1;color:#fff;font:inherit;font-size:16px;font-weight:700;text-align:center}
 .teamcard{background:var(--soft);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14.5px;line-height:1.7}
 .bulkbar{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 2px;border-bottom:1px solid var(--line)}
 .bulkbar select{flex:1}
@@ -161,7 +162,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796723510';
+const APP_VER='1796723929';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1465,6 +1466,10 @@ function viewColl(el){
   else if(cr.length>1){if(ui.creg&&!cr.includes(ui.creg))ui.creg='';
     el.append(h('div',{class:'seg scroll regseg'},h('button',{class:'chip'+(!ui.creg?' on':''),onclick:()=>{ui.creg='';render()}},'جميع المناطق'),cr.map(id=>h('button',{class:'chip'+(ui.creg===id?' on':''),onclick:()=>{ui.creg=id;render()}},'📍 '+regName(id)))))}
   else if(isCol())ui.creg='';
+  {const op=fqOpen(),w=op.filter(e=>isCol()?e.role==='admin':e.role==='col');
+    if(w.length&&(isCol()||isAdmin())){const mo=w.map(e=>e.mo).sort().pop();
+      el.append(h('button',{class:'fqbanner',onclick:()=>{ui.csec='fc';ui.fcm=mo;ui.fqf=isCol()?'wait':'reply';if(isCol()){const r=custReg(w[0].c);if(r)ui.creg=r}window.scrollTo(0,0);render()}},
+        isCol()?'📩 لديك '+w.length+' ملاحظة من الإدارة بانتظار ردك — اضغط هنا':'📩 '+w.length+' رد جديد من مناديب التحصيل على ملاحظاتك — اضغط هنا'))}}
   const LG=ledger();
   if(ui.creg)Object.keys(LG).forEach(c=>{if(custReg(c)!==ui.creg)delete LG[c]});
   ({ov:collOverview,st:collStats,cust:collCusts,fc:collFc,al:collAlerts,set:collSettings})[ui.csec](el,LG);
@@ -1498,6 +1503,43 @@ function addMyCust(after){
       if(!reg)setColCust(S.me.colId,code,true);close();render();toast('تمت إضافة عميل جديد ✓');if(after)after()}},'+ عميل جديد باسم "'+v+'"'))};
   q.addEventListener('input',draw);const close=sheet(h('div',{},h('h2',{},'إضافة عميل'),h('div',{class:'note'},'ابحث عن العميل، وإن لم يكن موجودًا يمكنك إضافته كعميل جديد.'),q,list));draw();
 }
+/* ملاحظات الإدارة على الـForecast والردود */
+const fqOf=(c,mo)=>Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='fq'&&e.c===c&&e.mo===mo).sort((a,b)=>a.at-b.at);
+const fqState=(c,mo)=>{const L=fqOf(c,mo);if(!L.length)return'';const l=L[L.length-1];return l.close?'done':l.role==='admin'?'wait':'reply'};
+function fqOpen(){const g={};Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='fq').forEach(e=>{const k=e.c+'|'+e.mo;if(!g[k]||e.at>g[k].at)g[k]=e});
+  return Object.values(g).filter(e=>!e.close&&(!isCol()||isMine(e.c)))}
+const FQS={wait:{t:'⏳ بانتظار رد المندوب',c:'#8a6d00',bg:'#fbf3c8'},reply:{t:'📩 رد جديد من المندوب',c:'#fff',bg:'#0d47a1'},done:{t:'✓ مغلقة',c:'#17874a',bg:'#e3f4ea'}};
+function fqSend(cs,mo,t,close){const role=isCol()?'col':'admin';
+  saveEvBatch(cs.map(c=>({id:'fq'+uid(),k:'fq',c,mo,t,role,by:S.me.name||(role==='admin'?'الإدارة':''),d:today(),close:!!close})));render();toast('تم الإرسال ✓')}
+function fqThread(c,mo){
+  const L=fqOf(c,mo);if(!L.length)return '';const st=fqState(c,mo);const box=h('div',{class:'fqbox'});
+  L.forEach(m=>box.append(h('div',{class:'fqmsg '+(m.role==='admin'?'adm':'col')},h('div',{class:'fqh'},(m.role==='admin'?'🧑‍💼 الإدارة':'💬 '+(m.by||'مندوب التحصيل'))+' • '+new Date(m.at).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'})),m.t)));
+  if(st!=='done'){const inp=h('input',{placeholder:isCol()?'اكتب ردك على ملاحظة الإدارة':'رد أو تعليق إضافي'});
+    box.append(h('div',{class:'row',style:'gap:6px;margin-top:6px'},inp,h('button',{class:'btn pri',style:'flex:none',onclick:()=>{const t=inp.value.trim();if(!t){toast('اكتب الرد أولًا');return}fqSend([c],mo,t)}},isCol()?'رد':'إرسال')));
+    if(isAdmin()&&!isCol())box.append(h('button',{class:'chip',style:'margin-top:6px',onclick:()=>fqSend([c],mo,'✓ تم الاطلاع وإغلاق الملاحظة',true)},'✓ إغلاق الملاحظة'))}
+  return box}
+const FQ_TPL=['المبلغ أقل من المتأخر المستحق، يرجى توضيح السبب.','العميل غير مدرج في الـForecast رغم وجود متأخرات، ما السبب؟','يرجى تحديد موعد سداد واضح مع العميل.','يرجى زيارة العميل هذا الأسبوع وإفادتنا بالنتيجة.','هل يوجد خلاف على فواتير مع هذا العميل؟'];
+function appLink(){return location.origin+location.pathname}
+function fqCompose(cs,mo,done){
+  const ta=h('textarea',{placeholder:'اكتب الملاحظة أو السؤال لمندوب التحصيل...'});
+  const body=h('div',{},h('div',{class:'teamcard'},h('b',{},cs.length+' عميل'),h('div',{class:'mute'},cs.map(custName2).join('، '))),
+    h('label',{class:'fl'},'نماذج سريعة'),h('div',{class:'chips'},FQ_TPL.map(t=>h('button',{class:'chip',onclick:()=>{ta.value=t}},t))),
+    h('label',{class:'fl'},'الملاحظة'),ta);
+  const out=h('div');body.append(out);
+  const send=h('button',{class:'btn pri',onclick:()=>{const t=ta.value.trim();if(!t){toast('اكتب الملاحظة');return}
+    fqSend(cs,mo,t);send.remove();out.textContent='';
+    const by={};cs.forEach(c=>{const x=collOf(c);const k=x?x.id:'-';(by[k]=by[k]||[]).push(c)});
+    out.append(h('div',{class:'sample'},h('b',{},'✓ تم تسجيل الملاحظة على '+cs.length+' عميل'),h('div',{},'ستظهر لمندوب التحصيل في التطبيق عند كل عميل ليرد عليها. يمكنك أيضًا تنبيهه عبر واتساب:')));
+    Object.entries(by).forEach(([id,L])=>{const x=collCfg().list.find(y=>y.id===id);if(!x){out.append(h('div',{class:'mute'},L.length+' عميل بدون مندوب تحصيل'));return}
+      const ph=h('input',{value:x.phone||'',inputmode:'numeric',placeholder:'05xxxxxxxx'});
+      const msg='السلام عليكم '+x.name+'،\nملاحظات الإدارة على Forecast '+mlabel(mo)+':\n'+L.map((c,i)=>(i+1)+') '+custName2(c)).join('\n')+'\n\nالملاحظة: '+t+'\n\nيرجى الرد على كل عميل من خلال التطبيق (Collection ← Forecast):\n'+appLink();
+      out.append(h('div',{class:'card'},h('b',{},'💬 '+x.name+' ('+L.length+' عميل)'),h('label',{class:'fl'},'رقم الواتساب'),ph,
+        h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:()=>{const p=normPhone(ph.value);if(!p){toast('أدخل رقم الواتساب');return}
+          if(p!==x.phone){const cfg=cl(collCfg());const y=cfg.list.find(z=>z.id===x.id);y.phone=p;S.coll=cfg;put('app/coll',cfg)}
+          window.open('https://wa.me/'+p+'?text='+encodeURIComponent(msg),'_blank')}},'إرسال عبر واتساب')))});
+    if(done)done()}},'تسجيل الملاحظة');
+  page('💬 ملاحظة لمندوب التحصيل','Forecast '+mlabel(mo),body,h('div',{class:'btns'},send));
+}
 /* تقييم الـForecast مقابل المستحق */
 function fcRange(x,mo){const T=today(),toEnd=Math.max(0,dayNum(mEnd(mo))-dayNum(T));
   const min=x.odAmt||0,max=(x.open||[]).reduce((a,o)=>a+(o.age+toEnd>x.terms?o.rem:0),0);return{min:R2(Math.min(min,x.bal>0?x.bal:min)),max:R2(Math.max(max,min))}}
@@ -1530,6 +1572,16 @@ function collFc(el,LG){
       h('div',{class:'note'},'الحد الأدنى = المبلغ المتأخر حاليًا (بعد '+collCfg().terms+' يوم). الحد الأعلى = المتأخر + ما يتجاوز مدة السداد قبل نهاية الشهر. 🟡 من 75% من الحد الأدنى، 🟠 من 40%، 🔴 أقل من 40%.'),
       isAdmin()?exportBar(()=>exportXlsx([{title:'Forecast '+mlabel(mo),R:fcReport(ev,F,LG,f0,f1)}],null),()=>exportPdf('Forecast '+mlabel(mo),()=>tableEl(fcReport(ev,F,LG,f0,f1),true))):''));
     if(ui.fcf!=null){const keep=new Set(ev.filter(y=>y.i===ui.fcf).map(y=>y.c));cs.splice(0,cs.length,...cs.filter(c=>keep.has(c)))}}
+  {const n=k=>cs.filter(c=>fqState(c,mo)===k).length,nw=n('wait'),nr=n('reply');
+    if(nw||nr||ui.fqf)el.append(h('div',{class:'chips'},h('button',{class:'chip'+(!ui.fqf?' on':''),onclick:()=>{ui.fqf=null;render()}},'كل العملاء'),
+      nw||ui.fqf==='wait'?h('button',{class:'chip'+(ui.fqf==='wait'?' on':''),onclick:()=>{ui.fqf='wait';render()}},(isCol()?'📩 ملاحظات تحتاج ردك':'⏳ بانتظار رد المندوب')+' ('+nw+')'):'',
+      nr||ui.fqf==='reply'?h('button',{class:'chip'+(ui.fqf==='reply'?' on':''),onclick:()=>{ui.fqf='reply';render()}},'📩 ردود المندوب ('+nr+')'):''));
+    if(ui.fqf)cs.splice(0,cs.length,...cs.filter(c=>fqState(c,mo)===ui.fqf));}
+  const SEL=ui.fqsel||(ui.fqsel={});Object.keys(SEL).forEach(k=>{if(!cs.includes(k))delete SEL[k]});const selL=Object.keys(SEL).filter(k=>SEL[k]);
+  if(isAdmin()&&!isCol()&&cs.length)el.append(h('div',{class:'bulkbar'},h('div',{class:'row',style:'gap:6px;flex-wrap:wrap'},
+      h('button',{class:'chip',onclick:()=>{cs.forEach(c=>{const x=LG[c]||{bal:0,odAmt:0,open:[],terms:termsOf(c)};if(fcRate(fcRange(x,mo),(F[c]||{}).amt)>=3)SEL[c]=true});render()}},'تحديد غير المناسب'),
+      h('button',{class:'chip',onclick:()=>{cs.forEach(c=>SEL[c]=true);render()}},'تحديد الكل'),selL.length?h('button',{class:'chip',onclick:()=>{ui.fqsel={};render()}},'إلغاء التحديد'):''),
+    selL.length?h('button',{class:'btn pri',style:'width:100%;margin-top:6px',onclick:()=>fqCompose(selL,mo,()=>{ui.fqsel={}})},'💬 إرسال ملاحظة لـ'+selL.length+' عميل'):''));
   el.append(h('div',{class:'note'},isCol()?'أدخل المبلغ المتوقع تحصيله من كل عميل هذا الشهر. في حال وجود متأخرات لن تُسدد، يرجى ذكر السبب في الملاحظة.':'يُدخل مندوب التحصيل الـForecast في بداية كل شهر.'));
   if(isCol())el.append(h('button',{class:'btn',style:'width:100%',onclick:()=>addMyCust()},'+ إضافة عميل جديد'));
   if(!cs.length){el.append(h('div',{class:'empty'},isCol()?'لا يوجد عملاء في منطقتك بعد — أضف عميلًا.':'لا يوجد عملاء عليهم أرصدة'));return}
@@ -1542,10 +1594,13 @@ function collFc(el,LG){
     if(ed)inputs.push({c,amt,note,e});
     const pd=paidIn(c,f0,f1),rg=fcRange(x.open?x:{bal:0,odAmt:0,open:[],terms:termsOf(c)},mo);const rb=h('span',{},fcBadge(fcRate(rg,e.amt)));
     amt.addEventListener('input',()=>{rb.textContent='';rb.append(fcBadge(fcRate(rg,amt.value)))});
-    el.append(h('div',{class:'ccard',style:'border-right-color:'+lvC(x.lvl)},h('div',{class:'row'},h('b',{class:'grow',onclick:()=>openStmt(c)},custName2(c)),lvlBadge(x.lvl)),
+    const fs=fqState(c,mo),adm=isAdmin()&&!isCol();
+    el.append(h('div',{class:'ccard',style:'border-right-color:'+lvC(x.lvl)},h('div',{class:'row'},adm?h('input',{type:'checkbox',style:'width:22px;height:22px;flex:none',checked:!!SEL[c],onchange:ev=>{SEL[c]=ev.target.checked;render()}}):'',h('b',{class:'grow',onclick:()=>openStmt(c)},custName2(c)),lvlBadge(x.lvl)),
+      fs?h('div',{style:'margin-top:4px'},h('span',{class:'lvl',style:'color:'+FQS[fs].c+';background:'+FQS[fs].bg},isCol()&&fs==='wait'?'📩 ملاحظة من الإدارة تحتاج ردك':FQS[fs].t)):'',
       h('div',{class:'mute'},'الرصيد '+fmt(x.bal)+' • متأخر '+fmt(x.odAmt)+(pd?' • المحصَّل '+fmt(pd):'')),odStrip(x),
       h('div',{class:'fcrange'},h('span',{},rg.max<0.5?'لا يوجد مبلغ مستحق هذا الشهر':'المطلوب: '+(rg.min>0.5&&rg.min<rg.max-0.5?'من '+fmt(rg.min)+' إلى '+fmt(rg.max):fmt(rg.max))),rb),
-      h('div',{class:'grid2',style:'margin-top:6px'},h('div',{},h('label',{},'المتوقع تحصيله هذا الشهر'),amt),h('div',{},h('label',{},'ملاحظة'),note))));
+      h('div',{class:'grid2',style:'margin-top:6px'},h('div',{},h('label',{},'المتوقع تحصيله هذا الشهر'),amt),h('div',{},h('label',{},'ملاحظة المندوب'),note)),
+      fqThread(c,mo),adm&&!fs?h('button',{class:'chip',style:'margin-top:8px',onclick:()=>fqCompose([c],mo)},'💬 ملاحظة لمندوب التحصيل'):''));
   });
   if(inputs.length)el.append(h('div',{class:'fcsave',style:'bottom:'+(tabsFor().length>1?'70px':'0')},st,h('button',{class:'btn pri',style:'width:100%;font-size:17px;padding:14px',onclick:()=>{
     const did=mo+'_'+evPrefix();const doc=Object.assign({},S.fcDocs[did]||{});const now=Date.now();let n=0;
