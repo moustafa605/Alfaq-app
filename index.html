@@ -1112,18 +1112,22 @@ function ledger(){
     let od=0,odAmt=0,maxOd=0,oldest=0;const bk=[0,0,0,0,0];const BD=ageBands(terms),ag=BD.map(()=>0);
     q.forEach(o=>{const age=dayNum(T)-dayNum(o.d),x=age-terms;o.age=age;o.od=x;oldest=Math.max(oldest,age);ag[BD.findIndex(b=>age<=b.to)]+=o.rem;if(x>0){odAmt+=o.rem;maxOd=Math.max(maxOd,x)}bk[lvlOf(x)]+=o.rem});
     const lv=bal<=0.5?0:lvlOf(maxOd);
-    out[c]={c,name:custName2(c),L,open:q,bal:R2(bal),odAmt:R2(odAmt),maxOd,bk,ag,oldest,lvl:lv,terms,commit:paid?onTime/paid:null,avgDays:paid?dayW/paid:null,
+    const top=q.filter(o=>o.od>0).sort((a,b)=>b.od-a.od)[0];const est=!!(top&&isEst(top.it.x));
+    out[c]={c,est,name:custName2(c),L,open:q,bal:R2(bal),odAmt:R2(odAmt),maxOd,bk,ag,oldest,lvl:lv,terms,commit:paid?onTime/paid:null,avgDays:paid?dayW/paid:null,
       col:collOf(c),lastPay:(L.filter(r=>r.x.k==='pay').pop()||{}).d||''};
   }
   return out;
 }
 function paidIn(c,f,t){return Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='pay'&&e.c===c&&e.d>=f&&e.d<=t).reduce((s,e)=>s+(+e.amt||0),0)}
 const lvlBadge=lv=>h('span',{class:'lvl',style:'color:'+LVL[lv].c+';background:'+LVL[lv].bg},LVL[lv].t);
+const isEst=e=>e.est===true||(e.src==='aging'&&e.est!==false&&/أكتر من 120/.test(e.note||''));
+const stTxt=x=>x.est?'متأخر +120 يوم (التاريخ مش محدد)':LVL[x.lvl].t;
+const estBadge=()=>h('span',{class:'lvl',style:'color:#fff;background:#b0481b'},'متأخر +120 يوم ⚠️ حدد من إمتى');
 function custRow(x,onclick){
   return h('div',{class:'ccard',style:'border-right-color:'+(x.lvl?LVL[x.lvl].bg==='#7b1010'?'#7b1010':LVL[x.lvl].c:LVL[0].c),onclick},
-    h('div',{class:'row'},h('b',{class:'grow'},x.name),lvlBadge(x.lvl)),
+    h('div',{class:'row'},h('b',{class:'grow'},x.name),x.est?estBadge():lvlBadge(x.lvl)),
     h('div',{class:'cnums'},h('div',{},h('span',{},'الرصيد'),h('b',{},fmt(x.bal))),h('div',{},h('span',{},'متأخر'),h('b',{class:x.odAmt>0?'neg':''},fmt(x.odAmt))),
-      h('div',{},h('span',{},'أقدم تأخير'),h('b',{},x.maxOd>0?x.maxOd+' يوم':'—')),h('div',{},h('span',{},'الالتزام'),h('b',{},x.commit==null?'—':Math.round(x.commit*100)+'%'))));
+      h('div',{},h('span',{},'أقدم تأخير'),h('b',{},x.est?'+120 يوم ؟':x.maxOd>0?x.maxOd+' يوم':'—')),h('div',{},h('span',{},'الالتزام'),h('b',{},x.commit==null?'—':Math.round(x.commit*100)+'%'))));
 }
 function payForm(c,e,kind){
   const isNew=!e;kind=e?e.k:(kind||'pay');e=e?cl(e):{id:uid(),k:kind,c,d:today(),amt:'',meth:'كاش',note:''};
@@ -1160,6 +1164,12 @@ function openStmt(c){
       h('div',{class:'ihrow'},h('span',{},'أقدم تأخير'),h('b',{},x.maxOd>0?x.maxOd+' يوم بعد المهلة':'مفيش')),h('div',{class:'ihrow'},h('span',{},'عمر أقدم فاتورة مفتوحة'),h('b',{},x.oldest?x.oldest+' يوم':'—')),
       h('div',{class:'ihrow'},h('span',{},'نسبة الالتزام / متوسط أيام السداد'),h('b',{},(x.commit==null?'—':Math.round(x.commit*100)+'%')+' / '+(x.avgDays==null?'—':Math.round(x.avgDays)+' يوم'))),
       h('div',{class:'ihrow'},h('span',{},'مندوب التحصيل'),h('b',{},x.col?x.col.name:'—'))));
+    const estItems=(x.open||[]).filter(o=>isEst(o.it.x));
+    if(estItems.length&&isAdmin()){const ev=estItems[0].it.x,amt=estItems.reduce((a,o)=>a+o.rem,0);
+      const di=h('input',{type:'date',value:ev.d});
+      body.append(h('div',{class:'sample',style:'color:var(--ink)'},h('b',{},'⚠️ '+fmt(amt)+' ر.س متأخرين أكتر من 120 يوم'),
+        h('div',{},'تقرير أعمار الديون مش بيقول من إمتى بالظبط. اكتب تاريخ أقدم فاتورة العميل ده مادفعهاش، عشان درجة التأخير تتحسب صح:'),
+        h('div',{class:'row',style:'margin-top:6px'},di,h('button',{class:'btn pri',style:'flex:none',onclick:()=>{if(!di.value)return;saveEv(Object.assign({},ev,{d:di.value,est:false}));refreshStmt();render();toast('اتحفظ ✓')}},'حفظ'))))}
     if(ed)body.append(h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>payForm(c)},'💵 تسجيل تحصيل'),h('button',{class:'btn',onclick:()=>payForm(c,null,'disc')},'➖ خصم من الحساب')),h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>noteCust(c)},'📝 ملاحظة')));
     if(ed&&isAdmin())body.append(h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>payForm(c,null,'open')},'+ رصيد افتتاحي'),h('button',{class:'btn',onclick:()=>payForm(c,null,'adj')},'± تسوية'),
         h('button',{class:'btn',onclick:()=>{prompt2('مدة السداد المسموحة للعميل ده (يوم)',x.terms,v=>{S.customers[c]=Object.assign({},S.customers[c],{terms:+v||null});saveCust();draw()})}},'⏱ مدة السداد')));
@@ -1179,7 +1189,7 @@ function openStmt(c){
   close=page('كشف حساب',custName2(c),body);
   const _c=close;close=()=>{stmtRefresh=null;_c()};
 }
-function stmtPrint(x){return h('div',{},h('div',{class:'kpis'},[['الرصيد',fmt2(x.bal)],['المتأخر',fmt2(x.odAmt)],['أقدم تأخير',x.maxOd>0?x.maxOd+' يوم':'—'],['الحالة',LVL[x.lvl].t]].map(([l,v])=>h('div',{class:'kpi'},h('div',{class:'v'},v),h('div',{class:'l'},l)))),
+function stmtPrint(x){return h('div',{},h('div',{class:'kpis'},[['الرصيد',fmt2(x.bal)],['المتأخر',fmt2(x.odAmt)],['أقدم تأخير',x.maxOd>0?x.maxOd+' يوم':'—'],['الحالة',stTxt(x)]].map(([l,v])=>h('div',{class:'kpi'},h('div',{class:'v'},v),h('div',{class:'l'},l)))),
   h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['التاريخ','البيان','مدين','دائن','الرصيد'].map(t=>h('th',{},t)))),h('tbody',{},x.L.map(r=>h('tr',{},h('td',{},r.d),h('td',{},r.x.inv||({pay:'تحصيل',disc:'خصم',open:'رصيد افتتاحي',adj:'تسوية'})[r.x.k]),h('td',{class:'n'},r.dr?fmt2(r.dr):''),h('td',{class:'n'},r.cr?fmt2(r.cr):''),h('td',{class:'n'},fmt2(r.bal))))))))}
 async function exportStmt(x){try{await loadXlsx();const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
   const ws=XLSX.utils.aoa_to_sheet([['كشف حساب '+x.name],['الرصيد: '+R2(x.bal)+' — المتأخر: '+R2(x.odAmt)],[],['التاريخ','البيان','مدين','دائن','الرصيد']].concat(x.L.map(r=>[r.d,r.x.inv||({pay:'تحصيل',disc:'خصم',open:'رصيد افتتاحي',adj:'تسوية'})[r.x.k],R2(r.dr),R2(r.cr),R2(r.bal)])));
@@ -1264,7 +1274,7 @@ function alertsList(LG){
 }
 function alertMsg(a){const cfg=collCfg();const t=cfg.tpl||DEF_ALERT;const x=a.x;
   return t.split('{العميل}').join(x.name).split('{الرصيد}').join(fmt(x.bal)).split('{المتأخر}').join(fmt(x.odAmt)).split('{الأيام}').join(String(Math.max(0,x.maxOd)))
-   .split('{الحالة}').join(LVL[x.lvl].t).split('{السبب}').join(a.type+' — '+a.why).split('{المندوب}').join(x.col?x.col.name:'مندوب التحصيل')}
+   .split('{الحالة}').join(stTxt(x)).split('{السبب}').join(a.type+' — '+a.why).split('{المندوب}').join(x.col?x.col.name:'مندوب التحصيل')}
 function collAlerts(el,LG){
   const A=alertsList(LG);const cfg=collCfg();
   el.append(h('div',{class:'note'},'التنبيهات بتتحسب لوحدها كل ما تفتح الصفحة. التطبيق مش بيبعت إيميل لوحده: اضغط "إيميل" يفتحلك رسالة جاهزة في Gmail للمدير، أو "واتساب" لمندوب التحصيل، وتقدر تعدل الكلام قبل الإرسال.'));
@@ -1297,7 +1307,7 @@ function collOverview(el,LG){
   const good=xs.filter(x=>x.commit!=null).sort((a,b)=>b.commit-a.commit||a.avgDays-b.avgDays).slice(0,8);
   if(good.length){el.append(h('h3',{},'🟢 أكتر العملاء التزامًا'));good.forEach(x=>el.append(custRow(x,()=>openStmt(x.c))))}
   const R={headers:['العميل','مندوب التحصيل','الرصيد','المتأخر','أقدم تأخير (يوم)','الحالة','نسبة الالتزام','متوسط أيام السداد','آخر تحصيل'],
-    rows:xs.sort((a,b)=>b.odAmt-a.odAmt).map(x=>[x.name,x.col?x.col.name:'',x.bal,x.odAmt,Math.max(0,x.maxOd),LVL[x.lvl].t,x.commit==null?'':Math.round(x.commit*100)+'%',x.avgDays==null?'':Math.round(x.avgDays),x.lastPay]),totals:['الإجمالي','',tot,od,'','','','',''],net:[]};
+    rows:xs.sort((a,b)=>b.odAmt-a.odAmt).map(x=>[x.name,x.col?x.col.name:'',x.bal,x.odAmt,Math.max(0,x.maxOd),stTxt(x),x.commit==null?'':Math.round(x.commit*100)+'%',x.avgDays==null?'':Math.round(x.avgDays),x.lastPay]),totals:['الإجمالي','',tot,od,'','','','',''],net:[]};
   el.append(h('h3',{},'كل العملاء'),exportBar(()=>exportXlsx([{title:'مديونية العملاء',R}],null),()=>exportPdf('مديونية العملاء',()=>tableEl(R,true))),tableEl(R));
 }
 /* ===== استيراد أعمار الديون (أرصدة افتتاحية) ===== */
@@ -1340,7 +1350,7 @@ function agingImportCard(el){
           const evs=[];
           list.forEach(x=>{let c=byName[nmCust(x.name)];if(!c){c='n'+safeId(uid());S.customers[c]={n:x.name,reg:'',cx:''};byName[nmCust(x.name)]=c}
             x.b.forEach((amt,i)=>{if(Math.abs(amt)<0.005)return;const d=new Date(base);d.setDate(d.getDate()-AGE_COLS[i][1]);
-              evs.push({id:'ag_'+safeId(c)+'_'+i,k:amt>0?'open':'adj',c,amt:R2(amt),d:ymd(d),note:'رصيد افتتاحي — '+AGE_COLS[i][2],src:'aging'})})});
+              evs.push({id:'ag_'+safeId(c)+'_'+i,k:amt>0?'open':'adj',c,amt:R2(amt),d:ymd(d),note:'رصيد افتتاحي — '+AGE_COLS[i][2],src:'aging',est:i===5})})});
           saveEvBatch(old.filter(o=>!evs.some(e=>e.id===o.id)).concat(evs));saveCust();
           S.settings.ledgerStart=D;saveSettings();render();toast('اتحطت أرصدة '+list.length+' عميل ✓')}},'استورد الأرصدة')));
     }catch(e){out.textContent='';out.append(h('div',{class:'sample',style:'color:var(--bad)'},'تعذر قراءة الملف: '+e.message))}});
@@ -1448,11 +1458,11 @@ function collStats(el,LG){
    {k:'aging',icon:'⏳',title:'أعمار الديون',desc:'مديونية كل عميل مقسمة حسب عمرها',ex:'هتعرف منه: كل عميل عليه كام، ومقسمة: أقل من شهر، شهر، شهرين، 3 شهور، لحد '+T+' يوم (ده لسه في المهلة)، وبعدها المتأخر متقسم حسب مدة التأخير. المبلغ اللي عدّى '+T+' يوم بس هو اللي بيتحسب متأخر.',
     build:()=>{const L=xs.filter(x=>Math.abs(x.bal)>0.5).sort((a,b)=>b.odAmt-a.odAmt||b.bal-a.bal);const tb=B.map((_,i)=>L.reduce((s,x)=>s+(x.ag?x.ag[i]:0),0));
      return{bars:B.map((b,i)=>({l:b.l,v:tb[i]})),keepOrder:1,headers:['العميل','مندوب التحصيل','الرصيد'].concat(B.map(b=>b.l),['المتأخر','الحالة']),
-      rows:L.map(x=>[x.name,x.col?x.col.name:'',x.bal].concat(B.map((_,i)=>x.ag?x.ag[i]:0),[x.odAmt,LVL[x.lvl].t])),totals:['الإجمالي','',tot].concat(tb,[od,'']),net:[]}}},
+      rows:L.map(x=>[x.name,x.col?x.col.name:'',x.bal].concat(B.map((_,i)=>x.ag?x.ag[i]:0),[x.odAmt,stTxt(x)])),totals:['الإجمالي','',tot].concat(tb,[od,'']),net:[]}}},
    {k:'late',icon:'🔴',title:'العملاء المتأخرين بالدرجة',desc:'مين متأخر وقد إيه — من الأخطر للأقل',ex:'هتعرف منه: العملاء اللي عليهم فلوس عدّت '+T+' يوم، مترتبين من الأخطر: أكتر من 3 شهور تأخير، ثم 2–3، ثم 1–2، ثم لحد شهر.',
     build:()=>{const L=xs.filter(x=>x.odAmt>0.5).sort((a,b)=>b.lvl-a.lvl||b.odAmt-a.odAmt);
      return{bars:L.map(x=>({l:x.name,v:-x.odAmt})),headers:['العميل','الدرجة','المتأخر','أقدم تأخير (يوم)','الرصيد الكلي','آخر تحصيل','مندوب التحصيل'],
-      rows:L.map(x=>[x.name,LVL[x.lvl].t,x.odAmt,x.maxOd,x.bal,x.lastPay||'—',x.col?x.col.name:'']),totals:['الإجمالي','',od,'',L.reduce((s,x)=>s+x.bal,0),'',''],net:[]}}},
+      rows:L.map(x=>[x.name,stTxt(x),x.odAmt,x.maxOd,x.bal,x.lastPay||'—',x.col?x.col.name:'']),totals:['الإجمالي','',od,'',L.reduce((s,x)=>s+x.bal,0),'',''],net:[]}}},
    {k:'month',icon:'📈',title:'التحصيل شهر بشهر',desc:'اتحصل كام كل شهر مقارنة بالفوركاست',ex:'هتعرف منه: إجمالي التحصيل كل شهر، وعدد الدفعات، والفوركاست اللي اتكتب، ونسبة التحقيق.',
     build:()=>{const m={};pays.forEach(e=>{const k=e.d.slice(0,7);const o=m[k]=m[k]||{a:0,n:0};o.a+=+e.amt||0;o.n++});Object.keys(S.fc||{}).forEach(k=>{m[k]=m[k]||{a:0,n:0}});
      const ks=Object.keys(m).sort();const fcOf=k=>Object.entries(S.fc[k]||{}).filter(([c])=>!isCol()||isMine(c)).reduce((s,[c,e])=>s+(+e.amt||0),0);
@@ -1466,7 +1476,7 @@ function collStats(el,LG){
    {k:'commit',icon:'🟢',title:'التزام العملاء',desc:'مين بيدفع في ميعاده ومين لأ',ex:'هتعرف منه: نسبة الفلوس اللي العميل دفعها قبل ما تعدّي '+T+' يوم، ومتوسط عدد الأيام اللي بياخدها لحد ما يدفع، وإجمالي اللي دفعه. الأعلى التزامًا فوق.',
     build:()=>{const L=xs.filter(x=>x.commit!=null).sort((a,b)=>b.commit-a.commit||a.avgDays-b.avgDays);
      return{bars:L.map(x=>({l:x.name,v:Math.round(x.commit*100)})),headers:['العميل','نسبة الالتزام','متوسط أيام السداد','إجمالي المدفوع','الرصيد الحالي','الحالة'],
-      rows:L.map(x=>[x.name,Math.round(x.commit*100)+'%',Math.round(x.avgDays),pays.filter(e=>e.c===x.c).reduce((s,e)=>s+(+e.amt||0),0),x.bal,LVL[x.lvl].t]),totals:null,net:[]}}},
+      rows:L.map(x=>[x.name,Math.round(x.commit*100)+'%',Math.round(x.avgDays),pays.filter(e=>e.c===x.c).reduce((s,e)=>s+(+e.amt||0),0),x.bal,stTxt(x)]),totals:null,net:[]}}},
    {k:'log',icon:'🧾',title:'سجل التحصيلات',desc:'كل دفعة: تاريخها ومبلغها وطريقتها',ex:'هتعرف منه: كل تحصيل اتسجل — التاريخ، العميل، المبلغ، كاش ولا شيك ولا تحويل، والملاحظة.',
     build:()=>{const L=pays.slice().sort((a,b)=>b.d.localeCompare(a.d));
      return{headers:['التاريخ','العميل','المبلغ','الطريقة','ملاحظة'],rows:L.map(e=>[e.d,custName2(e.c),+e.amt||0,e.meth||'',e.note||'']),totals:['الإجمالي','',L.reduce((s,e)=>s+(+e.amt||0),0),'',''],net:[]}}},
