@@ -167,7 +167,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796737465';
+const APP_VER='1796737928';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -258,7 +258,7 @@ function resolveRole(){
   const me=S.me;
   if(me.realAdmin&&ui.as){if(ui.as.indexOf('u:')===0){const r=(S.roles||{})[ui.as.slice(2)];if(r){applyRole(me,r);me.name=r.name||me.name;return}}
     me.own=null;me.colAlso=false;
-    if(ui.as==='view'){me.role='view';me.regs=null;return}if(ui.as.indexOf('col:')===0){const x=collCfg().list.find(y=>y.id===ui.as.slice(4));if(x){me.role='col';me.regs=null;me.colId=x.id;me.custs=new Set(x.custs||[]);me.cregs=new Set(x.regs||[]);me.name=x.name;return}}const r=regions().find(x=>x.id===ui.as);if(r){me.role='rep';me.regs=new Set([r.id]);me.name=r.rep;return}}
+    if(ui.as==='view'){me.role='view';me.regs=null;return}if(ui.as.indexOf('col:')===0){const x=collCfg().list.find(y=>y.id===ui.as.slice(4));if(x){me.role='col';me.regs=null;me.colId=x.id;me.custs=new Set(x.custs||[]);me.cregs=new Set(x.regs||[]);me.name=x.name;return}}const acc=Object.values(S.roles||{}).find(x=>x.role==='rep'&&(x.regs||[]).includes(ui.as));if(acc){applyRole(me,acc);me.name=acc.name||me.name;return}const r=regions().find(x=>x.id===ui.as);if(r){me.role='rep';me.regs=new Set([r.id]);me.name=r.rep;return}}
   me.realAdmin=false;me.own=null;me.colAlso=false;
   if(me.owner){me.role='admin';me.regs=null;me.realAdmin=true;return}
   const r=S.myRole;
