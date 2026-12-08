@@ -167,7 +167,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796733888';
+const APP_VER='1796735306';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2261,10 +2261,12 @@ async function init(){
 /* إدارة الحسابات */
 const ROLE_LBL={admin:'مسؤول (صلاحيات كاملة)',rep:'مندوب دعاية',col:'مندوب تحصيل',view:'الإدارة (عرض فقط)'};
 function roleDesc(r){if(!r)return'';if(r.role==='rep'){const x=r.colId&&collCfg().list.find(y=>y.id===r.colId);return 'مندوب دعاية — '+(r.regs||[]).map(regName).join('، ')+((r.sup||[]).length?' • مشرف على: '+r.sup.map(regName).join('، '):'')+(x?' • تحصيل أيضًا':'')}if(r.role==='col'){const x=collCfg().list.find(y=>y.id===r.colId);return 'مندوب تحصيل — '+(x?x.name:'')}return ROLE_LBL[r.role]||r.role}
-function roleSelect(val){return h('select',{value:val||''},h('option',{value:''},'— اختر الصلاحية —'),
-  h('optgroup',{label:'مندوب دعاية'},regions().map(r=>h('option',{value:'rep:'+r.id},'مندوب '+r.name))),
-  h('optgroup',{label:'مندوب تحصيل'},collCfg().list.map(x=>h('option',{value:'col:'+x.id},x.name))),
-  h('option',{value:'colnew'},'+ مندوب تحصيل جديد'),h('option',{value:'view'},'الإدارة (عرض الإحصائيات والـCollection فقط)'),h('option',{value:'admin'},'مسؤول (صلاحيات كاملة)'))}
+function roleSelect(val){const sel=h('select',{},h('option',{value:''},'— اختر الصلاحية —'),
+  h('optgroup',{label:'مندوب دعاية'},regions().map(r=>h('option',{value:'rep:'+r.id},'مندوب دعاية '+r.name+(r.rep?' — '+r.rep:'')))),
+  h('optgroup',{label:'مندوب تحصيل'},collCfg().list.map(x=>h('option',{value:'col:'+x.id},'مندوب تحصيل — '+x.name+((x.regs||[]).length?' ('+x.regs.map(regName).join(' + ')+')':'')))),
+  h('option',{value:'colnew'},'+ مندوب تحصيل جديد'),h('option',{value:'view'},'الإدارة (عرض الإحصائيات والـCollection فقط)'),h('option',{value:'admin'},'مسؤول (صلاحيات كاملة)'));
+  if(val&&![...sel.options].some(o=>o.value===val))sel.append(h('option',{value:val},'الصلاحية الحالية'));
+  sel.value=val||'';[...sel.options].forEach(o=>{o.selected=o.value===(val||'')});return sel}
 function roleFromSel(v,name,email,ext){if(v.indexOf('rep:')===0){const o={role:'rep',regs:[v.slice(4)],name,email};if(ext){const sup=ext.sup.filter(x=>x!==o.regs[0]);if(sup.length)o.sup=sup;if(ext.col)o.colId=ext.col}return o}if(v.indexOf('col:')===0)return{role:'col',colId:v.slice(4),name,email};return{role:v,name,email}}
 function linkUi(uid,r){
   const a=cl(regions());a.forEach(x=>{x.uids=(x.uids||[]).filter(y=>y!==uid)});
