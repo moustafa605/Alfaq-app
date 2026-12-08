@@ -166,7 +166,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796731718';
+const APP_VER='1796731906';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -454,11 +454,13 @@ function stkCalc(c,p){
 function stkFromSales(c,p,from,R){const o={o:0,b:0,x:0,r:0};R.forEach(r=>{if(r.cc!==c||r.pk!==p||!(r.d>from))return;if(r.ret)o.r+=Math.abs(r.q);else{o.o+=r.q;o.b+=r.fr+r.smQ;o.x+=r.bon}});return o}
 const TRD={1:{t:'⬆️ تصاعدي',c:'#17874a'},0:{t:'➡️ مستقر',c:'#8a6d00'},'-1':{t:'⬇️ تنازلي',c:'#c0392b'}};
 function stockPage(c){
-  const body=h('div');const T=today();let rows=[];const fd=d=>d.split('-').reverse().join('/');
+  const body=h('div');let T=today();let rows=[];const fd=d=>d.split('-').reverse().join('/');
   const draw=()=>{body.textContent='';rows=[];const PM=prodMap(),st=(S.customers[c]||{}).stk||{};
     const ps=new Set(S.products.map(z=>z.k));Object.keys(st).forEach(p=>ps.add(p));
     const list=[...ps].map(p=>({p,n:(PM[p]&&PM[p].n)||p})).sort((a,b)=>a.n.localeCompare(b.n,'ar'));
-    body.append(h('div',{class:'teamcard'},h('b',{},custName2(c)),h('div',{},'📅 جرد اليوم: '+fd(T))));
+    const di=h('input',{type:'date',value:T,max:today(),onchange:e=>{T=e.target.value||today();draw()}});
+    body.append(h('div',{class:'teamcard'},h('b',{},custName2(c)),h('label',{class:'fl'},'📅 تاريخ الجرد (اليوم تلقائيًا — ويمكن اختيار تاريخ سابق)'),di,
+      T!==today()?h('div',{style:'color:var(--warn);margin-top:4px'},'⚠️ تسجيل جرد بتاريخ سابق: '+fd(T)):''));
     if(!list.length){body.append(h('div',{class:'empty'},'لا توجد أصناف — أضفها من الإدارة ← الأصناف'));return}
     const box=h('div',{class:'card'});
     list.forEach(({p,n})=>{const cur=(st[p]||[]).find(e=>e.d===T);
@@ -471,7 +473,7 @@ function stockPage(c){
     if(!dates.length){body.append(h('div',{class:'note'},'لم يتم تسجيل جرد لهذا العميل بعد.'));return}
     const D=dates.slice(0,ui.stkAll?60:6),byOf=d=>{const s2=new Set();Object.values(st).forEach(L=>L.forEach(e=>{if(e.d===d&&e.by)s2.add(e.by)}));return[...s2].join('، ')};
     const used=list.filter(x=>(st[x.p]||[]).length);
-    body.append(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),D.map(d=>h('th',{},fd(d).slice(0,5),h('br'),h('small',{},d.slice(0,4)))))),
+    body.append(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),D.map(d=>h('th',{style:'cursor:pointer',onclick:()=>{T=d;draw();window.scrollTo(0,0)}},fd(d).slice(0,5),h('br'),h('small',{},d.slice(0,4)))))),
       h('tbody',{},used.map(x=>h('tr',{},h('td',{},x.n),D.map(d=>{const e=(st[x.p]||[]).find(y=>y.d===d);return h('td',{class:'n'},e?qf(e.q):'—')})))))));
     if(dates.length>6&&!ui.stkAll)body.append(h('button',{class:'chip',onclick:()=>{ui.stkAll=1;draw()}},'عرض كل التواريخ ('+dates.length+')'));
     body.append(h('div',{style:'margin-top:10px'},D.map(d=>h('div',{class:'row',style:'padding:6px 0;border-bottom:1px solid var(--line)'},
@@ -481,7 +483,7 @@ function stockPage(c){
   const foot=h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{const map={};
     rows.forEach(({p,q})=>{if(q.value==='')return;map[p]={d:T,q:+q.value,by:S.me.name||(isAdmin()?'الإدارة':'')}});
     if(!Object.keys(map).length){toast('أدخل كمية صنف واحد على الأقل');return}
-    stkSaveCust(c,map);draw();render();toast('تم حفظ جرد اليوم ✓ ('+Object.keys(map).length+' صنف)')}},'💾 حفظ جرد اليوم'));
+    stkSaveCust(c,map);draw();render();toast('تم حفظ جرد '+(T===today()?'اليوم':fd(T))+' ✓ ('+Object.keys(map).length+' صنف)')}},'💾 حفظ الجرد'));
   page('📦 Stock — '+custName2(c),regName(custReg(c))||'',body,foot);
 }
 function stkReport(cs){const PM=prodMap(),rows=[];
