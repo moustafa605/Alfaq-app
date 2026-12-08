@@ -1093,7 +1093,8 @@ function ledger(){
   const ev=Object.values(S.ev||{}).filter(e=>!e.del);
   const ovr={};ev.filter(e=>e.k==='ovr').forEach(e=>{if(!ovr[e.inv]||e.at>ovr[e.inv].at)ovr[e.inv]=e});
   const inv={};S.lines.forEach(l=>{if(isSample(l))return;const o=inv[l.inv]=inv[l.inv]||{k:'inv',id:'inv:'+l.inv,inv:l.inv,c:l.c,d:l.d,amt:0,ret:l.r};o.amt+=l.n+l.tx});
-  Object.values(inv).forEach(o=>{const v=ovr[o.inv];if(v){if(v.amt!=null&&v.amt!=='')o.amt=+v.amt;if(v.d)o.d=v.d;o.edited=1}o.amt=R2(o.amt);if(Math.abs(o.amt)>0.004)add(o.c,o)});
+  const LS=S.settings.ledgerStart||'';
+  Object.values(inv).forEach(o=>{if(LS&&o.d<LS)return;const v=ovr[o.inv];if(v){if(v.amt!=null&&v.amt!=='')o.amt=+v.amt;if(v.d)o.d=v.d;o.edited=1}o.amt=R2(o.amt);if(Math.abs(o.amt)>0.004)add(o.c,o)});
   ev.forEach(e=>{if(e.k==='pay'||e.k==='disc'||e.k==='open'||e.k==='adj')add(e.c,e)});
   const T=today(),out={};
   for(const c in items){
@@ -1299,7 +1300,59 @@ function collOverview(el,LG){
     rows:xs.sort((a,b)=>b.odAmt-a.odAmt).map(x=>[x.name,x.col?x.col.name:'',x.bal,x.odAmt,Math.max(0,x.maxOd),LVL[x.lvl].t,x.commit==null?'':Math.round(x.commit*100)+'%',x.avgDays==null?'':Math.round(x.avgDays),x.lastPay]),totals:['الإجمالي','',tot,od,'','','','',''],net:[]};
   el.append(h('h3',{},'كل العملاء'),exportBar(()=>exportXlsx([{title:'مديونية العملاء',R}],null),()=>exportPdf('مديونية العملاء',()=>tableEl(R,true))),tableEl(R));
 }
+/* ===== استيراد أعمار الديون (أرصدة افتتاحية) ===== */
+const nmCust=s=>String(s||'').normalize('NFKC').replace(/#\s*\d+\s*$/,'').replace(/[ًٌٍَُِّْ]/g,'').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[أإآ]/g,'ا').replace(/\s+/g,' ').trim();
+const AGE_COLS=[['اليوم',0,'حالي'],['1 - 30',15,'من 1 لـ30 يوم'],['31 - 60',45,'من 31 لـ60 يوم'],['61 - 90',75,'من 61 لـ90 يوم'],['91 - 120',105,'من 91 لـ120 يوم'],['120+',150,'أكتر من 120 يوم']];
+function parseAging(rows){
+  const hi=rows.findIndex(r=>r&&r.some(c=>String(c||'').includes('العميل'))&&r.some(c=>String(c||'').includes('الإجمالي')));
+  if(hi<0)throw new Error('مش لاقي عمود "العميل" و"الإجمالي"');
+  const hdr=rows[hi].map(c=>String(c==null?'':c).normalize('NFKC').replace(/\s+/g,' ').trim());
+  const ci=hdr.findIndex(x=>x.includes('العميل')),ti=hdr.findIndex(x=>x.includes('الإجمالي'));
+  const cols=AGE_COLS.map(([k,off,l])=>({i:hdr.findIndex(x=>x.replace(/أيام/,'').trim()===k||x.startsWith(k)||(k==='120+'&&x.includes('120+'))),off,l}));
+  const out=[];
+  for(let i=hi+1;i<rows.length;i++){const r=rows[i];if(!r||!r[ci])continue;const name=String(r[ci]).trim();if(!name||/^الإجمالي/.test(name))continue;
+    const b=cols.map(c=>c.i>=0?num(r[c.i]):0),tot=num(r[ti]);
+    if(Math.abs(tot)<0.005&&b.every(x=>Math.abs(x)<0.005))continue;
+    out.push({name,b,tot})}
+  return out;
+}
+function agingImportCard(el){
+  const dt=h('input',{type:'date',value:S.settings.ledgerStart||today()}),file=h('input',{type:'file',accept:'.xls,.xlsx,.csv'}),out=h('div');
+  el.append(h('h3',{},'الأرصدة الافتتاحية (من تقرير أعمار الديون)'),h('div',{class:'card'},
+    h('div',{class:'note'},'ارفع تقرير "أعمار الديون" من السيستم. رصيد كل عميل بيتحط كرصيد افتتاحي متقسم على أعماره، وأي فاتورة في التطبيق قبل تاريخ التقرير مش بتتحسب في كشف الحساب (لأنها جوه الرصيد خلاص).'+(S.settings.ledgerStart?' • البداية الحالية: '+S.settings.ledgerStart.split('-').reverse().join('/'):'')),
+    h('label',{class:'fl'},'1) التقرير ده لحد أنهي يوم؟'),dt,h('label',{class:'fl'},'2) اختار الملف'),file,out));
+  file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;out.textContent='بقرأ الملف...';
+    try{await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+      const list=parseAging(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null}));
+      if(!list.length)throw new Error('مفيش أرصدة في الملف');
+      const byName={};Object.entries(S.customers).forEach(([c,v])=>{byName[nmCust(v.n)]=c});
+      const matched=list.filter(x=>byName[nmCust(x.name)]),neu=list.length-matched.length,tot=list.reduce((s,x)=>s+x.tot,0);
+      const inside=S.lines.filter(l=>!isSample(l)&&l.d<dt.value).length;
+      out.textContent='';
+      out.append(h('div',{class:'calc'},h('div',{},h('span',{},'عملاء عليهم رصيد'),h('span',{},list.length)),h('div',{},h('span',{},'موجودين في التطبيق / جداد'),h('span',{},matched.length+' / '+neu)),
+        AGE_COLS.map(([k,o,l],i)=>h('div',{},h('span',{},l),h('span',{},fmt(list.reduce((s,x)=>s+x.b[i],0))))),
+        h('div',{class:'t'},h('span',{},'إجمالي المديونية'),h('span',{},fmt(tot)))),
+        inside?h('div',{class:'note'},'⚠️ فيه '+inside+' سطر فواتير في التطبيق قبل '+dt.value.split('-').reverse().join('/')+' — دول مش هيتحسبوا في كشوف الحساب عشان رصيدهم جوه التقرير. (الإحصائيات مش بتتأثر)'):null,
+        h('div',{class:'note'},'لو استوردت تقرير قبل كده، الأرصدة القديمة هتتشال وتتحط الجديدة مكانها.'),
+        h('div',{class:'btns'},h('button',{class:'btn pri',onclick:async()=>{
+          const D=dt.value||today();const base=new Date(D+'T12:00:00');
+          const old=Object.values(S.ev||{}).filter(e=>e.src==='aging'&&!e.del).map(e=>Object.assign({},e,{del:true}));
+          const evs=[];
+          list.forEach(x=>{let c=byName[nmCust(x.name)];if(!c){c='n'+safeId(uid());S.customers[c]={n:x.name,reg:'',cx:''};byName[nmCust(x.name)]=c}
+            x.b.forEach((amt,i)=>{if(Math.abs(amt)<0.005)return;const d=new Date(base);d.setDate(d.getDate()-AGE_COLS[i][1]);
+              evs.push({id:'ag_'+safeId(c)+'_'+i,k:amt>0?'open':'adj',c,amt:R2(amt),d:ymd(d),note:'رصيد افتتاحي — '+AGE_COLS[i][2],src:'aging'})})});
+          saveEvBatch(old.filter(o=>!evs.some(e=>e.id===o.id)).concat(evs));saveCust();
+          S.settings.ledgerStart=D;saveSettings();render();toast('اتحطت أرصدة '+list.length+' عميل ✓')}},'استورد الأرصدة')));
+    }catch(e){out.textContent='';out.append(h('div',{class:'sample',style:'color:var(--bad)'},'تعذر قراءة الملف: '+e.message))}});
+}
+function saveEvBatch(list){
+  const now=Date.now(),by=S.me.id||'admin',touched=new Set();
+  list.forEach(e=>{const did=evPrefix()+'_'+(e.d||today()).slice(0,7);const doc=S.evDocs[did]=Object.assign({},S.evDocs[did]||{});doc[e.id]=Object.assign({},e,{at:now,by});touched.add(did)});
+  touched.forEach(did=>put('ev/'+did,{m:S.evDocs[did]}));mergeEv();
+}
+
 function collSettings(el){
+  if(isAdmin())agingImportCard(el);
   const cfg=cl(collCfg());const save=()=>{S.coll=cfg;put('app/coll',cfg);render()};
   el.append(h('div',{class:'card'},h('label',{style:'margin-top:0'},'مدة السداد المسموحة (يوم) — بعدها العميل يبقى متأخر'),
     h('input',{type:'number',value:cfg.terms,onchange:e=>{cfg.terms=+e.target.value||120;cfg.termsV2=true;save()}}),
