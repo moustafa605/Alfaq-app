@@ -778,6 +778,32 @@ function loadXlsx(){
   if(!xlsxLoading)xlsxLoading=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=res;s.onerror=()=>rej(new Error('تعذر تحميل قارئ الإكسل'));document.head.append(s)});
   return xlsxLoading;
 }
+function migrateCust(o,k){
+  S.customers[k]=Object.assign({},S.customers[o]);delete S.customers[o];
+  const mv=Object.values(S.ev||{}).filter(e=>e.c===o&&!e.del).map(e=>Object.assign({},e,{c:k}));if(mv.length)saveEvBatch(mv);
+  const cfg=cl(collCfg());let ch=false;cfg.list.forEach(y=>{const i=(y.custs||[]).indexOf(o);if(i>=0){y.custs[i]=k;ch=true}});if(ch){S.coll=cfg;put('app/coll',cfg)}
+}
+function custListImport(rows,freg,out){
+  out.textContent='';
+  const hi=rows.findIndex(r=>r&&r.some(c=>String(c==null?'':c).trim()==='العميل'));
+  if(hi<0){out.append(h('div',{class:'sample',style:'color:var(--bad)'},'الملف مفيهوش عمود "رقم الفاتورة" ولا عمود "العميل"'));return}
+  const ci=rows[hi].findIndex(c=>String(c==null?'':c).trim()==='العميل');
+  const names={};rows.slice(hi+1).forEach(r=>{const n=r&&r[ci];if(!n)return;const t=String(n).normalize('NFKC').split(/\s+-\s+(?:الرقم الضريبي|سجل تجاري)/)[0].trim();if(!t||/عينات/.test(t)||/^(المجموع|الإجمالي)/.test(t))return;names[nmCust(t)]=t});
+  const list=Object.entries(names);
+  if(!list.length){out.append(h('div',{class:'sample',style:'color:var(--bad)'},'مالقيتش أسماء عملاء في الملف'));return}
+  const byName={};Object.entries(S.customers).forEach(([c,v])=>{byName[nmCust(v.n)]=c});
+  const found=list.filter(([k])=>byName[k]),neu=list.filter(([k])=>!byName[k]);
+  const already=found.filter(([k])=>custReg(byName[k])===freg.value).length,conf=freg.value?found.filter(([k])=>{const r=custReg(byName[k]);return r&&r!==freg.value}).length:0;
+  out.append(h('div',{class:'sample'},h('b',{},'📋 ده ملف عملاء (مش ملف مبيعات بالأصناف)'),h('div',{},'هستخدمه بس عشان أحدد منطقة العملاء اللي فيه.')),
+    h('div',{class:'calc'},h('div',{},h('span',{},'عملاء في الملف'),h('span',{},list.length)),h('div',{},h('span',{},'موجودين في التطبيق'),h('span',{},found.length)),
+      h('div',{},h('span',{},'جداد (هيتضافوا)'),h('span',{},neu.length)),freg.value&&h('div',{},h('span',{},'متحطين على '+regName(freg.value)+' بالفعل'),h('span',{},already)),
+      freg.value&&h('div',{},h('span',{},'⚠️ متحطين على منطقة تانية'),h('span',{},conf))),
+    !freg.value?h('div',{class:'sample',style:'color:var(--warn)'},'اختار المنطقة من خانة "1) الملف ده لأنهي منطقة؟" فوق، وبعدين اختار الملف تاني.'):
+    h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{let a=0,c2=0,n=0;
+      list.forEach(([k,t])=>{let c=byName[k];if(!c){c='n'+safeId(uid());S.customers[c]={n:t,reg:freg.value,cx:''};n++;return}
+        const cu=S.customers[c],r=custReg(c);if(!r){S.customers[c]=Object.assign({},cu,{reg:freg.value});a++}else if(r!==freg.value){S.customers[c]=Object.assign({},cu,{conf:[...new Set([r,freg.value].concat(cu.conf||[]))]});c2++}});
+      saveCust();ui.sec='cust';render();toast('اتحط '+(a+n)+' عميل على '+regName(freg.value)+(c2?' — ⚠️ '+c2+' عميل محتاج تحدده':''))}},'حط العملاء دول على '+regName(freg.value))));
+}
 function guessSampleRegs(name){
   const rs=regions(),n=name;const out=[];
   rs.forEach(r=>{const words=r.name.replace(/المنطقة|منطقة/g,'').split(/\s+و|\s+/).map(w=>w.trim()).filter(w=>w.length>2);if(words.some(w=>n.includes(w)))out.push(r.id)});
@@ -797,7 +823,9 @@ function secImp(el){
   file.addEventListener('change',async()=>{
     const f=file.files[0];if(!f)return;out.textContent='بقرأ الملف...';
     try{await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
-      const parsed=parseRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null}));
+      const rows0=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null});
+      if(!rows0.some(r=>r&&r.some(c=>String(c==null?'':c).trim()==='رقم الفاتورة'))){custListImport(rows0,freg,out);return}
+      const parsed=parseRows(rows0);
       if(!parsed.length)throw new Error('مفيش سطور مبيعات في الملف');
       const have=new Set(S.lines.map(l=>l.k));const fresh=parsed.filter(l=>!have.has(l.k));
       const newP=[...new Set(fresh.map(l=>l.p))].filter(p=>!S.products.some(x=>x.k===p));
@@ -814,7 +842,8 @@ function secImp(el){
         h('div',{class:'t'},h('span',{},'صافي المبيعات قبل الضريبة'),h('span',{},fmt(fresh.filter(l=>!isSample(l)).reduce((s,l)=>s+l.n,0))))),
         h('div',{class:'btns'},h('button',{class:'btn pri'+(fresh.length?'':' dis'),onclick:()=>{
           newP.forEach(p=>{const l=fresh.find(x=>x.p===p);S.products.push({k:p,n:l.pn,vat:l.tx!==0,costs:[]})});
-          newC.forEach(c=>{const l=fresh.find(x=>x.c===c);S.customers[c]=isSample(l)?{n:l.cn,regs:guessSampleRegs(l.cn)}:{n:l.cn,cx:'',reg:''}});
+          const nByName={};Object.entries(S.customers).forEach(([k,v])=>{if(k[0]==='n')nByName[nmCust(v.n)]=k});
+          newC.forEach(c=>{const l=fresh.find(x=>x.c===c);const o=nByName[nmCust(l.cn)];if(o&&!isSample(l)){migrateCust(o,c);return}S.customers[c]=isSample(l)?{n:l.cn,regs:guessSampleRegs(l.cn)}:{n:l.cn,cx:'',reg:''}});
           let nAssigned=0,nConf=0;if(freg.value){[...new Set(parsed.filter(l=>!isSample(l)).map(l=>l.c))].forEach(c=>{const cu=S.customers[c];if(!cu)return;const cr=custReg(c);if(!cr){S.customers[c]=Object.assign({},cu,{reg:freg.value});nAssigned++}else if(cr!==freg.value){S.customers[c]=Object.assign({},cu,{conf:[...new Set([cr,freg.value].concat(cu.conf||[]))]});nConf++}})}
           addLines(fresh.map(l=>Object.assign({id:uid()},l)));
           saveProducts();saveCust();ui.month=ms[ms.length-1];ui.sec=newC.some(c=>!S.customers[c].reg&&!S.customers[c].regs)?'cust':'fill';render();
@@ -1322,7 +1351,7 @@ function collOverview(el,LG){
   el.append(h('h3',{},'كل العملاء'),exportBar(()=>exportXlsx([{title:'مديونية العملاء',R}],null),()=>exportPdf('مديونية العملاء',()=>tableEl(R,true))),tableEl(R));
 }
 /* ===== استيراد أعمار الديون (أرصدة افتتاحية) ===== */
-const nmCust=s=>String(s||'').normalize('NFKC').replace(/#\s*\d+\s*$/,'').replace(/[ًٌٍَُِّْ]/g,'').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[أإآ]/g,'ا').replace(/\s+/g,' ').trim();
+const nmCust=s=>String(s||'').normalize('NFKC').split(/\s+-\s+(?:الرقم الضريبي|سجل تجاري)/)[0].replace(/#\s*\d+\s*$/,'').replace(/[ًٌٍَُِّْ]/g,'').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[أإآ]/g,'ا').replace(/\s+/g,' ').trim();
 function ageCol(x){x=String(x||'').normalize('NFKC').replace(/\s+/g,' ').trim();
   if(x==='اليوم'||x==='حالي')return{off:0,l:'حالي',est:false};
   let m=x.match(/(\d+)\s*-\s*(\d+)/);if(m){const a=+m[1],b=+m[2];return{off:Math.round((a+b)/2),l:'من '+a+' لـ'+b+' يوم',est:false}}
