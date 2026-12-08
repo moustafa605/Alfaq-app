@@ -167,7 +167,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796735306';
+const APP_VER='1796737465';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -506,9 +506,13 @@ function stkReport(cs){const PM=prodMap(),rows=[];
   cs.forEach(c=>Object.entries((S.customers[c]||{}).stk||{}).forEach(([p,L])=>L.forEach(e=>rows.push([custName2(c),regName(custReg(c))||'',(PM[p]&&PM[p].n)||p,e.d,qf(e.q),e.by||'']))));
   rows.sort((a,b)=>a[0].localeCompare(b[0],'ar')||b[3].localeCompare(a[3])||a[2].localeCompare(b[2],'ar'));
   return{headers:['العميل','المنطقة','الصنف','التاريخ','الكمية','بواسطة'],rows,totals:[],net:[]}}
+function repTabs(el,cs){const rs=isRep()&&S.me.regs&&S.me.regs.size>1?[...S.me.regs]:null;if(!rs)return cs;
+  if(!rs.includes(ui.rtab))ui.rtab=(S.me.own&&[...S.me.own][0])||rs[0];
+  el.append(h('div',{class:'regtabs'},rs.map(id=>h('button',{class:ui.rtab===id?'on':'',onclick:()=>{ui.rtab=id;ui.creg=id;window.scrollTo(0,0);render()}},'📍 '+regName(id),h('small',{},cs.filter(c=>custReg(c)===id).length+' عميل')))));
+  return cs.filter(c=>custReg(c)===ui.rtab)}
 function secRepCust(el){
-  const cs=stkScope();const inv={},lastD={};S.lines.forEach(l=>{if(isSample(l))return;(inv[l.c]=inv[l.c]||new Set()).add(l.inv);if(!lastD[l.c]||l.d>lastD[l.c])lastD[l.c]=l.d});
-  el.append(h('div',{class:'teamcard'},h('b',{},'👥 عملاء '+[...(S.me.regs||[])].map(regName).join('، ')),h('div',{},cs.length+' عميل')));
+  const cs=repTabs(el,stkScope());const inv={},lastD={};S.lines.forEach(l=>{if(isSample(l))return;(inv[l.c]=inv[l.c]||new Set()).add(l.inv);if(!lastD[l.c]||l.d>lastD[l.c])lastD[l.c]=l.d});
+  el.append(h('div',{class:'teamcard'},h('b',{},'👥 عملاء '+(ui.rtab&&S.me.regs&&S.me.regs.size>1?regName(ui.rtab):[...(S.me.regs||[])].map(regName).join('، '))),h('div',{},cs.length+' عميل')));
   el.append(liveSearch('rcq',ui.rcq,v=>ui.rcq=v,'🔎 ابحث باسم العميل'));
   const L=cs.filter(c=>hit(custName2(c),ui.rcq)).sort((a,b)=>(lastD[b]||'').localeCompare(lastD[a]||'')||custName2(a).localeCompare(custName2(b),'ar'));
   if(!L.length)el.append(h('div',{class:'empty'},cs.length?'لا توجد نتائج':'لم يتم إسناد عملاء لمنطقتك بعد'));
@@ -518,7 +522,7 @@ function secRepCust(el){
   if(L.length>(ui.more.rc||80))el.append(h('button',{class:'btn',style:'width:100%',onclick:()=>{ui.more.rc=(ui.more.rc||80)+80;render()}},'عرض المزيد'));
 }
 function secStock(el){
-  const cs=stkScope();const R=compute().rows;const buy={};R.forEach(r=>{if(!r.ret)buy[r.cc]=(buy[r.cc]||0)+r.q});
+  const cs=repTabs(el,stkScope());const R=compute().rows;const buy={};R.forEach(r=>{if(!r.ret)buy[r.cc]=(buy[r.cc]||0)+r.q});
   const info=c=>{const st=(S.customers[c]||{}).stk||{};let last='';Object.values(st).forEach(L=>L.forEach(e=>{if(e.d>last)last=e.d}));return{last,n:Object.keys(st).length}};
   el.append(h('div',{class:'note'},'📦 سجل الـStock لدى العملاء: اختر العميل وأدخل الكمية الموجودة من كل صنف بتاريخ اليوم، وتظهر الجرود السابقة في نفس الصفحة.'));
   el.append(liveSearch('stq',ui.stq,v=>ui.stq=v,'🔎 ابحث باسم العميل'));
@@ -649,7 +653,7 @@ function viewDocs(el){
   allDocsList(el);
 }
 function cxList(el){
-  const cs=stkScope(),C=myContacts();const cnt={};
+  const cs=repTabs(el,stkScope()),C=myContacts();const cnt={};
   cs.forEach(c=>{cnt[c]={doc:0,ph:0,acc:0,mgr:0}});C.forEach(d=>{cs.forEach(c=>{if(docCust(d,c))cnt[c][roleOf(d)]++})});
   el.append(h('div',{class:'note'},'كل مجمع / عميل في منطقتك. اضغط عليه لعرض وإضافة الأطباء والصيادلة والمحاسبين والإدارة التابعين له.'));
   el.append(liveSearch('cxq',ui.cxq,v=>ui.cxq=v,'🔎 ابحث باسم المجمع / العميل'));
@@ -1603,7 +1607,7 @@ function viewColl(el){
   if(!secs.some(s=>s[0]===ui.csec))ui.csec=secs[0][0];
   el.append(h('div',{class:'seg scroll'},secs.map(([k,l])=>h('button',{class:'chip'+(ui.csec===k?' on':''),onclick:()=>{ui.csec=k;render()}},l))));
   const cr=isCol()?[...new Set([...(S.me.cregs||[])].concat([...(S.me.custs||[])].map(custReg).filter(Boolean)))]:isAdmin()||S.me.role==='view'?regions().map(r=>r.id):isRep()?[...(S.me.regs||[])]:[];
-  if(isCol()&&cr.length>1){if(!cr.includes(ui.creg))ui.creg=cr[0];
+  if((isCol()||isRep())&&cr.length>1){if(!cr.includes(ui.creg))ui.creg=(S.me.own&&[...S.me.own].find(x=>cr.includes(x)))||cr[0];
     el.append(h('div',{class:'regtabs'},cr.map(id=>h('button',{class:ui.creg===id?'on':'',onclick:()=>{ui.creg=id;window.scrollTo(0,0);render()}},'📍 '+regName(id),h('small',{},myCusts().filter(c=>custReg(c)===id).length+' عميل')))))}
   else if(cr.length>1){if(ui.creg&&!cr.includes(ui.creg))ui.creg='';
     el.append(h('div',{class:'seg scroll regseg'},h('button',{class:'chip'+(!ui.creg?' on':''),onclick:()=>{ui.creg='';render()}},'جميع المناطق'),cr.map(id=>h('button',{class:'chip'+(ui.creg===id?' on':''),onclick:()=>{ui.creg=id;render()}},'📍 '+regName(id)))))}
