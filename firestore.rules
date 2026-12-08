@@ -23,7 +23,6 @@ service cloud.firestore {
     match /lines/{d} { allow read: if canRead(); allow write: if isAdmin(); }
     match /fill/{d} { allow read: if canRead(); allow write: if isAdmin() || (isRole('rep') && mine(d)); }
     match /ev/{d} { allow read: if canRead(); allow write: if isAdmin() || (isRole('col') && mine(d)); }
-    match /stk/{d} { allow read: if canRead(); allow write: if isAdmin() || ((isRole('rep') || isRole('col')) && mine(d)); }
     match /fc/{d} { allow read: if canRead(); allow write: if isAdmin() || (isRole('col') && mine(d)); }
   }
 }
