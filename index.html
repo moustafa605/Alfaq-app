@@ -146,7 +146,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .regtabs{display:flex;gap:8px;margin:8px 0;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}.regtabs button{flex:1;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px 6px;font:inherit;font-size:17px;font-weight:700;color:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}.regtabs button small{font-size:13px;font-weight:400;opacity:.75}.regtabs button.on{border-color:var(--pri);background:var(--pri);color:#fff}
 .odstrip{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.odstrip span{font-size:13.5px;border-radius:8px;padding:3px 8px}
 .fcrange{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-top:8px;font-size:14.5px;font-weight:600}
-.fqbox{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}.fqmsg{border-radius:12px;padding:8px 10px;margin:6px 0;font-size:15px;line-height:1.6}.fqmsg.adm{background:#fff4e0;border:1px solid #f0d9a8}.fqmsg.col{background:#e6f0fb;border:1px solid #c5d9f1;margin-inline-start:18px}.fqh{font-size:12.5px;opacity:.75;margin-bottom:2px}.fqbanner{display:block;width:100%;margin:8px 0;padding:12px;border:0;border-radius:14px;background:#0d47a1;color:#fff;font:inherit;font-size:16px;font-weight:700;text-align:center}
+.fqbox{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}.fqmsg{border-radius:12px;padding:8px 10px;margin:6px 0;font-size:15px;line-height:1.6}.fqmsg{color:var(--ink)}.fqmsg.adm{background:rgba(232,160,40,.14);border:1px solid rgba(232,160,40,.45)}.fqmsg.col{background:rgba(50,120,220,.14);border:1px solid rgba(50,120,220,.45);margin-inline-start:18px}.fqh{font-size:12.5px;opacity:.75;margin-bottom:2px}.fqbanner{display:block;width:100%;margin:8px 0;padding:12px;border:0;border-radius:14px;background:#0d47a1;color:#fff;font:inherit;font-size:16px;font-weight:700;text-align:center}
 .teamcard{background:var(--soft);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14.5px;line-height:1.7}
 .bulkbar{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 2px;border-bottom:1px solid var(--line)}
 .bulkbar select{flex:1}
@@ -162,7 +162,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796724630';
+const APP_VER='1796725079';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1523,6 +1523,7 @@ function fqThread(c,mo,after){
     if(isAdmin()&&!isCol())box.append(h('button',{class:'chip',style:'margin-top:6px',onclick:()=>fqSend([c],mo,'✓ تم الاطلاع وإغلاق الملاحظة',true,after)},'✓ إغلاق الملاحظة'));
     if(isCol()&&st==='reply'&&collCfg().mgrPhone){const last=L[L.length-1];
       box.append(h('a',{class:'chip',style:'margin-top:6px;display:inline-block',target:'_blank',rel:'noopener',href:'https://wa.me/'+normPhone(collCfg().mgrPhone)+'?text='+encodeURIComponent('رد على ملاحظة Forecast '+mlabel(mo)+'\nالعميل: '+custName2(c)+'\nالرد: '+last.t+'\n— '+(S.me.name||'')+'\n'+appLink())},'💬 إبلاغ الإدارة بالرد عبر واتساب'))}}
+  else if(isAdmin()&&!isCol())box.append(h('button',{class:'chip',style:'margin-top:6px',onclick:()=>fqSend([c],mo,'↺ تمت إعادة فتح الملاحظة',false,after)},'↺ إعادة فتح الملاحظة'));
   return box}
 /* صندوق الملاحظات: كل المحادثات في صفحة واحدة */
 function fqInbox(){
