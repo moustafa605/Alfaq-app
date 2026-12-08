@@ -203,7 +203,7 @@ const ICON={
 const S={roles:{},myRole:null,authUser:null,doctors:[],templates:[],settings:{},products:[],customers:{},complexes:{},regions:null,joins:{},
   chunks:{},lines:[],where:{},fillDocs:{},fill:{},loaded:false,coll:null,evDocs:{},ev:{},fcDocs:{},fc:{},
   me:{id:null,role:'admin',regs:null,name:''}};
-const ui={as:null,rep:null,crep:null,csec:null,clv:-1,ccol:'',cq:'',fcm:null,tab:'today',sec:'fill',open:null,tpl:{},msg:{},q:'',cx:'',month:null,fst:'all',freg:'',fq:'',inv:null,
+const ui={creg:'',as:null,rep:null,crep:null,csec:null,clv:-1,ccol:'',cq:'',fcm:null,tab:'today',sec:'fill',open:null,tpl:{},msg:{},q:'',cx:'',month:null,fst:'all',freg:'',fq:'',inv:null,
   per:{p:'m',m:null,f:'',t:''},sreg:'',adm:'prod',more:{}};
 let DB=null,USER=null,DL=null,qq=Promise.resolve();
 const enqueue=fn=>{qq=qq.then(fn).catch(()=>toast('تعذر الحفظ — اتأكد إن معاك صلاحية تعديل'));return qq};
@@ -444,7 +444,7 @@ function render(){
   const home=tabsFor().length&&ui.tab===tabsFor()[0][0]&&navStack.length<=1;
   if(!home&&S.me.role!=='join')el.append(h('div',{class:'navb top'},h('button',{class:'back',onclick:goBack},'‹ رجوع'),h('button',{class:'back',onclick:goHome},'🏠 الرئيسية')));
   el.append(h('header',{class:'hdr'},h('div',{class:'grow'},h('h1',{},titles[ui.tab]),h('div',{class:'sub'},'ألفا كيو'+(who?' • '+who:''))),h('button',{class:'acct',onclick:accountSheet,title:'حسابي'},'👤')));
-  if(ui.as)el.append(h('div',{class:'preview'},h('span',{class:'grow'},'👁️ معاينة: إنت شايف التطبيق زي '+(ui.as==='view'?'الإدارة':'مندوب '+regName(ui.as))+'. التعديلات هنا حقيقية.'),h('button',{class:'chip',onclick:()=>{ui.as=null;S.me.realAdmin=false;resolveRole();ui.tab='more';render()}},'رجوع للأدمن')));
+  if(ui.as)el.append(h('div',{class:'preview'},h('span',{class:'grow'},'👁️ معاينة: إنت شايف التطبيق زي '+(ui.as==='view'?'الإدارة':ui.as.indexOf('col:')===0?'مندوب التحصيل '+(S.me.name||''):'مندوب '+regName(ui.as))+'. التعديلات هنا حقيقية.'),h('button',{class:'chip',onclick:()=>{ui.as=null;S.me.realAdmin=false;resolveRole();ui.tab='more';render()}},'رجوع للأدمن')));
   if(S.denied)el.append(h('div',{class:'sample',style:'color:var(--bad)'},'⚠️ في بيانات مش بتتحمل بسبب الصلاحيات — اتأكد إن قواعد الحماية (Rules) اتحطت في Firebase.'));
   ({today:viewToday,docs:viewDocs,sales:viewSales,stats:viewStats,more:viewMore,coll:viewColl})[ui.tab](el);
   if(tabs.length>1)el.append(h('nav',{},h('div',{class:'in'},tabs.map(([k,l])=>{
@@ -588,7 +588,9 @@ function secFill(el){
   if(!S.lines.length){el.append(h('div',{class:'empty'},isAdmin()?'لسه مفيش فواتير. روح "استيراد" وارفع ملف المبيعات.':'لسه الأدمن مارفعش فواتير.'));return}
   el.append(mnav());
   const C=compute();
-  let rows=C.rows.filter(r=>r.m===ui.month&&visibleLine(r.l));
+  const FS=S.settings.fillStart||'2026-11-01';
+  if(ui.month+'-31'<FS){el.append(h('div',{class:'empty'},'الشهر ده قبل '+FS.split('-').reverse().join('/')+' — فواتيره بتتحسب في الإحصائيات بس، ومش مطلوب استكمالها.'));return}
+  let rows=C.rows.filter(r=>r.m===ui.month&&visibleLine(r.l)&&r.d>=FS);
   if(isAdmin()&&ui.freg)rows=rows.filter(r=>ui.freg==='-'?!r.reg:r.reg===ui.freg);
   const todo=rows.filter(r=>!r.done);
   el.append(h('div',{class:'kpis'},
@@ -602,7 +604,8 @@ function secFill(el){
       regions().map(r=>h('button',{class:'chip'+(ui.freg===r.id?' on':''),onclick:()=>{ui.freg=r.id;ui.inv=null;render()}},r.name+cnt(x=>x.reg===r.id))),
       mr.some(r=>!r.reg)&&h('button',{class:'chip'+(ui.freg==='-'?' on':''),onclick:()=>{ui.freg='-';ui.inv=null;render()}},'⚠️ بدون منطقة ('+mr.filter(r=>!r.reg).length+')')))}
   el.append(ctrls,h('input',{type:'search',placeholder:'ابحث بالعميل أو رقم الفاتورة أو الصنف...',value:ui.fq,style:'margin-top:8px',onchange:e=>{ui.fq=e.target.value;render()}}));
-  if(isAdmin()){const noReg=C.rows.filter(r=>r.m===ui.month&&!r.reg).length;
+  if(isAdmin()){const nc=Object.values(S.customers).filter(v=>(v.conf||[]).length>1).length;if(nc)el.append(h('div',{class:'sample',style:'color:var(--warn)'},'⚠️ '+nc+' عميل ظهر في ملفات أكتر من منطقة — حدد منطقته من "العملاء والمناطق".'));
+    const noReg=C.rows.filter(r=>r.m===ui.month&&!r.reg).length;
     if(noReg)el.append(h('div',{class:'sample',style:'color:var(--warn)'},'⚠️ '+noReg+' سطر لعملاء مالهمش منطقة — المناديب مش هيشوفوهم. وزّعهم من "العملاء والمناطق".'),h('button',{class:'btn',style:'width:100%',onclick:()=>{ui.sec='cust';render()}},'وزّع العملاء على المناطق'))}
   const byInv={};rows.forEach(r=>{(byInv[r.inv]=byInv[r.inv]||[]).push(r)});
   let invs=Object.values(byInv);
@@ -688,7 +691,7 @@ function guessRegion(name){
 function regChips(code,name,after){
   const cu=S.customers[code]||{n:name};const cur=cu.reg||'',g=cur?'':guessRegion(cu.n||name);
   return h('div',{class:'chips'},regions().map(r=>h('button',{class:'chip'+(cur===r.id?' on':'')+(g===r.id?' sug':''),onclick:()=>{
-    S.customers[code]=Object.assign({},S.customers[code]||{n:name},{reg:r.id});const x=S.customers[code].cx;if(x&&!S.complexes[x]){S.complexes[x]=r.id;saveCx()}
+    S.customers[code]=Object.assign({},S.customers[code]||{n:name},{reg:r.id});delete S.customers[code].conf;const x=S.customers[code].cx;if(x&&!S.complexes[x]){S.complexes[x]=r.id;saveCx()}
     saveCust();toast(name+' ← '+r.name);if(after)after();else render()}},r.name+(g===r.id?' (مقترح)':''))));
 }
 function custCxEditor(code,name){
@@ -788,6 +791,7 @@ function secImp(el){
   el.append(h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:manualInvoice},'+ فاتورة يدوي (للتجربة)'));
   el.append(h('div',{class:'card'},h('b',{},'ارفع تقرير المبيعات الشهرية من السيستم'),
     h('div',{class:'note'},'نفس شكل ملف شهر 11. أي فاتورة اتستوردت قبل كده بتتجاهل، فعادي ترفع نفس الملف تاني أو ملف فيه شهرين.'),
+    h('label',{class:'fl'},'استكمال المناديب يبدأ من تاريخ'),h('input',{type:'date',value:S.settings.fillStart||'2026-11-01',onchange:e=>{S.settings.fillStart=e.target.value;saveSettings();toast('اتحفظ')}}),h('div',{class:'note'},'الفواتير اللي قبل التاريخ ده (زي مبيعات السنين اللي فاتت) بتدخل الإحصائيات بس، والمناديب مش مطالبين يكملوها.'),
     h('label',{class:'fl'},'1) الملف ده لأنهي منطقة؟'),freg,h('div',{class:'note'},'لو اخترت منطقة، كل عميل في الملف لسه مالوش منطقة هيتحط عليها لوحده.'),
     h('label',{class:'fl'},'2) اختار الملف'),file,out));
   file.addEventListener('change',async()=>{
@@ -811,10 +815,10 @@ function secImp(el){
         h('div',{class:'btns'},h('button',{class:'btn pri'+(fresh.length?'':' dis'),onclick:()=>{
           newP.forEach(p=>{const l=fresh.find(x=>x.p===p);S.products.push({k:p,n:l.pn,vat:l.tx!==0,costs:[]})});
           newC.forEach(c=>{const l=fresh.find(x=>x.c===c);S.customers[c]=isSample(l)?{n:l.cn,regs:guessSampleRegs(l.cn)}:{n:l.cn,cx:'',reg:''}});
-          let nAssigned=0;if(freg.value){[...new Set(parsed.filter(l=>!isSample(l)).map(l=>l.c))].forEach(c=>{const cu=S.customers[c];if(cu&&!custReg(c)){S.customers[c]=Object.assign({},cu,{reg:freg.value});nAssigned++}})}
+          let nAssigned=0,nConf=0;if(freg.value){[...new Set(parsed.filter(l=>!isSample(l)).map(l=>l.c))].forEach(c=>{const cu=S.customers[c];if(!cu)return;const cr=custReg(c);if(!cr){S.customers[c]=Object.assign({},cu,{reg:freg.value});nAssigned++}else if(cr!==freg.value){S.customers[c]=Object.assign({},cu,{conf:[...new Set([cr,freg.value].concat(cu.conf||[]))]});nConf++}})}
           addLines(fresh.map(l=>Object.assign({id:uid()},l)));
           saveProducts();saveCust();ui.month=ms[ms.length-1];ui.sec=newC.some(c=>!S.customers[c].reg&&!S.customers[c].regs)?'cust':'fill';render();
-          toast('اتستورد '+fresh.length+' سطر ✓'+(nAssigned?' — واتحط '+nAssigned+' عميل على '+regName(freg.value):''));}},'استورد '+fresh.length+' سطر')));
+          if(nConf)ui.sec='cust';render();toast('اتستورد '+fresh.length+' سطر ✓'+(nAssigned?' — واتحط '+nAssigned+' عميل على '+regName(freg.value):'')+(nConf?' — ⚠️ '+nConf+' عميل ظهر في منطقتين، حدد منطقته':''));}},'استورد '+fresh.length+' سطر')));
       if(newP.length)out.append(h('div',{class:'note'},newP.length+' صنف جديد هيتضاف — حط تكلفتهم من "الإدارة ← الأصناف".'));
       if(newC.length)out.append(h('div',{class:'note'},newC.length+' عميل جديد — بعد الاستيراد حدد كل عميل تبع أنهي مجمع عشان يوصل لمندوب منطقته.'));
     }catch(e){out.textContent='';out.append(h('div',{class:'sample',style:'color:var(--bad)'},'تعذر قراءة الملف: '+e.message))}
@@ -848,6 +852,9 @@ function secCust(el){
   el.append(h('div',{class:'note'},'كل عميل بيتحدد منطقته مرة واحدة بس، وبعدها كل فواتيره في أي ملف جاي بتروح لمندوب المنطقة دي على طول.'));
   el.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v '+(un.length?'neg':'pos')},un.length),h('div',{class:'l'},'عميل لسه من غير منطقة')),
     h('div',{class:'kpi'},h('div',{class:'v'},cs.length-un.length),h('div',{class:'l'},'عميل متوزع'))));
+  const conf=cs.filter(([c,v])=>(v.conf||[]).length>1);
+  if(conf.length){el.append(h('h3',{},'⚠️ عملاء ظهروا في ملفات أكتر من منطقة ('+conf.length+')'),h('div',{class:'note'},'اختار المنطقة الصح لكل عميل. لحد ما تختار، العميل فاضل على أول منطقة اتحط عليها.'));
+    conf.forEach(([c,v])=>el.append(h('div',{class:'card',style:'border-color:var(--warn)'},h('b',{},v.n),h('div',{class:'mute'},'ظهر في: '+v.conf.map(regName).join(' و ')+' • حاليًا على: '+regName(custReg(c))),regChips(c,v.n))))}
   if(empty.length&&isAdmin())el.append(h('div',{class:'card'},h('b',{},empty.length+' عميل مالهمش أي فواتير دلوقتي'),h('div',{class:'mute'},'دول جايين من ملف اتمسح. لو مش محتاجهم امسحهم، ولو رفعت فواتيرهم تاني هيرجعوا لوحدهم.'),
     h('div',{class:'btns'},twoStep('امسح العملاء اللي مالهمش فواتير',()=>{empty.forEach(([c])=>delete S.customers[c]);saveCust();render();toast('اتمسحوا ✓')}))));
   if(un.length){
@@ -1203,7 +1210,11 @@ function viewColl(el){
   const secs=isCol()?[['cust','عملائي'],['fc','الفوركاست']]:isAdmin()?[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','الفوركاست'],['al','التنبيهات'],['set','الإعدادات']]:[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','الفوركاست']];
   if(!secs.some(s=>s[0]===ui.csec))ui.csec=secs[0][0];
   el.append(h('div',{class:'seg scroll'},secs.map(([k,l])=>h('button',{class:'chip'+(ui.csec===k?' on':''),onclick:()=>{ui.csec=k;render()}},l))));
+  const cr=isCol()?[...(S.me.cregs||[])]:isAdmin()||S.me.role==='view'?regions().map(r=>r.id):[];
+  if(cr.length>1){if(ui.creg&&!cr.includes(ui.creg))ui.creg='';
+    el.append(h('div',{class:'seg scroll regseg'},h('button',{class:'chip'+(!ui.creg?' on':''),onclick:()=>{ui.creg='';render()}},'كل المناطق'),cr.map(id=>h('button',{class:'chip'+(ui.creg===id?' on':''),onclick:()=>{ui.creg=id;render()}},'📍 '+regName(id)))))}
   const LG=ledger();
+  if(ui.creg)Object.keys(LG).forEach(c=>{if(custReg(c)!==ui.creg)delete LG[c]});
   ({ov:collOverview,st:collStats,cust:collCusts,fc:collFc,al:collAlerts,set:collSettings})[ui.csec](el,LG);
 }
 function collCusts(el,LG){
@@ -1211,7 +1222,7 @@ function collCusts(el,LG){
   if(isCol())el.append(h('button',{class:'btn pri',style:'width:100%',onclick:addMyCust},'+ ضيف عميل لقايمتي'));
   if(!cs.length){el.append(h('div',{class:'empty'},isCol()?'لسه مفيش عملاء في قايمتك.':'لسه مفيش عملاء — استورد ملف المبيعات.'));return}
   const flt=ui.clv==null?-1:ui.clv;
-  const xs=cs.map(c=>LG[c]||{c,name:custName2(c),bal:0,odAmt:0,maxOd:0,lvl:0,commit:null,col:collOf(c)});
+  const xs=cs.filter(c=>!ui.creg||custReg(c)===ui.creg).map(c=>LG[c]||{c,name:custName2(c),bal:0,odAmt:0,maxOd:0,lvl:0,commit:null,col:collOf(c)});
   el.append(h('div',{class:'seg scroll'},h('button',{class:'chip'+(flt<0?' on':''),onclick:()=>{ui.clv=-1;render()}},'الكل ('+xs.length+')'),
     LVL.map((L,i)=>{const n=xs.filter(x=>x.lvl===i).length;return n?h('button',{class:'chip'+(flt===i?' on':''),style:flt===i?'':'border-color:'+L.c,onclick:()=>{ui.clv=i;render()}},L.t.split(' — ')[0]+' ('+n+')'):null})));
   if(isAdmin()){const cols=collCfg().list;if(cols.length)el.append(h('select',{value:ui.ccol||'',onchange:e=>{ui.ccol=e.target.value;render()}},h('option',{value:''},'كل مناديب التحصيل'),cols.map(x=>h('option',{value:x.id},x.name)),h('option',{value:'-'},'— عملاء من غير مندوب')))}
@@ -1238,7 +1249,7 @@ function collFc(el,LG){
   const mo=ui.fcm||today().slice(0,7);
   el.append(h('div',{class:'mnav'},h('button',{onclick:()=>{ui.fcm=shiftM(mo,1);render()}},'التالي ›'),h('b',{},'فوركاست '+mlabel(mo)),h('button',{onclick:()=>{ui.fcm=shiftM(mo,-1);render()}},'‹ السابق')));
   const F=(S.fc||{})[mo]||{};const f0=mo+'-01',f1=mEnd(mo);
-  const cs=isCol()?myCusts():myCusts().filter(c=>(LG[c]&&LG[c].bal>0.5)||F[c]);
+  const cs=(isCol()?myCusts():myCusts().filter(c=>(LG[c]&&LG[c].bal>0.5)||(S.fc[mo]||{})[c])).filter(c=>!ui.creg||custReg(c)===ui.creg);
   const fcT=cs.reduce((s,c)=>s+(+(F[c]||{}).amt||0),0),act=cs.reduce((s,c)=>s+paidIn(c,f0,f1),0);
   el.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(fcT)),h('div',{class:'l'},'المتوقع تحصيله')),h('div',{class:'kpi'},h('div',{class:'v pos'},fmt(act)),h('div',{class:'l'},'اتحصل فعلًا ('+pct(act,fcT)+')'))));
   if(!isCol()&&isAdmin()){const cols=collCfg().list;
@@ -1463,7 +1474,7 @@ function genericReport(el,reps,key){
 function collStats(el,LG){
   const T=collCfg().terms,B=ageBands(T);
   const xs=Object.values(LG).filter(x=>!/عينات/.test(x.name)&&(!isCol()||isMine(x.c)));
-  const pays=Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='pay'&&(!isCol()||isMine(e.c)));
+  const pays=Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='pay'&&(!isCol()||isMine(e.c))&&(!ui.creg||custReg(e.c)===ui.creg));
   const tot=xs.reduce((s,x)=>s+Math.max(0,x.bal),0),od=xs.reduce((s,x)=>s+x.odAmt,0);
   const reps=[
    {k:'aging',icon:'⏳',title:'أعمار الديون',desc:'مديونية كل عميل مقسمة حسب عمرها',ex:'هتعرف منه: كل عميل عليه كام، ومقسمة: أقل من شهر، شهر، شهرين، 3 شهور، لحد '+T+' يوم (ده لسه في المهلة)، وبعدها المتأخر متقسم حسب مدة التأخير. المبلغ اللي عدّى '+T+' يوم بس هو اللي بيتحسب متأخر.',
