@@ -18,11 +18,11 @@ service cloud.firestore {
       allow read: if canRead();
       allow write: if isAdmin()
         || ((isRole('rep') || isRole('col')) && d in ['doctors', 'customers', 'complexes', 'templates'])
-        || (isRole('col') && d == 'coll');
+        || ((isRole('rep') || isRole('col')) && d == 'coll');
     }
     match /lines/{d} { allow read: if canRead(); allow write: if isAdmin(); }
-    match /fill/{d} { allow read: if canRead(); allow write: if isAdmin() || (isRole('rep') && mine(d)); }
-    match /ev/{d} { allow read: if canRead(); allow write: if isAdmin() || (isRole('col') && mine(d)); }
-    match /fc/{d} { allow read: if canRead(); allow write: if isAdmin() || (isRole('col') && mine(d)); }
+    match /fill/{d} { allow read: if canRead(); allow write: if isAdmin() || ((isRole('rep') || isRole('col')) && mine(d)); }
+    match /ev/{d} { allow read: if canRead(); allow write: if isAdmin() || ((isRole('rep') || isRole('col')) && mine(d)); }
+    match /fc/{d} { allow read: if canRead(); allow write: if isAdmin() || ((isRole('rep') || isRole('col')) && mine(d)); }
   }
 }
