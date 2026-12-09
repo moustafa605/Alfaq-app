@@ -169,7 +169,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796813204';
+const APP_VER='1796813762';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -520,7 +520,43 @@ function everyPick(f,d){const v=d.every==null?3:+d.every;f.every=h('input',{type
   const opts=[[0,'بدون تكرار'],[1,'كل يوم'],[2,'كل يومين'],[3,'كل 3 أيام'],[7,'كل أسبوع'],[14,'كل أسبوعين'],[30,'كل شهر']];
   const chips=h('div',{class:'chips'});const draw=()=>{chips.textContent='';opts.forEach(([k,l])=>chips.append(h('button',{class:'chip'+(+f.every.value===k?' on':''),onclick:()=>{f.every.value=k;draw()}},l)))};draw();f.every.addEventListener('input',draw);
   return h('div',{},h('label',{},'رسائل المتابعة المتكررة'),chips,h('div',{class:'row',style:'gap:8px'},h('span',{class:'mute'},'أو كل'),f.every,h('span',{class:'mute'},'يوم (0 = بدون تكرار)')),
-    h('div',{class:'note'},'للتذكير في يوم وساعة محددين فقط: اختر "بدون تكرار" وأضف التذكير من التقويم في صفحة التنبيهات.'))}
+    h('div',{class:'note'},'للتذكير في يوم وساعة محددين فقط: اختر "بدون تكرار" وأضف التذكير من قسم "التذكيرات في موعد محدد".'))}
+/* ===== صفحة تنبيهات جهة اتصال ===== */
+function remPage(d0){const body=h('div');let close;
+  const draw=()=>{body.textContent='';const d=S.doctors.find(x=>x.id===d0.id);if(!d){body.append(h('div',{class:'empty'},'تم حذف جهة الاتصال'));return}
+    const i=dueInfo(d),tp=tpls(),msg=buildMsg(d,tp[(d.sent||0)%tp.length]);
+    body.append(h('div',{class:'teamcard'},h('b',{style:'font-size:17px'},(ROLES[roleOf(d)]||{}).ic+' '+d.name),h('div',{},[d.specialty,custName2(d.cust)||d.complex].filter(Boolean).join(' • ')),
+      h('div',{},d.phone?'📱 '+d.phone:'⚠️ لا يوجد رقم واتساب — أضفه من Accounts'),
+      h('div',{class:'btns'},d.phone?h('a',{class:'btn pri',href:waLink(d,msg),target:'_blank',rel:'noopener'},'💬 فتح واتساب'):'',h('button',{class:'btn ok',onclick:()=>{mut(d.id,z=>{z.last=today();z.sent=(z.sent||0)+1;delete z.snz});toast('تم تسجيل التواصل اليوم ✓');setTimeout(draw,50)}},'✓ تم التواصل اليوم'))));
+    // recurring
+    const f={};const ep=everyPick(f,d);
+    body.append(h('div',{class:'card'},h('b',{},'🔁 المتابعة الدورية'),h('div',{class:'mute'},d.last?'آخر تواصل: '+d.last.split('-').reverse().join('/')+' • '+i.txt:'لم يتم التواصل بعد'),ep,
+      h('button',{class:'btn pri',style:'width:100%;margin-top:6px',onclick:()=>{const v=Math.max(0,+f.every.value||0);mut(d.id,z=>{z.every=v});toast(v?'سيظهر في قائمة المتابعة كل '+(v===1?'يوم':v+' يوم')+' ✓':'تم إيقاف التكرار ✓');setTimeout(draw,50)}},'حفظ التكرار')));
+    // one-time reminders
+    const R=(d.log||[]).filter(n=>n.rem).sort((a,b)=>(a.done-b.done)||a.rem.localeCompare(b.rem));
+    body.append(h('div',{class:'row',style:'margin-top:8px'},h('h3',{class:'grow',style:'margin:6px 0'},'⏰ التذكيرات في موعد محدد'),h('button',{class:'btn pri',style:'flex:none',onclick:()=>remNew(addDays(1),[d],d,draw)},'+ تذكير')));
+    if(!R.filter(n=>!n.done).length)body.append(h('div',{class:'mute'},'لا توجد تذكيرات قادمة'));
+    R.filter(n=>!n.done).forEach(n=>body.append(remCard(d,n)));
+    // notes
+    body.append(h('div',{class:'row',style:'margin-top:8px'},h('h3',{class:'grow',style:'margin:6px 0'},'📝 ملاحظات الزيارات'),h('button',{class:'btn',style:'flex:none',onclick:()=>noteForm(d)},'+ ملاحظة')));
+    const nl=notesList(d);body.append(nl||h('div',{class:'mute'},'لا توجد ملاحظات'));
+  };
+  draw();close=page('🔔 '+d0.name,custName2(d0.cust)||d0.complex||'',body);const prev=ui._remR;ui._remR=draw;
+}
+function contactsList(el){const all=myContacts();
+  el.append(h('h3',{},'👥 جهات الاتصال ('+all.length+')'));
+  el.append(liveSearch('tq',ui.tq,v=>ui.tq=v,'🔎 ابحث باسم الطبيب أو الصيدلية أو المجمع'));
+  if(!all.length){el.append(h('div',{class:'empty'},'لا توجد جهات اتصال بعد — أضفها من Accounts'));return}
+  const cxn=d=>custName2(d.cust)||d.complex||'بدون مجمع';
+  const L=all.filter(d=>hit(d.name+' '+cxn(d)+' '+(d.specialty||''),ui.tq)).sort((a,b)=>cxn(a).localeCompare(cxn(b),'ar')||a.name.localeCompare(b.name,'ar'));
+  const g={};L.forEach(d=>{(g[cxn(d)]=g[cxn(d)]||[]).push(d)});
+  Object.entries(g).slice(0,ui.more.tq||60).forEach(([cx,ds])=>{const box=h('div',{class:'card',style:'padding:6px 12px'});
+    ds.forEach(d=>{const i=dueInfo(d),nr=(d.log||[]).filter(n=>n.rem&&!n.done).length;
+      box.append(h('div',{class:'ctrow',onclick:()=>remPage(d)},h('div',{class:'grow'},h('b',{},(ROLES[roleOf(d)]||{}).ic+' '+d.name),h('div',{class:'mute',style:'font-size:12.5px'},[d.specialty,d.phone?'📱':'⚠️ بدون رقم'].filter(Boolean).join(' • '))),
+        h('div',{style:'text-align:left;font-size:12.5px'},nr?h('div',{},'⏰ '+nr):'',h('div',{class:i.due?'neg':'mute'},+d.every===0||d.every==null?'':i.txt))))});
+    box.append(h('div',{class:'mute',style:'font-size:12px;padding:4px 0 2px'},'🏥 '+cx));el.append(box)});
+  if(Object.keys(g).length>(ui.more.tq||60))el.append(h('button',{class:'btn',style:'width:100%',onclick:()=>{ui.more.tq=(ui.more.tq||60)+60;render()}},'عرض المزيد'));
+}
 /* ===== التقويم ===== */
 const WD=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة'];
 function calCard(el,docs){
@@ -541,17 +577,17 @@ function calCard(el,docs){
   if(!L.length)el.append(h('div',{class:'mute',style:'padding:4px 0 10px'},'لا توجد تذكيرات في هذا اليوم'));
   L.forEach(x=>el.append(remCard(x.d,x.n)));
 }
-function remNew(day,docs){
-  const L=docs.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar'));let pick=null;
+function remNew(day,docs,pre,after){
+  const L=docs.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar'));let pick=pre||null;
   const q=h('input',{placeholder:'🔎 ابحث عن جهة الاتصال (طبيب / صيدلي / ...)',autocomplete:'off'}),res=h('div',{class:'picklist'});
   const draw=()=>{res.textContent='';const v=q.value;L.filter(d=>hit(d.name+' '+(d.complex||''),v)).slice(0,8).forEach(d=>res.append(h('button',{class:'pickitem'+(pick===d?' on':''),onclick:()=>{pick=d;q.value=d.name;draw()}},h('b',{},d.name),h('span',{class:'mute'},' '+(d.complex||'')))))};
-  q.addEventListener('input',()=>{pick=null;draw()});draw();
+  if(pick)q.value=pick.name;q.addEventListener('input',()=>{pick=null;draw()});draw();
   const dt=h('input',{type:'date',value:day}),tm=h('input',{type:'time',step:60,value:'10:00'}),t=h('textarea',{placeholder:'موضوع التذكير'});
   const close=sheet(h('div',{},h('h2',{},'⏰ تذكير جديد'),q,res,h('div',{class:'grid2'},h('div',{},h('label',{},'اليوم'),dt),h('div',{},h('label',{},'الساعة والدقيقة'),tm)),
     h('label',{},'الملاحظة'),t,
     h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{if(!pick){toast('اختر جهة الاتصال');return}
       const n={id:uid(),d:today(),t:t.value.trim()||'تذكير',rem:(dt.value||day)+'T'+(tm.value||'10:00'),by:S.me.id||'admin',done:false};
-      mut(pick.id,z=>{z.log=[n].concat(z.log||[])});close();ui.calD=n.rem.slice(0,10);render();
+      mut(pick.id,z=>{z.log=[n].concat(z.log||[])});close();ui.calD=n.rem.slice(0,10);render();if(after)setTimeout(after,50);
       const dd=S.doctors.find(x=>x.id===pick.id);sheet(h('div',{},h('h2',{},'تم تسجيل التذكير ✓'),h('div',{},fmtRem(n.rem)),
         h('div',{class:'note'},'سيصلك تنبيه في موعده بالدقيقة إذا كانت الإشعارات مفعلة والتطبيق مفتوحًا أو في الخلفية. ولضمان التنبيه حتى مع إغلاق التطبيق، أضفه إلى تقويم الجوال:'),calBtns(dd,n)))}},'حفظ التذكير'))));
 }
@@ -756,9 +792,7 @@ function mnav(){return h('div',{class:'mnav'},h('button',{onclick:()=>{ui.month=
 function viewToday(el){
   pendBanner(el);
   if(!S.loaded){el.append(h('div',{class:'empty'},'جارٍ تحميل البيانات...'));return;}
-  const docs=myDoctors();
-  if(!docs.length){el.append(h('div',{class:'card'},h('b',{},'لا يوجد أطباء بعد'),h('div',{class:'mute'},'أضف الأطباء من تبويب Accounts.'+(isRep()?' يجب أن يكون المجمع تابعًا لمنطقتك.':'')),
-    ));return;}
+  const docs=myContacts();
   const t=today();
   const list=docs.map(d=>({d,i:dueInfo(d)}));
   const due=list.filter(x=>x.i.due&&!(x.d.snz&&t<x.d.snz)).sort((a,b)=>b.i.over-a.i.over||a.d.name.localeCompare(b.d.name,'ar'));
@@ -775,6 +809,7 @@ function viewToday(el){
   if(!due.length)el.append(h('div',{class:'empty'},tot?'تم إنجاز قائمة المتابعة اليوم 👏':'لا توجد رسائل متابعة متكررة اليوم'));
   due.slice(0,60).forEach(x=>el.append(card(x)));
   if(due.length>60)el.append(h('div',{class:'note'},'يُعرض أول 60 فقط (الأكثر تأخرًا).'));
+  contactsList(el);
 }
 function card(x){
   const d=x.d,open=ui.open===d.id,tp=tpls();
@@ -883,10 +918,10 @@ function docForm(d,preset,after){
     h('label',{},'النوع'),f.role,
     inp('name','الاسم'),h('label',{},'المجمع / العميل'),f.cust,legacy,
     inp('specialty',ROLES[rl].sp,{list:'specs'}),h('datalist',{id:'specs'},SPECS.map(s=>h('option',{value:s}))),
-    inp('phone','رقم الواتساب (مثال: 05xxxxxxxx)',{inputmode:'tel',placeholder:'05xxxxxxxx'}),everyPick(f,d),
+    inp('phone','رقم الواتساب (مثال: 05xxxxxxxx)',{inputmode:'tel',placeholder:'05xxxxxxxx'}),
+    h('div',{class:'note'},'🔔 التذكيرات والمتابعة الدورية لهذه الجهة تُضبط من صفحة "التنبيهات".'),
     dealBox(f,d),
     h('label',{},'ملاحظات ثابتة'),f.notes,
-    !isNew&&h('div',{},h('h3',{},'ملاحظات الزيارات والتذكيرات'),h('button',{class:'btn',style:'width:100%',onclick:()=>{close();noteForm(d)}},'📝 إضافة ملاحظة / تذكير'),notesList(d)),
     h('div',{class:'btns'},
       h('button',{class:'btn pri',onclick:()=>{
         const name=f.name.value.trim();const cu=f.cust.value;const cx=cu?custName2(cu):f.complex.value.trim();if(!name){toast('أدخل الاسم');return}
@@ -894,7 +929,7 @@ function docForm(d,preset,after){
         if(cx&&f.reg.value&&S.complexes[cx]!==f.reg.value&&(isAdmin()||!S.complexes[cx])){S.complexes[cx]=f.reg.value;saveCx()}
         if(!cu&&isRep()&&cx&&!S.me.regs.has(cxRegion(cx))){toast('هذا المجمع تابع لمنطقة أخرى');return}
         Object.assign(d,{name,complex:cx,specialty:f.specialty.value.trim(),phone:normPhone(f.phone.value),
-          every:Math.max(0,+f.every.value||0),notes:f.notes.value.trim()});
+          every:d.every==null?0:d.every,notes:f.notes.value.trim()});
         {const nd=f.dealGet();const od=d.deal||null;const same=JSON.stringify(Object.assign({},od||{},{from:0}))===JSON.stringify(Object.assign({},nd||{},{from:0}));
           if(!same){if(od&&od.k)d.dealHist=[Object.assign({},od,{to:today()})].concat(d.dealHist||[]).slice(0,20);if(nd)d.deal=nd;else delete d.deal}}
         if(isNew)S.doctors.unshift(d);saveDoctors();close();render();if(after)after()}},'حفظ'),
@@ -2414,7 +2449,7 @@ function seed(){
     docs.push({id:'d'+uid(),name:'د. '+FN[r(30)]+' '+LN[r(30)],complex:cx,specialty:SPECS[(st+o)%8],phone:'966'+(ph++),every:EV[r(EV.length)],last:r(100)<15?null:addDays(-r(8)),sent:r(6)});});});
   S.doctors=docs;S.settings.sample=true;saveDoctors();saveSettings();saveCx();render();toast('تم تحميل 150 طبيبًا تجريبيًا');
 }
-{const _r=render;render=function(){_r();restoreFocus()}}
+{const _r=render;render=function(){_r();restoreFocus();if(ui._remR)try{ui._remR()}catch(e){}}}
 if(typeof document!=='undefined'){setInterval(()=>{try{remTick()}catch(e){}},30000);document.addEventListener('visibilitychange',()=>{try{remTick()}catch(e){}})}
 /* ================= Firebase ================= */
 const FB_CFG={apiKey:"AIzaSyCgEfMxSjk7Kr4naXqmTyfTsOy8d5ZKrRM",authDomain:"alfaq-411fc.firebaseapp.com",projectId:"alfaq-411fc",storageBucket:"alfaq-411fc.firebasestorage.app",messagingSenderId:"977993142025",appId:"1:977993142025:web:6f58d1039677f77464cdd8"};
