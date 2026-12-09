@@ -1,23 +1,27 @@
-// فحص شكل بيانات دفترة — يطبع أسماء الحقول وأنواعها فقط (بدون قيم حساسة)
+// فحص سندات القبض — يطبع أعداد وأشكال فقط (بدون مبالغ أو أسماء)
 const SUB=process.env.DAFTRA_SUBDOMAIN, KEY=process.env.DAFTRA_API_KEY;
-if(!SUB||!KEY){console.log('❌ missing secrets: DAFTRA_SUBDOMAIN / DAFTRA_API_KEY');process.exit(1)}
-const sub=SUB.trim().replace(/^https?:\/\//,'').split('.')[0];let base=`https://${sub}.daftra.com/api2`;
-const SAFE=new Set(['no','date','type','payment_status','draft','currency_code','item','unit','name','category','brand','payment_method','status','code']);
-function shape(o,d=0,k=''){if(o===null)return 'null';if(Array.isArray(o))return o.length?'['+shape(o[0],d,k)+'] x'+o.length:'[]';
-  if(typeof o==='object'){if(d>4)return '{…}';return '{'+Object.keys(o).map(x=>x+':'+shape(o[x],d+1,x)).join(', ')+'}'}
-  if(SAFE.has(k))return JSON.stringify(String(o).slice(0,40));
-  if(k==='client_number'||k==='no')return 'str(len '+String(o).length+')';
-  return typeof o}
-async function get(p){const r=await fetch(base+p,{headers:{apikey:KEY,Accept:'application/json'}});const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
-  console.log('\n=== '+p+' → HTTP '+r.status);if(!j){console.log('non-JSON:',t.slice(0,200));return null}return j}
-{const r=await fetch(base+'/site_info.json',{headers:{apikey:KEY,Accept:'application/json'}}).catch(()=>null);if(!r||r.status===404){base=`https://${sub}.daftara.com/api2`}console.log('host:',base.replace(sub,'<sub>'))}
-for(const p of ['/client_payments.json?limit=2','/incomes.json?limit=2','/invoice_payments.json?limit=2&include_starting_balance=1']){
-  try{const j=await get(p);if(j){const s=shape(j);console.log(s.length>6000?s.slice(0,6000)+'…':s)}}catch(e){console.log('error',e.message)}}
-
-// فحص حسابي بدون طباعة أرقام: هل صافي الأصناف = إجمالي الفاتورة؟
-{const j=await get('/invoices.json?limit=30&recursive=1');const c={n:0,a:0,b:0,c:0,disc:0,adj:0,paid:0};
- for(const x of (j&&j.data)||[]){const I=x.Invoice,it=I.InvoiceItem||[];c.n++;const f=v=>+v||0;
-  const sub=it.reduce((a,i)=>a+f(i.subtotal),0),cd=it.reduce((a,i)=>a+f(i.calculated_discount),0),tx=it.reduce((a,i)=>a+f(i.summary_tax1)+f(i.summary_tax2),0),qu=it.reduce((a,i)=>a+f(i.unit_price)*f(i.quantity),0);
-  const T=f(I.summary_total),S=f(I.summary_subtotal);if(Math.abs(sub+tx-T)<0.05)c.a++;if(Math.abs(sub-cd+tx-T)<0.05)c.b++;if(Math.abs(qu-cd+tx-T)<0.05)c.c++;if(cd>0)c.disc++;if(f(I.adjustment_value))c.adj++;if(f(I.summary_paid))c.paid++}
- console.log('\n=== CHECK invoices:',c.n,'| sub+tax=total:',c.a,'| sub-disc+tax=total:',c.b,'| qty*price-disc+tax=total:',c.c,'| with item discount:',c.disc,'| with adjustment:',c.adj,'| with paid amount:',c.paid)}
-{const j=await get('/clients.json?limit=100');const cats={};for(const x of (j&&j.data)||[]){const k=x.Client.category||'(بدون)';cats[k]=(cats[k]||0)+1}console.log('client categories (first 100):',JSON.stringify(cats))}
+if(!SUB||!KEY){console.log('missing secrets');process.exit(1)}
+const sub=SUB.trim().replace(/^https?:\/\//,'').split('.')[0];const base=`https://${sub}.daftra.com/api2`;
+const H={apikey:KEY,Accept:'application/json'};
+const get=async p=>{const r=await fetch(base+p,{headers:H});try{return await r.json()}catch(e){return null}};
+function shape(o,d=0){if(o===null)return 'null';if(Array.isArray(o))return o.length?'['+shape(o[0],d)+'] x'+o.length:'[]';if(typeof o==='object'){if(d>4)return '{…}';return '{'+Object.keys(o).map(x=>x+':'+shape(o[x],d+1)).join(', ')+'}'}return typeof o}
+const norm=s=>String(s||'').replace(/[إأآا]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^\p{L}\p{N}]/gu,'');
+// العملاء
+const cl=[];for(let p=1;p<=30;p++){const j=await get('/clients.json?limit=100&page='+p);const d=(j&&j.data)||[];d.forEach(x=>cl.push(x.Client));if(d.length<100)break}
+const byName=new Map(cl.map(c=>[norm(c.business_name),c]));const nums=new Set(cl.map(c=>c.client_number));
+console.log('clients total:',cl.length);
+// السندات
+const inc=[];for(let p=1;p<=5;p++){const j=await get('/incomes.json?limit=100&page='+p);const d=(j&&j.data)||[];d.forEach(x=>inc.push(x.Income));if(d.length<100)break}
+const c={n:inc.length,client_id:0,vendor:0,vendorIsClient:0,noteHasNum:0,noteHasClientName:0,cats:new Set(),ja:new Set(),statuses:{},src:{}};
+let adShape='';
+for(const i of inc){if(i.client_id)c.client_id++;if(i.vendor&&i.vendor.trim())c.vendor++;if(byName.has(norm(i.vendor)))c.vendorIsClient++;
+  const m=String(i.note||'').match(/\d{4,6}/g)||[];if(m.some(x=>nums.has(x.padStart(6,'0'))))c.noteHasNum++;
+  const nn=norm(i.note);if(nn&&[...byName.keys()].some(k=>k.length>4&&nn.includes(k)))c.noteHasClientName++;
+  c.cats.add(i.category);c.ja.add(i.journal_account_id);c.statuses[i.status]=(c.statuses[i.status]||0)+1;c.src[i.source_type||'none']=(c.src[i.source_type||'none']||0)+1;
+  if(!adShape&&i.accounts_data){try{adShape=shape(JSON.parse(i.accounts_data))}catch(e){adShape='not json, len '+String(i.accounts_data).length}}}
+console.log('incomes:',c.n,'| with client_id:',c.client_id,'| vendor filled:',c.vendor,'| vendor = client name:',c.vendorIsClient,'| note has client number:',c.noteHasNum,'| note has client name:',c.noteHasClientName);
+console.log('distinct categories:',c.cats.size,'| distinct journal accounts:',c.ja.size,'| status:',JSON.stringify(c.status||c.statuses),'| source_type:',JSON.stringify(c.src));
+console.log('accounts_data shape:',adShape);
+// هل حساب الأستاذ مرتبط بالعميل؟
+const j1=await get('/journal_accounts.json?limit=1');console.log('journal_accounts endpoint:',j1?shape(j1).slice(0,600):'no access');
+const j2=await get('/receipts.json?limit=1');console.log('receipts endpoint:',j2?shape(j2).slice(0,300):'none');
