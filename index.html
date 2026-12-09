@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796834217';
+const APP_VER='1796834642';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2959,8 +2959,7 @@ function accountsSection(el){
   el.append(h('button',{class:'btn pri',style:'width:100%',onclick:()=>accountForm()},'+ حساب جديد'));
   const rs=Object.entries(S.roles||{});
   if(!rs.length)el.append(h('div',{class:'empty'},'لا توجد حسابات أخرى بعد'));
-  rs.sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'','ar')).forEach(([u,r])=>el.append(h('div',{class:'card',onclick:()=>accountForm(u)},h('div',{class:'row'},
-    h('div',{class:'grow'},h('b',{},r.name||r.email),h('div',{class:'mute',dir:'ltr',style:'text-align:right'},r.email||'')),h('span',{class:'badge'},roleDesc(r))),h('button',{class:'chip',style:'margin-top:6px',onclick:ev=>{ev.stopPropagation();ui.as='u:'+u;resolveRole();ui.tab=tabsFor()[0][0];window.scrollTo(0,0);render()}},'👁️ معاينة بحساب '+(r.name||'')))));
+  rs.sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'','ar')).forEach(([u,r])=>el.append(h('div',{class:'card',onclick:()=>accountForm(u)},h('div',{},h('b',{},r.name||r.email),h('div',{class:'mute',dir:'ltr',style:'text-align:right'},r.email||''),h('span',{class:'badge',style:'display:inline-block;margin-top:6px;white-space:normal'},roleDesc(r))),h('div',{class:'mute',style:'font-size:13px;margin-top:4px'},'✏️ اضغط هنا لتعديل الحساب والصلاحية'),h('button',{class:'chip',style:'margin-top:6px',onclick:ev=>{ev.stopPropagation();ui.as='u:'+u;resolveRole();ui.tab=tabsFor()[0][0];window.scrollTo(0,0);render()}},'👁️ معاينة بحساب '+(r.name||'')))));
 }
 
 function checkUpdate(){fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/APP_VER='(\d+)'/);
