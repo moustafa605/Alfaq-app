@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796845723';
+const APP_VER='1796846203';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1503,7 +1503,13 @@ function dfCompare(){const body=h('div');let close;const file=h('input',{type:'f
         h('div',{class:'note'},'كل عميل بيتسجل على منطقة الملف اللي فيه فواتيره. ولو العميل موجود في أكتر من ملف (زي ليمون)، كل فاتورة بتتحسب لمنطقة ملفها.'));
     if(good.length&&!dup){const inF=new Set();good.forEach(X=>Object.values(X.F).forEach(x=>{const a=A[x.k];if(a)inF.add(a.c)}));
       const from=good.map(X=>X.rng[0]).sort()[0];
-      const out2=Object.keys(S.customers).filter(c=>{const u=S.customers[c];return u&&!u.regs&&!/عينات/.test(u.n||'')&&!inF.has(c)&&custReg(c)});
+      const out1=Object.keys(S.customers).filter(c=>{const u=S.customers[c];return u&&!u.regs&&!/عينات/.test(u.n||'')&&!inF.has(c)});
+      const hasInv=new Set(AV.map(a=>a.c));const byN={};Object.keys(S.customers).forEach(c=>{if(hasInv.has(c)){const u=S.customers[c];[u.n].concat(u.al||[]).forEach(n=>{const k=nmCust(n);if(k&&!byN[k])byN[k]=c})}});
+      const dups=out1.filter(c=>!hasInv.has(c)).map(c=>[c,byN[nmCust(S.customers[c].n)]]).filter(([c,k])=>k&&k!==c);const dupSet=new Set(dups.map(x=>x[0]));
+      if(dups.length)out.append(h('div',{class:'card',style:'border:2px solid var(--pri)'},h('b',{},'🔁 '+dups.length+' عميل مكرر'),h('div',{class:'mute'},'نفس الاسم موجود مرتين: مرة بكود دفترة وعليه الفواتير، ومرة قديمة من غير فواتير. الدمج بينقل جهات الاتصال والفروع والملاحظات للنسخة اللي عليها الفواتير، ويمسح المكرر.'),
+        h('div',{style:'font-size:14px;margin:6px 0'},dups.slice(0,12).map(([c])=>custName2(c)).join('، ')+(dups.length>12?' …':'')),
+        twoStep('🔁 ادمج الـ '+dups.length+' مكرر',()=>{dups.forEach(([c,k])=>mergeDup(c,k));saveCust();render();draw();toast('تم الدمج ✓')},'pri')));
+      const out2=out1.filter(c=>!dupSet.has(c)&&custReg(c));
       if(out2.length){const box=h('div',{class:'card',style:'border:2px solid var(--warn)'},h('b',{},'⚠️ '+out2.length+' عميل مش موجودين في أي ملف'),
         h('div',{class:'mute'},'دول عملاء مالهمش فواتير في الفترة اللي في الملفات (من '+from.split('-').reverse().join('/')+')، فالملفات مش بتقول هما تبع مين، ومنطقتهم الحالية ممكن تكون غلط.'),
         h('div',{class:'note'},'الأفضل: نزّل نفس التقارير من دفترة من أول السنة أو من أول ما بدأتوا، وارفعها تاني. أو اختار منطقة كل واحد هنا، أو رجّعهم "بدون منطقة" وتحددهم بعدين من الشريط.'),
@@ -1512,6 +1518,13 @@ function dfCompare(){const body=h('div');let close;const file=h('input',{type:'f
           box.append(h('div',{class:'row',style:'gap:6px;padding:4px 0;border-bottom:1px solid var(--line)'},h('span',{class:'grow',style:'font-size:14px'},custName2(c)),h('div',{style:'width:140px'},sel)))});
         out.append(box)}}};
   close=page('🧮 مقارنة بتقارير دفترة','مفصل إيرادات حسب مندوب المبيعات',body);if(ui.cmps)draw()}
+function mergeDup(o,k){const a=S.customers[o],b=S.customers[k];if(!a||!b||o===k)return;
+  const v=Object.assign({},b);v.al=[...new Set((b.al||[]).concat(a.al||[],[a.n]).filter(x=>x&&nmCust(x)!==nmCust(b.n)))];
+  ['br','mt','mx','pd','pdb','cs','cx','stk','pay','mr','ir'].forEach(f=>{if(v[f]==null&&a[f]!=null)v[f]=a[f]});if(a.br&&b.br)v.br=b.br.concat(a.br.filter(x=>!b.br.some(y=>y.n===x.n)));
+  S.customers[k]=v;delete S.customers[o];
+  let dch=false;S.doctors.forEach(d=>{if(d.cust===o){d.cust=k;dch=true}});if(dch)saveDoctors();
+  const mv=Object.values(S.ev||{}).filter(e=>e.c===o&&!e.del&&e.src!=='daftra').map(e=>Object.assign({},e,{c:k}));if(mv.length)saveEvBatch(mv);
+  const cfg=cl(collCfg());let ch=false;cfg.list.forEach(y=>{const i=(y.custs||[]).indexOf(o);if(i>=0){y.custs.splice(i,1);if(!y.custs.includes(k))y.custs.push(k);ch=true}});if(ch){S.coll=cfg;put('app/coll',cfg)}}
 function dfApply(files){const A=appInvs(),AV=Object.values(A);const by={};
   files.forEach(X=>Object.values(X.F).forEach(x=>{const a=A[x.k];if(!a||!S.customers[a.c]||S.customers[a.c].regs)return;const o=by[a.c]=by[a.c]||{regs:{},inv:{}};o.regs[X.reg]=(o.regs[X.reg]||0)+Math.abs(x.t)+0.001;o.inv[a.inv]=X.reg}));
   let n=0;Object.entries(by).forEach(([c,o])=>{const rs=Object.keys(o.regs);const u=S.customers[c];
