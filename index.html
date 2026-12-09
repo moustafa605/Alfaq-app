@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796843753';
+const APP_VER='1796844438';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1190,7 +1190,7 @@ function secSum(el){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(
       h('div',{},h('div',{class:'mute'},'💰 المبيعات'),h('b',{style:'font-size:20px'},fmt(g.s))),
       h('div',{},h('div',{class:'mute'},'💵 التحصيل'),h('b',{style:'font-size:20px;color:#2e7d32'},fmt(g.c)))),
     h('div',{class:'mute',style:'margin-top:6px'},'↩️ مرتجعات '+fmt(Math.abs(g.rt))+' • صافي '+fmt(g.s+g.rt)+' • '+(g.inv.size!=null?g.inv.size:g.inv)+' فاتورة • '+(g.cu.size!=null?g.cu.size:g.cu)+' عميل'));
-  if(isAdmin())el.append(h('button',{class:'btn',style:'width:100%;margin-bottom:8px',onclick:()=>dfCompare()},'🧮 مقارنة بتقرير دفترة لمندوب'));
+  if(isAdmin())el.append(h('button',{class:'btn',style:'width:100%;margin-bottom:8px',onclick:()=>dfCompare()},'🧮 مقارنة بتقارير دفترة للمناديب'));
   el.append(h('div',{class:'note'},'من '+rng[0].split('-').reverse().join('/')+' إلى '+rng[1].split('-').reverse().join('/')+' • المبيعات قبل الضريبة'));
   if(regs.length>1)el.append(card('📊 الإجمالي',tot,true));
   regs.forEach(r=>{const g=G[r];if(r===''&&!g.s&&!g.c)return;el.append(card(r?'📍 '+regName(r):'⚪ بدون منطقة',g,false,!S.me.own||S.me.own.has(r)))})}
@@ -1477,48 +1477,38 @@ function custRegsFromSales(){const g={};const from=shiftM(today().slice(0,7),-12
 function custRegBtn(after){const ch=custRegsFromSales();if(!ch.length)return h('div',{class:'note',style:'color:#2e7d32'},'✅ منطقة كل العملاء مطابقة لمبيعات المناديب في دفترة.');
   return h('div',{class:'sample'},h('b',{},'📍 '+ch.length+' عميل منطقتهم في التطبيق مختلفة عن المندوب اللي بيبيعلهم في دفترة'),h('div',{},'التحديث بيخلي كل عميل يتسجل على منطقة المندوب اللي عليه أغلب مبيعاته (للتحصيل وAccounts). المبيعات نفسها بتتحسب حسب المندوب في كل الأحوال.'),h('div',{style:'color:var(--warn)'},'⚠️ اعمله بعد ما تربط كل المناديب (ترفع ملف كل مندوب)، عشان الحسبة تبقى كاملة.'),
     twoStep('📍 حدّث منطقة '+ch.length+' عميل',()=>{ch.forEach(([c,r])=>{const v=Object.assign({},S.customers[c],{reg:r});delete v.nw;delete v.conf;S.customers[c]=v});saveCust();render();after&&after();toast('تم ✓')},'pri'))}
-function dfCompare(){const body=h('div');let close;const file=h('input',{type:'file',accept:'.xls,.xlsx,.csv'});const out=h('div');
-  body.append(h('div',{class:'note'},'من دفترة: التقارير ← "مفصل إيرادات حسب مندوب المبيعات" ← اختار المندوب والفترة ← تصدير Excel. ارفع الملف هنا واختار منطقته.'),file,out);
-  file.onchange=async()=>{const f=file.files[0];if(!f)return;out.textContent='جارٍ القراءة...';
-    try{await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
-      const hi=rows.findIndex(r=>r.some(c=>String(c).trim()==='رقم'));if(hi<0)throw new Error('مش لاقي عمود "رقم"');const hd=rows[hi].map(c=>String(c).trim());
-      const ci=n=>hd.findIndex(x=>x.indexOf(n)===0);const C={no:ci('رقم'),d:ci('التاريخ'),c:ci('العميل'),t:ci('الإجمالي')};
-      const F={};rows.slice(hi+1).forEach(r=>{const no=String(r[C.no]).trim();if(!/\d/.test(no)||/المجموع|الإجمالي/.test(no))return;const k=invKey(no);const d=parseDate(r[C.d]);if(!d)return;
-        F[k]={k,no,d,cn:String(r[C.c]).split(' - ')[0].trim(),t:R2(num(r[C.t]))}});
-      const FL=Object.values(F);if(!FL.length)throw new Error('الملف مفيهوش فواتير');const ds=FL.map(x=>x.d).filter(Boolean).sort();const rng=[ds[0],ds[ds.length-1]];
-      const A=appInvs();const cnt={};FL.forEach(x=>{const a=A[x.k];if(a)cnt[a.reg]=(cnt[a.reg]||0)+1});const guess=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
-      ui.cmp={F,rng,reg:ui.cmp&&ui.cmp.reg||(guess?guess[0]:''),name:f.name};draw()}catch(e){out.textContent='';out.append(h('div',{class:'sample',style:'color:var(--bad)'},'تعذر قراءة الملف: '+e.message))}};
-  const draw=()=>{out.textContent='';const X=ui.cmp;if(!X)return;const A=appInvs();
-    const sel=regionSelect(X.reg,true);sel.onchange=()=>{X.reg=sel.value;draw()};
-    out.append(h('div',{class:'card'},h('div',{class:'mute'},'الفترة في الملف: '+X.rng.map(d=>d.split('-').reverse().join('/')).join(' ← ')),h('label',{class:'fl'},'الملف ده لمنطقة'),sel));
-    if(!X.reg)return;
-    const spTop=null;
-    const inR=Object.values(A).filter(a=>a.reg===X.reg&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&!/عينات/.test(a.cn||''));const FL=Object.values(X.F).filter(x=>!/عينات/.test(x.cn));
-    const miss=FL.filter(x=>Math.abs(x.t)>0.005&&!(A[x.k]&&A[x.k].reg===X.reg));
-    const extra=inR.filter(a=>Math.abs(a.t)>0.005&&!X.F[a.k]);
-    const diff=FL.filter(x=>A[x.k]&&A[x.k].reg===X.reg&&Math.abs(A[x.k].t-x.t)>0.05);
-    const tF=R2(FL.reduce((s,x)=>s+x.t,0)),tA=R2(inR.reduce((s,a)=>s+a.t,0));
-    out.append(h('div',{class:'calc'},h('div',{},h('span',{},'إجمالي ملف دفترة (شامل الضريبة، من غير العينات)'),h('span',{},fmt(tF))),h('div',{},h('span',{},'إجمالي التطبيق لنفس المنطقة والفترة'),h('span',{},fmt(tA))),
-      h('div',{class:'t'},h('span',{},'الفرق'),h('span',{style:Math.abs(tF-tA)<1?'color:#2e7d32':'color:var(--bad)'},Math.abs(tF-tA)<1?'✓ مطابق':fmt(tF-tA)))));
-    const AV=Object.values(A);
-    const whole=c=>AV.filter(a=>a.c===c&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&Math.abs(a.t)>0.005).every(a=>X.F[a.k]);
-    const fixOne=a=>{const u=S.customers[a.c];if(!u)return;
-      if(u.mr&&u.mr.k==='inv'){u.ir=Object.assign({},u.ir,{[a.inv]:X.reg})}
-      else if(whole(a.c))moveCust(a.c,X.reg);
-      else{const cur=custReg(a.c);const ir={};AV.filter(b=>b.c===a.c).forEach(b=>{ir[b.inv]=cur});ir[a.inv]=X.reg;S.customers[a.c]=Object.assign({},u,{mr:{k:'inv'},ir})}
-      saveCust()};
-    const row=(t,sub,amt,btn)=>h('div',{class:'row',style:'padding:6px 0;border-bottom:1px solid var(--line);gap:6px'},h('div',{class:'grow'},h('b',{},t),h('div',{class:'mute',style:'font-size:13px'},sub)),h('b',{},fmt(amt)),btn||'');
-    if(miss.length){const fixable=miss.filter(x=>A[x.k]&&S.customers[A[x.k].c]);
-      out.append(h('h3',{},'❌ في دفترة ومش محسوبة في '+regName(X.reg)+' ('+miss.length+') — '+fmt(miss.reduce((s,x)=>s+x.t,0))));
-      if(fixable.length&&!spTop)out.append(twoStep('🔀 انقل الكل لـ '+regName(X.reg)+' ('+fixable.length+')',()=>{fixable.forEach(x=>fixOne(A[x.k]));render();draw();toast('تم ✓')},'pri'));
-      out.append(h('div',{class:'note'},'لو كل فواتير العميل في الفترة عند المندوب ده، العميل كله بينتقل. ولو العميل بيتعامل مع أكتر من مندوب (زي ليمون)، الفاتورة دي بس هي اللي بتتحسب للمنطقة دي، وباقي فواتيره بتفضل في مكانها.'));
-      miss.forEach(x=>{const a=A[x.k];const one=a&&S.customers[a.c]&&((S.customers[a.c].mr||{}).k==='inv'||!whole(a.c));out.append(row(x.no+' • '+x.cn,a?'محسوبة في: '+(a.reg?regName(a.reg):'بدون منطقة')+(one?' • العميل ده بيتعامل مع أكتر من مندوب':''):'⚠️ مش موجودة في التطبيق (لسه ما نزلتش من دفترة؟)',x.t,a&&S.customers[a.c]&&!spTop?h('button',{class:'chip',onclick:()=>{fixOne(a);render();draw();toast('تم ✓')}},one?'الفاتورة دي بس':'نقل العميل'):''))})}
-    if(extra.length){out.append(h('h3',{},'➕ محسوبة في '+regName(X.reg)+' ومش في ملف دفترة ('+extra.length+') — '+fmt(extra.reduce((s,a)=>s+a.t,0))),h('div',{class:'note'},'دي غالبًا تبع مندوب تاني في دفترة. ارفع ملفه عشان تتنقل لمنطقته، أو افتح العميل من Accounts وانقله.'));
-      extra.sort((a,b)=>a.d.localeCompare(b.d)).forEach(a=>out.append(row(a.inv.replace(/^.*#/,'#')+' • '+custName2(a.c),a.d.split('-').reverse().join('/'),a.t)))}
-    if(diff.length){out.append(h('h3',{},'≠ نفس الفاتورة بمبلغ مختلف ('+diff.length+')'));diff.forEach(x=>out.append(row(x.no+' • '+x.cn,'دفترة '+fmt(x.t)+' • التطبيق '+fmt(A[x.k].t),x.t-A[x.k].t)))}
-    if(!miss.length&&!extra.length&&!diff.length)out.append(h('div',{class:'empty'},'✓ كل الفواتير مطابقة'));
-    };
-  close=page('🧮 مقارنة بتقرير دفترة','مفصل إيرادات حسب مندوب المبيعات',body);if(ui.cmp)draw()}
+async function readDfReport(f){await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+  const hi=rows.findIndex(r=>r.some(c=>String(c).trim()==='رقم'));if(hi<0)throw new Error('مش لاقي عمود "رقم"');const hd=rows[hi].map(c=>String(c).trim());
+  const ci=n=>hd.findIndex(x=>x.indexOf(n)===0);const C={no:ci('رقم'),d:ci('التاريخ'),c:ci('العميل'),t:ci('الإجمالي')};const F={};let smp='';
+  rows.slice(hi+1).forEach(r=>{const no=String(r[C.no]).trim();if(!/\d/.test(no))return;const d=parseDate(r[C.d]);if(!d)return;const k=invKey(no);const cn=String(r[C.c]).split(' - ')[0].trim();if(/عينات/.test(cn)&&!smp)smp=cn;F[k]={k,no,d,cn,t:R2(num(r[C.t]))}});
+  if(!Object.keys(F).length)throw new Error('الملف مفيهوش فواتير');const ds=Object.values(F).map(x=>x.d).sort();
+  return{name:f.name,F,rng:[ds[0],ds[ds.length-1]],reg:smp?guessReg(smp.replace(/عينات|واكسترا|بونص|اكسترا/g,'').replace('الجنوب','الجنوبية').replace('الغربيه','مكة جدة')):''}}
+function dfCompare(){const body=h('div');let close;const file=h('input',{type:'file',accept:'.xls,.xlsx',multiple:true});const out=h('div');
+  body.append(h('div',{class:'note'},'نزّل من دفترة تقرير "مفصل إيرادات حسب مندوب المبيعات" لكل مندوب (Excel)، واختارهم كلهم هنا مرة واحدة.'),file,out);
+  file.onchange=async()=>{const fs=[...file.files];if(!fs.length)return;out.textContent='جارٍ القراءة...';const L=[];
+    for(const f of fs){try{L.push(await readDfReport(f))}catch(e){L.push({name:f.name,err:e.message})}}ui.cmps=L;draw()};
+  const draw=()=>{out.textContent='';const L=ui.cmps||[];if(!L.length)return;const A=appInvs(),AV=Object.values(A);
+    L.forEach(X=>{if(X.err){out.append(h('div',{class:'sample',style:'color:var(--bad)'},X.name+': '+X.err));return}
+      const sel=regionSelect(X.reg,true);sel.onchange=()=>{X.reg=sel.value;draw()};
+      const FL=Object.values(X.F).filter(x=>!/عينات/.test(x.cn));const tF=R2(FL.reduce((s,x)=>s+x.t,0));
+      const tA=X.reg?R2(AV.filter(a=>a.reg===X.reg&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&!/عينات/.test(a.cn||'')).reduce((s,a)=>s+a.t,0)):0;const ok=X.reg&&Math.abs(tF-tA)<1;
+      out.append(h('div',{class:'card',style:'border:2px solid '+(ok?'#2e7d32':'var(--line)')},h('div',{class:'row'},h('b',{class:'grow'},'📄 ملف إجماليه '+fmt(tF)),ok?h('span',{class:'lvl',style:'color:#fff;background:#2e7d32'},'✓ مطابق'):''),
+        h('div',{class:'mute',style:'font-size:13px'},X.rng.map(d=>d.split('-').reverse().join('/')).join(' ← ')+' • '+FL.length+' فاتورة'),
+        h('div',{class:'row',style:'gap:8px;margin-top:6px'},h('span',{},'المنطقة:'),h('div',{class:'grow'},sel)),
+        X.reg?h('div',{class:'mute',style:'margin-top:4px'},'التطبيق حاليًا: '+fmt(tA)+(ok?'':' • الفرق '+fmt(tF-tA))):''))});
+    const good=L.filter(X=>!X.err&&X.reg);const dup=good.length!==new Set(good.map(X=>X.reg)).size;
+    if(dup)out.append(h('div',{class:'sample',style:'color:var(--bad)'},'⚠️ فيه ملفين متحدد لهم نفس المنطقة — راجع الاختيار.'));
+    if(good.length&&!dup&&good.some(X=>{const FL=Object.values(X.F).filter(x=>!/عينات/.test(x.cn));const tF=FL.reduce((s,x)=>s+x.t,0);const tA=AV.filter(a=>a.reg===X.reg&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&!/عينات/.test(a.cn||'')).reduce((s,a)=>s+a.t,0);return Math.abs(tF-tA)>=1}))
+      out.append(h('button',{class:'btn pri',style:'width:100%;font-size:17px;padding:14px;margin-top:8px',onclick:()=>{const n=dfApply(good);render();draw();toast('تم توزيع '+n+' عميل ✓')}},'✓ طبّق: وزّع الفواتير والعملاء حسب الملفات'),
+        h('div',{class:'note'},'كل عميل بيتسجل على منطقة الملف اللي فيه فواتيره. ولو العميل موجود في أكتر من ملف (زي ليمون)، كل فاتورة بتتحسب لمنطقة ملفها.'))};
+  close=page('🧮 مقارنة بتقارير دفترة','مفصل إيرادات حسب مندوب المبيعات',body);if(ui.cmps)draw()}
+function dfApply(files){const A=appInvs(),AV=Object.values(A);const by={};
+  files.forEach(X=>Object.values(X.F).forEach(x=>{const a=A[x.k];if(!a||!S.customers[a.c]||S.customers[a.c].regs)return;const o=by[a.c]=by[a.c]||{regs:{},inv:{}};o.regs[X.reg]=(o.regs[X.reg]||0)+Math.abs(x.t)+0.001;o.inv[a.inv]=X.reg}));
+  let n=0;Object.entries(by).forEach(([c,o])=>{const rs=Object.keys(o.regs);const u=S.customers[c];
+    if(rs.length===1&&!(u.mr&&u.mr.k==='inv')){if(custReg(c)!==rs[0]){const v=Object.assign({},u,{reg:rs[0]});delete v.nw;delete v.conf;S.customers[c]=v;n++}}
+    else{const main=Object.entries(o.regs).sort((a,b)=>b[1]-a[1])[0][0];const ir=Object.assign({},u.ir||{});AV.filter(b=>b.c===c).forEach(b=>{if(!ir[b.inv])ir[b.inv]=o.inv[b.inv]||custReg(c)||main});Object.assign(ir,o.inv);
+      const v=Object.assign({},u,{mr:Object.assign({},u.mr||{},{k:'inv'}),ir});if(!v.reg)v.reg=main;delete v.nw;S.customers[c]=v;n++}});
+  saveCust();return n}
 function dfBanner(el){if(!isAdmin()||ui.as)return;if(S.settings.dfSp&&!S.me.lim){delete S.settings.dfSp;saveSettings()}try{dfEnsure()}catch(e){}}
 function dfDownload(name,obj){try{const b=new Blob([JSON.stringify(obj)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}catch(e){}}
 function dfRebuild(){
