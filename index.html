@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796849821';
+const APP_VER='1796851290';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2142,16 +2142,13 @@ function viewStats(el){
 }
 
 /* ================= التحصيل ================= */
-const LVL=[
- {t:'منتظم ✓',c:'#17874a',bg:'#e3f4ea'},
- {t:'متأخر (شهر)',c:'#8a6d00',bg:'#fbf3c8'},
- {t:'متأخر (شهرين)',c:'#c25e00',bg:'#fde6cf'},
- {t:'متأخر (3 أشهر)',c:'#c0392b',bg:'#fbdcd8'},
- {t:'متأخر (4 أشهر)',c:'#fff',bg:'#b3261e'},
- {t:'متأخر (أكثر من 4 أشهر)',c:'#fff',bg:'#5c0a0a'}];
-const LVL_S=['','شهر','شهرين','3 أشهر','4 أشهر','+4 أشهر'];
+const MO_AR=n=>n===1?'شهر':n===2?'شهرين':n<=10?n+' أشهر':n+' شهر';
+const LVL_COL=[['#8a6d00','#fbf3c8'],['#a86400','#fde9c4'],['#c25e00','#fde0c8'],['#c0392b','#fbdcd8'],['#fff','#d0442f'],['#fff','#b3261e'],['#fff','#9c1c15'],['#fff','#85130d'],['#fff','#6e0d08'],['#fff','#5c0a0a'],['#fff','#470606'],['#fff','#2e0303']];
+const LVL=[{t:'منتظم ✓',c:'#17874a',bg:'#e3f4ea'}].concat(Array.from({length:12},(_,k)=>{const m=k+1;return{t:m===12?'متأخر (أكثر من سنة)':'متأخر (أكثر من '+MO_AR(m)+')',c:LVL_COL[k][0],bg:LVL_COL[k][1]}}));
+const LVL_S=[''].concat(Array.from({length:12},(_,k)=>k===11?'+سنة':'+'+MO_AR(k+1)));
 const lvC=lv=>LVL[lv].c==='#fff'?LVL[lv].bg:LVL[lv].c;
-const lvlOf=od=>od<=0?0:od<=30?1:od<=60?2:od<=90?3:od<=120?4:5;
+/* الدرجة حسب عمر الفاتورة بالشهور بعد تجاوز مدة السداد: أكثر من 4، 5، 6 ... حتى أكثر من سنة */
+const lvlAge=(age,terms)=>age<=terms?0:Math.min(12,Math.max(1,Math.floor(age/30)));
 const CST={issue:{t:'⚠️ يوجد خلاف / مشكلة',c:'#8a4b00',bg:'#fde6cf'},promise:{t:'🤝 وعد بالسداد',c:'#00695c',bg:'#d9f2ee'},sched:{t:'📅 جدولة سداد',c:'#0d47a1',bg:'#dbe9fb'},
  wcmp:{t:'⚠️ سيتم تقديم شكوى',c:'#6a1b9a',bg:'#efe2f7'},cmp:{t:'⚖️ تم تقديم شكوى',c:'#fff',bg:'#6a1b9a'},
  legal:{t:'🏛️ إجراء قانوني',c:'#fff',bg:'#1a237e'},stop:{t:'⛔ تم إيقاف التعامل',c:'#fff',bg:'#37474f'}};
@@ -2197,9 +2194,9 @@ function ledger(){
         while(amt>0.004&&q.length){const o=q[0];const u=Math.min(o.rem,amt);o.rem-=u;amt-=u;
           if(isPay){const days=dayNum(r.d)-dayNum(o.d);paid+=u;dayW+=u*days;if(days<=terms)onTime+=u}if(o.rem<=0.004)q.shift()}
         if(amt>0.004)pool+=amt}});
-    let od=0,odAmt=0,maxOd=0,oldest=0;const bk=LVL.map(()=>0);const BD=ageBands(terms),ag=BD.map(()=>0);
-    q.forEach(o=>{const age=dayNum(T)-dayNum(o.d),x=age-terms;o.age=age;o.od=x;oldest=Math.max(oldest,age);ag[BD.findIndex(b=>age<=b.to)]+=o.rem;if(x>0){odAmt+=o.rem;maxOd=Math.max(maxOd,x)}bk[lvlOf(x)]+=o.rem});
-    const lv=bal<=0.5?0:lvlOf(maxOd);
+    let od=0,odAmt=0,maxOd=0,oldest=0;const bk=LVL.map(()=>0);const BD=ageBands(collCfg().terms),ag=BD.map(()=>0);
+    q.forEach(o=>{const age=dayNum(T)-dayNum(o.d),x=age-terms;o.age=age;o.od=x;oldest=Math.max(oldest,age);ag[BD.findIndex(b=>age<=b.to)]+=o.rem;if(x>0){odAmt+=o.rem;maxOd=Math.max(maxOd,x)}bk[lvlAge(age,terms)]+=o.rem});
+    const lv=bal<=0.5||maxOd<=0?0:lvlAge(maxOd+terms,terms);
     const top=q.filter(o=>o.od>0).sort((a,b)=>b.od-a.od)[0];const est=!!(top&&isEst(top.it.x));
     out[c]={c,est,name:custName2(c),L,open:q,bal:R2(bal),odAmt:R2(odAmt),maxOd,bk,ag,oldest,lvl:lv,terms,commit:paid?onTime/paid:null,avgDays:paid?dayW/paid:null,
       col:collOf(c),lastPay:(L.filter(r=>r.x.k==='pay').pop()||{}).d||''};
@@ -2284,7 +2281,7 @@ function openStmt(c){
     if(notes.length){body.append(h('h3',{},'الملاحظات'));notes.slice(0,6).forEach(n=>body.append(h('div',{class:'remt'},h('div',{class:'mute'},n.d.split('-').reverse().join('/')),n.t)))}
     if(x.open.length){body.append(h('h3',{},'الفواتير المفتوحة (غير مسددة)'));
       body.append(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['البيان','التاريخ','المتبقي','العمر','الحالة'].map(t=>h('th',{},t)))),
-        h('tbody',{},x.open.map(o=>{const lv=lvlOf(o.od);return h('tr',{},h('td',{},o.it.x.inv||({open:'رصيد افتتاحي',adj:'تسوية'})[o.it.x.k]),h('td',{},o.d.split('-').reverse().join('/')),h('td',{class:'n'},fmt2(o.rem)),h('td',{},o.age+' يوم'),h('td',{},lvlBadge(lv)))})))))}
+        h('tbody',{},x.open.map(o=>{const lv=lvlAge(o.age,x.terms);return h('tr',{},h('td',{},o.it.x.inv||({open:'رصيد افتتاحي',adj:'تسوية'})[o.it.x.k]),h('td',{},o.d.split('-').reverse().join('/')),h('td',{class:'n'},fmt2(o.rem)),h('td',{},o.age+' يوم'),h('td',{},lvlBadge(lv)))})))))}
     body.append(h('h3',{},'كشف الحساب'));
     body.append(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['التاريخ','البيان','مدين','دائن','الرصيد'].map(t=>h('th',{},t)))),
       h('tbody',{},x.L.map(r=>{const k=r.x.k;const lbl=k==='inv'?(r.x.ret?'مرتجع ':'فاتورة ')+r.x.inv.replace(/^.*#/,'#')+(r.x.edited?' ✎':''):k==='pay'?'تحصيل '+(r.x.meth||'')+(r.x.note?' — '+r.x.note:''):k==='disc'?'خصم'+(r.x.note?' — '+r.x.note:''):k==='open'?'رصيد افتتاحي'+(r.x.note?' — '+r.x.note:''):'تسوية'+(r.x.note?' — '+r.x.note:'');
@@ -2593,10 +2590,10 @@ function collOverview(el,LG){
   const kp=(v,l,c)=>h('div',{class:'kpi'},h('div',{class:'v '+(c||'')},v),h('div',{class:'l'},l));
   el.append(h('div',{class:'kpis'},kp(fmt(tot),'إجمالي المديونية على العملاء'),kp(fmt(od),'المتأخر ('+pct(od,tot)+')','neg'),
     kp(fmt(act),'المحصَّل '+mlabel(mo),'pos'),kp(fmt(fcT)+' / '+pct(act,fcT),'Forecast الشهر / نسبة التحقيق'),
-    kp(xs.filter(x=>x.lvl>=3).length,'عميل متأخر 3 أشهر فأكثر','neg'),kp(xs.filter(x=>x.bal>0.5&&x.lvl===0).length,'عميل منتظم','pos')));
+    kp(xs.filter(x=>x.lvl>=6).length,'عميل متأخر أكثر من 6 أشهر','neg'),kp(xs.filter(x=>x.bal>0.5&&x.lvl===0).length,'عميل منتظم','pos')));
   el.append(h('h3',{},'المديونية حسب مدة التأخير'));
   const BD=ageBands(collCfg().terms),bk=BD.map((_,i)=>xs.reduce((s,x)=>s+(x.ag?x.ag[i]:0),0)),mx=Math.max(...bk,1);
-  el.append(h('div',{class:'note'},'أول 4 صفوف ضمن مدة السداد ('+collCfg().terms+' يوم). والباقي متأخر وموزع حسب مدة التأخير.'));
+  el.append(h('div',{class:'note'},'أول 4 صفوف ضمن مدة السداد ('+collCfg().terms+' يوم). والباقي متأخر وموزع حسب عمر الفاتورة: أكثر من 4 أشهر، 5، 6 ... حتى أكثر من سنة.'));
   el.append(h('div',{class:'bars'},bk.map((v,i)=>h('div',{class:'brow'},h('div',{class:'bl'},BD[i].l),h('div',{class:'bt'},h('i',{style:'width:'+Math.max(1,v/mx*100)+'%;background:'+BAND_C[i]})),h('div',{class:'bv'},fmt(v))))));
   const late=xs.filter(x=>x.odAmt>0.5).sort((a,b)=>b.lvl-a.lvl||b.odAmt-a.odAmt).slice(0,8);
   if(late.length){el.append(h('h3',{},'🔴 العملاء الأكثر تأخرًا'));late.forEach(x=>el.append(custRow(x,()=>openStmt(x.c))))}
@@ -2754,9 +2751,10 @@ function manualInvoice(){
 }
 
 /* ---- إحصائيات التحصيل ---- */
-function ageBands(T){return[{to:30,l:'أقل من شهر'},{to:60,l:'من شهر إلى شهرين'},{to:90,l:'من شهرين إلى 3 أشهر'},{to:T,l:'من 3 أشهر إلى '+T+' يوم'},
-  {to:T+30,l:'متأخر لحد شهر'},{to:T+60,l:'متأخر شهر لشهرين'},{to:T+90,l:'متأخر شهرين لـ3'},{to:1e9,l:'متأخر أكتر من 3 شهور'}]}
-const BAND_C=['#2e9e5b','#5bb36f','#8cc66a','#c9c94a','#e0a020','#e06a1a','#c0392b','#7b1010'];
+function ageBands(T){const B=[{to:30,l:'أقل من شهر'},{to:60,l:'من شهر إلى شهرين'},{to:90,l:'من شهرين إلى 3 أشهر'},{to:T,l:'من 3 أشهر إلى '+T+' يوم'}];
+  for(let m=Math.floor(T/30);m<12;m++){const to=(m+1)*30;if(to>T)B.push({to,l:'متأخر — أكثر من '+MO_AR(Math.max(1,m))})}
+  B.push({to:1e9,l:'متأخر — أكثر من سنة'});return B}
+const BAND_C=['#2e9e5b','#5bb36f','#8cc66a','#c9c94a','#e0a020','#e88a1a','#e06a1a','#d4501f','#c0392b','#a52a20','#8e1d16','#7b1010','#5c0a0a','#3d0505','#2e0303','#200202'];
 function genericReport(el,reps,key){
   const cur=reps.find(r=>r.k===ui[key]);
   if(cur){const R=cur.build();
@@ -2775,11 +2773,11 @@ function collStats(el,LG){
   const pays=Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='pay'&&inScope(e.c)&&(!ui.creg||custReg(e.c)===ui.creg));
   const tot=xs.reduce((s,x)=>s+Math.max(0,x.bal),0),od=xs.reduce((s,x)=>s+x.odAmt,0);
   const reps=[
-   {k:'aging',icon:'⏳',title:'أعمار الديون',desc:'مديونية كل عميل موزعة حسب عمرها',ex:'يوضح: مديونية كل عميل موزعة: أقل من شهر، شهر، شهرين، 3 أشهر، حتى '+T+' يوم (ضمن مدة السداد)، وبعدها المتأخر موزع حسب مدة التأخير. المبلغ الذي تجاوز '+T+' يوم فقط يُحتسب متأخرًا.',
+   {k:'aging',icon:'⏳',title:'أعمار الديون',desc:'مديونية كل عميل موزعة حسب عمرها',ex:'يوضح: مديونية كل عميل موزعة: أقل من شهر، شهر، شهرين، 3 أشهر، حتى '+T+' يوم (ضمن مدة السداد)، وبعدها المتأخر موزع شهريًا: أكثر من 4 أشهر، 5، 6 ... حتى أكثر من سنة. المبلغ الذي تجاوز '+T+' يوم فقط يُحتسب متأخرًا.',
     build:()=>{const L=xs.filter(x=>Math.abs(x.bal)>0.5).sort((a,b)=>b.odAmt-a.odAmt||b.bal-a.bal);const tb=B.map((_,i)=>L.reduce((s,x)=>s+(x.ag?x.ag[i]:0),0));
      return{bars:B.map((b,i)=>({l:b.l,v:tb[i]})),keepOrder:1,headers:['العميل','مندوب التحصيل','الرصيد'].concat(B.map(b=>b.l),['المتأخر','الحالة']),
       rows:L.map(x=>[x.name,x.col?x.col.name:'',x.bal].concat(B.map((_,i)=>x.ag?x.ag[i]:0),[x.odAmt,stTxt(x)])),totals:['الإجمالي','',tot].concat(tb,[od,'']),net:[]}}},
-   {k:'late',icon:'🔴',title:'العملاء المتأخرون حسب الدرجة',desc:'العملاء المتأخرون — من الأعلى خطورة للأقل',ex:'يوضح: العملاء الذين تجاوزت مستحقاتهم '+T+' يوم، مرتبين من الأعلى خطورة: أكثر من 3 أشهر، ثم 2–3، ثم 1–2، ثم حتى شهر.',
+   {k:'late',icon:'🔴',title:'العملاء المتأخرون حسب الدرجة',desc:'العملاء المتأخرون — من الأعلى خطورة للأقل',ex:'يوضح: العملاء الذين تجاوزت مستحقاتهم '+T+' يوم، مرتبين من الأعلى خطورة حسب عمر أقدم فاتورة متأخرة: أكثر من سنة، ثم 11 شهر ... حتى أكثر من '+MO_AR(Math.floor(T/30))+'.',
     build:()=>{const L=xs.filter(x=>x.odAmt>0.5).sort((a,b)=>b.lvl-a.lvl||b.odAmt-a.odAmt);
      return{bars:L.map(x=>({l:x.name,v:-x.odAmt})),headers:['العميل','الدرجة','المتأخر','أقدم تأخير (يوم)','الرصيد الكلي','آخر تحصيل','مندوب التحصيل'],
       rows:L.map(x=>[x.name,stTxt(x),x.odAmt,x.maxOd,x.bal,x.lastPay||'—',x.col?x.col.name:'']),totals:['الإجمالي','',od,'',L.reduce((s,x)=>s+x.bal,0),'',''],net:[]}}},
