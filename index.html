@@ -173,7 +173,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796828584';
+const APP_VER='1796829491';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1417,19 +1417,40 @@ function dfCatReg(cat){if(!cat)return '';const m=(S.settings.dfCat||{})[cat];if(
 function dfAgo(t){if(!t)return 'لم تتم بعد';const m=Math.round((Date.now()-t)/60000);return m<1?'الآن':m<60?'منذ '+m+' دقيقة':m<1440?'منذ '+Math.round(m/60)+' ساعة':'منذ '+Math.round(m/1440)+' يوم'}
 function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border:2px solid #2e7d32'});el.append(box);
   box.append(h('div',{class:'row'},h('b',{class:'grow',style:'font-size:17px'},'🔄 الربط مع دفترة'),h('span',{class:'mute'},M?'آخر مزامنة: '+dfAgo(M.at):'')));
-  if(!M){box.append(h('div',{class:'note'},'لم تصل بيانات من دفترة بعد. المزامنة تعمل تلقائيًا كل ساعة بعد إضافة مفتاح Firebase في GitHub.'));return}
-  const n=M.n||{};box.append(h('div',{class:'mute'},'من '+M.from.split('-').reverse().join('/')+' • '+(n.inv||0)+' فاتورة • '+((n.cn||0)+(n.rr||0))+' مرتجع • '+(n.pay||0)+' سند قبض • '+(n.prod||0)+' صنف'),
+  if(!M){box.append(h('div',{class:'note'},'لم تصل بيانات من دفترة بعد. المزامنة تعمل تلقائيًا كل ساعة.'));return}
+  const n=M.n||{};box.append(h('div',{class:'mute'},(n.inv||0)+' فاتورة • '+((n.cn||0)+(n.rr||0))+' مرتجع • '+(n.pay||0)+' سند قبض • '+(n.cli||0)+' عميل • '+(n.prod||0)+' صنف'),
     (M.err||[]).length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ '+M.err.join(' • ')):'');
-  const out=h('div');
+  if(S.settings.dfLive)box.append(h('div',{class:'note',style:'color:#2e7d32'},'✅ الفواتير والمرتجعات والتحصيل وأرصدة العملاء تنزل من دفترة تلقائيًا كل ساعة.'+(n.live?'':' (في انتظار أول مزامنة بعد إعادة البناء)')));
+  else box.append(h('div',{class:'sample'},h('b',{},'♻️ إعادة بناء البيانات من دفترة'),h('div',{},'يمسح الفواتير والأرصدة والتحصيل القديم وينزلها كلها من دفترة بدلًا منها، وكشف حساب كل عميل يطابق رصيده في دفترة. الأطباء والعمولات والمناطق والفروع وبيانات الاستكمال تبقى كما هي. يتم تنزيل نسخة احتياطية على جهازك أولًا.'),
+    twoStep('♻️ ابدأ إعادة البناء',()=>dfRebuild(),'pri')));
   box.append(h('div',{class:'grid2',style:'margin-top:8px'},
-    h('button',{class:'btn pri',onclick:async()=>{out.textContent='جارٍ التجهيز...';try{const cli=(await dfGet('dftr_cli')||{}).m||{};S.dfCli=cli;
-      const parsed=dfLines(await dfLoad('inv'),cli);if(!parsed.length){out.textContent='لا توجد فواتير';return}
-      out.textContent='';salesPreview(parsed,out,{value:''},{loose:true,regOf:c=>dfCatReg((cli[c]||{}).cat),after:()=>{S.settings.dfInvAt=M.at;saveSettings()}})}catch(e){out.textContent='تعذر التحميل: '+e.message}}},'📥 الفواتير والمرتجعات'),
-    h('button',{class:'btn pri',onclick:()=>dfPayPage()},'💰 التحصيل (تلقائي)'),
-    h('button',{class:'btn',onclick:()=>dfStockPage()},'📦 المخزون'),
-    h('button',{class:'btn',onclick:()=>dfCatPage()},'🗺️ مناطق دفترة')),out)}
-function dfBanner(el){if(!isAdmin()||!S.dftr||ui.tab==='more')return;const M=S.dftr;if((S.settings.dfInvAt||0)>=M.at)return;
-  el.append(h('button',{class:'fqbanner',style:'background:#2e7d32',onclick:()=>{ui.tab='sales';ui.sec='imp';render()}},'🔄 بيانات جديدة من دفترة ('+dfAgo(M.at)+') — اضغط للاستيراد'))}
+    h('button',{class:'btn',onclick:()=>dfPayPage()},'💰 التحصيل'),h('button',{class:'btn',onclick:()=>dfStockPage()},'📦 المخزون'),
+    h('button',{class:'btn',onclick:()=>dfCatPage()},'🗺️ مناطق دفترة')))}
+function dfBanner(el){if(!isAdmin()||ui.as)return;try{dfEnsure()}catch(e){}}
+function dfDownload(name,obj){try{const b=new Blob([JSON.stringify(obj)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}catch(e){}}
+function dfRebuild(){
+  dfDownload('alfaq-backup-'+today()+'.json',{at:new Date().toISOString(),chunks:S.chunks,evDocs:S.evDocs,fillDocs:S.fillDocs,fcDocs:S.fcDocs,customers:S.customers,settings:S.settings,products:S.products,doctors:S.doctors});
+  const old=S.lines.filter(l=>l.src!=='daftra');const kOf={};old.forEach(l=>{kOf[l.id]=looseK(l)});
+  const mig={};let nm=0;old.forEach(l=>{const e=S.fill[l.id];if(!e)return;const x={e:Object.assign({},e)};if(e.to&&e.to!=='gen'&&kOf[e.to]){x.toK=kOf[e.to];delete x.e.to}
+    const k=looseK(l);if(!mig[k])mig[k]=[];mig[k].push(x);nm++});
+  put('app/dftr_mig',{m:mig});
+  Object.keys(S.chunks).filter(k=>k.indexOf('df_')!==0).forEach(k=>{S.chunks[k]=[];put('lines/'+k,{list:[]})});rebuildLines();
+  const kill=Object.values(S.ev||{}).filter(e=>!e.del&&e.src!=='daftra'&&(['pay','open','adj','ovr'].includes(e.k)||e.src==='aging'));
+  if(kill.length)saveEvBatch(kill.map(e=>Object.assign({},e,{del:true})));
+  Object.keys(S.customers).forEach(c=>{if(S.customers[c].ls){S.customers[c]=Object.assign({},S.customers[c]);delete S.customers[c].ls}});saveCust();
+  S.settings.ledgerStart='';S.settings.dfLive=true;saveSettings();ui._dfE=null;render();
+  toast('تم ✓ — نُزّلت نسخة احتياطية على جهازك. شغّل المزامنة الآن (Run workflow) لتنزل البيانات من دفترة'+(nm?' — وسيتم نقل '+nm+' استكمال تلقائيًا':''))}
+let _dfBusy=false;
+async function dfEnsure(){if(_dfBusy||!S.settings.dfLive)return;const L=S.lines.filter(l=>l.src==='daftra');const key=L.length+'|'+((S.dftr||{}).at||0);if(!L.length||ui._dfE===key)return;ui._dfE=key;_dfBusy=true;
+  try{let ch=false,chP=false;
+    const cli=(await dfGet('dftr_cli')||{}).m||{};
+    const seenP=new Set(S.products.map(x=>x.k));L.forEach(l=>{if(!seenP.has(l.p)&&!isSample(l)){seenP.add(l.p);S.products.push({k:l.p,n:l.pn,vat:l.tx!==0,costs:[]});chP=true}});
+    L.forEach(l=>{if(S.customers[l.c])return;const cat=(cli[l.c]||{}).cat;const rg=dfCatReg(cat);S.customers[l.c]=isSample(l)?{n:l.cn,regs:guessSampleRegs(l.cn)}:rg?{n:l.cn,cx:'',reg:rg}:{n:l.cn,cx:'',reg:'',nw:1};ch=true});
+    if(chP)saveProducts();if(ch)saveCust();
+    const mig=(await dfGet('dftr_mig')||{}).m||{};if(Object.keys(mig).length){const byK={},first={};L.forEach(l=>{const k=looseK(l);(byK[k]=byK[k]||[]).push(l);if(!first[k])first[k]=l.id});
+      const ent={};let n=0;Object.entries(mig).forEach(([k,arr])=>arr.forEach(x=>{const l=(byK[k]||[]).shift();if(!l||S.fill[l.id])return;const e=Object.assign({},x.e);if(x.toK&&first[x.toK])e.to=first[x.toK];ent[l.id]=e;n++}));
+      if(n)saveFill(ent);put('app/dftr_mig',{m:{}});dfCache['dftr_mig']=null;if(n)toast('تم نقل '+n+' استكمال للفواتير الجديدة ✓')}
+    if(ch||chP)render()}finally{_dfBusy=false}}
 async function dfCatPage(){const body=h('div');const close=page('🗺️ مناطق دفترة','تصنيف العميل في دفترة ← منطقة التطبيق',body);body.textContent='جارٍ التحميل...';
   const cli=(await dfGet('dftr_cli')||{}).m||{};const cats={};Object.values(cli).forEach(c=>{const k=c.cat||'';cats[k]=(cats[k]||0)+1});body.textContent='';
   body.append(h('div',{class:'note'},'كل عميل جديد يأتي من دفترة يُسند تلقائيًا للمنطقة المقابلة لتصنيفه. العملاء بدون تصنيف يظهرون لك لتحديد منطقتهم.'));
@@ -1497,6 +1518,7 @@ function secImp(el){
   if(isAdmin())dfCard(el);
   const file=h('input',{type:'file',accept:'.xls,.xlsx,.csv'});const out=h('div');
   const freg=h('select',{},h('option',{value:''},'— ملف لعدة مناطق (توزيع يدوي) —'),regions().map(r=>h('option',{value:r.id},'ملف منطقة '+r.name)));
+  if(S.settings.dfLive&&!ui.dfManual){el.append(h('button',{class:'chip',onclick:()=>{ui.dfManual=1;render()}},'رفع ملف مبيعات يدويًا (غير مطلوب)'));return}
   el.append(h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:manualInvoice},'+ فاتورة يدوية (للتجربة)'));
   el.append(h('div',{class:'card'},h('b',{},'رفع تقرير المبيعات الشهرية من النظام'),
     h('div',{class:'note'},'بنفس تنسيق ملف شهر 11. يتم تجاهل الفواتير المستوردة مسبقًا، لذا يمكن رفع الملف مرة أخرى أو ملف يشمل أكثر من شهر.'),
