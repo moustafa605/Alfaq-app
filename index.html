@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796849391';
+const APP_VER='1796849821';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1462,6 +1462,9 @@ function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border
   if(!M){box.append(h('div',{class:'note'},'لم تصل بيانات من دفترة بعد. المزامنة تعمل تلقائيًا كل ساعة.'));return}
   const n=M.n||{};box.append(h('div',{class:'mute'},(n.inv||0)+' فاتورة • '+((n.cn||0)+(n.rr||0))+' مرتجع • '+(n.pay||0)+' سند قبض • '+(n.cli||0)+' عميل • '+(n.prod||0)+' صنف'),
     (M.err||[]).length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ '+M.err.join(' • ')):'',
+    n.chk?h('div',{class:'note',style:'color:'+(n.chk.bad.length?'var(--bad)':'#2e7d32')},n.chk.bad.length?'⚠️ فحص تلقائي: '+n.chk.bad.length+' فاتورة مجموع أصنافها مش مساوي إجماليها في دفترة: '+n.chk.bad.join('، '):'✓ فحص تلقائي: كل الـ '+n.chk.inv+' فاتورة ومرتجع أصنافها مطابقة لإجمالياتها في دفترة'):'',
+    n.chk&&n.chk.payNoClient?h('div',{class:'note'},'ℹ️ '+n.chk.payNoClient+' سند قبض في دفترة مش متسجل على حساب عميل (إيرادات تانية أو سند على حساب غلط) — مش داخلين في أرصدة العملاء.'):'',
+    h('div',{class:'note',style:'color:'+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?'#2e7d32':'var(--warn)')},S.settings.dfCmpAt?'🧮 آخر مطابقة مع تقارير المناديب: '+S.settings.dfCmpAt.split('-').reverse().join('/')+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?' ✓':' — يُفضّل تعيدها (مرة كل شهر)'):'🧮 لسه ما اتعملتش مطابقة مع تقارير المناديب'),
     n.jtypes?h('details',{},h('summary',{class:'mute',style:'font-size:12px'},'قيود دفترة على حسابات العملاء'),h('div',{class:'mute',style:'font-size:12px',dir:'ltr'},Object.entries(n.jtypes).map(([k,v])=>k+': '+v).join(' • '))):'');
   if(S.settings.dfLive)box.append(h('div',{class:'note',style:'color:#2e7d32'},'✅ الفواتير والمرتجعات والتحصيل وأرصدة العملاء تنزل من دفترة تلقائيًا كل ساعة.'+(n.live?'':' (في انتظار أول مزامنة بعد إعادة البناء)')));
   else box.append(h('div',{class:'sample'},h('b',{},'♻️ إعادة بناء البيانات من دفترة'),h('div',{},'يمسح الفواتير والأرصدة والتحصيل القديم وينزلها كلها من دفترة بدلًا منها، وكشف حساب كل عميل يطابق رصيده في دفترة. الأطباء والعمولات والمناطق والفروع وبيانات الاستكمال تبقى كما هي. يتم تنزيل نسخة احتياطية على جهازك أولًا.'),
@@ -1492,12 +1495,12 @@ function dfCompare(){const body=h('div');let close;const file=h('input',{type:'f
     L.forEach(X=>{if(X.err){out.append(h('div',{class:'sample',style:'color:var(--bad)'},X.name+': '+X.err));return}
       const sel=regionSelect(X.reg,true);sel.onchange=()=>{X.reg=sel.value;draw()};
       const FL=Object.values(X.F).filter(x=>!/عينات/.test(x.cn));const tF=R2(FL.reduce((s,x)=>s+x.t,0));
-      const tA=X.reg?R2(AV.filter(a=>a.reg===X.reg&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&!/عينات/.test(a.cn||'')).reduce((s,a)=>s+a.t,0)):0;const ok=X.reg&&Math.abs(tF-tA)<1;
+      const tA=X.reg?R2(AV.filter(a=>a.reg===X.reg&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&!/عينات/.test(a.cn||'')).reduce((s,a)=>s+a.t,0)):0;const ok=X.reg&&Math.abs(tF-tA)<1;X.ok=ok;
       out.append(h('div',{class:'card',style:'border:2px solid '+(ok?'#2e7d32':'var(--line)')},h('div',{class:'row'},h('b',{class:'grow'},'📄 ملف إجماليه '+fmt(tF)),ok?h('span',{class:'lvl',style:'color:#fff;background:#2e7d32'},'✓ مطابق'):''),
         h('div',{class:'mute',style:'font-size:13px'},X.rng.map(d=>d.split('-').reverse().join('/')).join(' ← ')+' • '+FL.length+' فاتورة'),
         h('div',{class:'row',style:'gap:8px;margin-top:6px'},h('span',{},'المنطقة:'),h('div',{class:'grow'},sel)),
         X.reg?h('div',{class:'mute',style:'margin-top:4px'},'التطبيق حاليًا: '+fmt(tA)+(ok?'':' • الفرق '+fmt(tF-tA))):''))});
-    const good=L.filter(X=>!X.err&&X.reg);const dup=good.length!==new Set(good.map(X=>X.reg)).size;
+    const good=L.filter(X=>!X.err&&X.reg);if(good.length>=regions().length&&good.every(X=>X.ok)&&S.settings.dfCmpAt!==today()){S.settings.dfCmpAt=today();saveSettings()}const dup=good.length!==new Set(good.map(X=>X.reg)).size;
     if(dup)out.append(h('div',{class:'sample',style:'color:var(--bad)'},'⚠️ فيه ملفين متحدد لهم نفس المنطقة — راجع الاختيار.'));
     if(good.length&&!dup&&good.some(X=>{const FL=Object.values(X.F).filter(x=>!/عينات/.test(x.cn));const tF=FL.reduce((s,x)=>s+x.t,0);const tA=AV.filter(a=>a.reg===X.reg&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&!/عينات/.test(a.cn||'')).reduce((s,a)=>s+a.t,0);return Math.abs(tF-tA)>=1}))
       out.append(h('button',{class:'btn pri',style:'width:100%;font-size:17px;padding:14px;margin-top:8px',onclick:()=>{const n=dfApply(good);render();draw();toast('تم توزيع '+n+' عميل ✓')}},'✓ طبّق: وزّع الفواتير والعملاء حسب الملفات'),
