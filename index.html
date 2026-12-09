@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796856347';
+const APP_VER='1796857767';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1457,6 +1457,34 @@ function dfLines(invs,cli){const out=[],seen={};invs.forEach(x=>{const inv=(x.r?
     out.push({k:base+'#'+seen[base],inv,d:x.d,c:custCode(cust),cn:custName(cust),p:normP(name),pn:name,q,u,n:R2(n),tx:R2(tx),r:x.r?1:0})})});return out}
 function dfCatReg(cat){if(!cat)return '';const m=(S.settings.dfCat||{})[cat];if(m!==undefined)return m;return guessReg(cat)}
 function dfAgo(t){if(!t)return 'لم تتم بعد';const m=Math.round((Date.now()-t)/60000);return m<1?'الآن':m<60?'منذ '+m+' دقيقة':m<1440?'منذ '+Math.round(m/60)+' ساعة':'منذ '+Math.round(m/1440)+' يوم'}
+/* ===== الأرصدة الافتتاحية من دفترة (دفترة مش بتطلعها في الربط) ===== */
+function parseOB(rows){const T=v=>String(v==null?'':v).replace(/\s+/g,' ').trim();let hi=-1,ci={};
+  for(let i=0;i<Math.min(rows.length,40)&&hi<0;i++){const r=rows[i].map(T);const fi=re=>r.findIndex(x=>re.test(x));
+    const n=r.findIndex(x=>/العميل|اسم|الاسم|client|name/i.test(x)&&!/رقم|كود|code|number|no\b/i.test(x)),a=fi(/رصيد|المبلغ|balance|amount/i),dr=fi(/^مدين|debit/i),cr=fi(/^دائن|credit/i),code=fi(/رقم العميل|كود|الكود|^رقم$|code|number/i);
+    if(n>=0&&(a>=0||dr>=0)){hi=i;ci={n,a,dr,cr,code}}}
+  if(hi<0)throw new Error('مش لاقي عمود اسم العميل وعمود الرصيد في الملف');
+  const num=v=>{if(typeof v==='number')return v;const t=T(v).replace(/[^\d.\-()]/g,'');const neg=/^\(.*\)$/.test(t)||/-/.test(t);const x=parseFloat(t.replace(/[()\-]/g,''));return isNaN(x)?0:neg?-x:x};
+  const out=[];rows.slice(hi+1).forEach(r=>{const name=T(r[ci.n]);if(!name||/الإجمالي|المجموع|total/i.test(name))return;
+    const amt=ci.a>=0?num(r[ci.a]):num(r[ci.dr])-(ci.cr>=0?num(r[ci.cr]):0);if(Math.abs(amt)<0.005)return;
+    const m=name.match(/#\s*(\d{3,})/);out.push({name,code:ci.code>=0&&T(r[ci.code]).match(/^\d+$/)?T(r[ci.code]):m?m[1]:'',amt:R2(amt)})});return out}
+function obImport(box){const dt=h('input',{type:'date',value:'2026-01-08'}),file=h('input',{type:'file',accept:'.xls,.xlsx,.csv'}),out=h('div');
+  const cur=Object.values(S.ev||{}).filter(e=>e.src==='ob'&&!e.del);
+  box.append(h('details',{},h('summary',{style:'font-weight:700;cursor:pointer'},'📥 الأرصدة الافتتاحية'+(cur.length?' ✓ ('+cur.length+' عميل)':' — لسه مترفعتش')),
+    h('div',{class:'note'},'دفترة مش بتطلّع الأرصدة الافتتاحية في الربط، فبترفعها هنا مرة واحدة بس. صدّر من دفترة ملف Excel فيه اسم العميل (أو رقمه) ورصيده الافتتاحي وارفعه. لو رفعت ملف تاني بيستبدل اللي قبله.'),
+    h('label',{class:'fl'},'تاريخ الرصيد الافتتاحي'),dt,h('label',{class:'fl'},'الملف'),file,out));
+  file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;out.textContent='جارٍ القراءة...';
+    try{await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const L=parseOB(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null}));
+      if(!L.length)throw new Error('مفيش أرصدة في الملف');
+      const byName={};Object.entries(S.customers).forEach(([c,v])=>{byName[nmCust(v.n)]=c;(v.al||[]).forEach(a=>{byName[nmCust(a)]=byName[nmCust(a)]||c})});
+      const find=x=>{if(x.code){const k=String(x.code).padStart(6,'0');if(S.customers[k])return k}return byName[nmCust(x.name)]};
+      const ok=L.filter(find),no=L.filter(x=>!find(x)),tot=ok.reduce((a,x)=>a+x.amt,0);out.textContent='';
+      out.append(h('div',{class:'calc'},h('div',{},h('span',{},'عملاء في الملف'),h('span',{},L.length)),h('div',{},h('span',{},'اتعرفت عليهم'),h('span',{},ok.length)),h('div',{class:'t'},h('span',{},'إجمالي الأرصدة'),h('span',{},fmt(tot)))),
+        no.length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ مش لاقي '+no.length+' عميل في التطبيق: '+no.slice(0,15).map(x=>x.name).join('، ')):null,
+        h('button',{class:'btn pri',style:'width:100%',onclick:()=>{const D=dt.value||'2026-01-08';
+          const evs=ok.map(x=>{const c=find(x);return{id:'ob_'+safeId(c),k:x.amt>0?'open':'adj',c,amt:x.amt,d:D,note:'رصيد افتتاحي (دفترة)',src:'ob'}});
+          const old=cur.filter(e=>!evs.some(v=>v.id===e.id)).map(e=>Object.assign({},e,{del:true}));
+          saveEvBatch(old.concat(evs));render();toast('تم تسجيل الأرصدة الافتتاحية لـ '+evs.length+' عميل ✓')}},'تسجيل الأرصدة الافتتاحية'))
+    }catch(e){out.textContent='';out.append(h('div',{class:'sample',style:'color:var(--bad)'},'تعذر قراءة الملف: '+e.message))}})}
 function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border:2px solid #2e7d32'});el.append(box);
   box.append(h('div',{class:'row'},h('b',{class:'grow',style:'font-size:17px'},'🔄 الربط مع دفترة'),h('span',{class:'mute'},M?'آخر مزامنة: '+dfAgo(M.at):'')));
   if(!M){box.append(h('div',{class:'note'},'لم تصل بيانات من دفترة بعد. المزامنة تعمل تلقائيًا كل ساعة.'));return}
@@ -1466,6 +1494,7 @@ function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border
     n.chk&&n.chk.payNoClient?h('div',{class:'note'},'ℹ️ '+n.chk.payNoClient+' سند قبض في دفترة مش متسجل على حساب عميل (إيرادات تانية أو سند على حساب غلط) — مش داخلين في أرصدة العملاء.'):'',
     h('div',{class:'note',style:'color:'+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?'#2e7d32':'var(--warn)')},S.settings.dfCmpAt?'🧮 آخر مطابقة مع تقارير المناديب: '+S.settings.dfCmpAt.split('-').reverse().join('/')+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?' ✓':' — يُفضّل تعيدها (مرة كل شهر)'):'🧮 لسه ما اتعملتش مطابقة مع تقارير المناديب'),
     n.jtypes?h('details',{},h('summary',{class:'mute',style:'font-size:12px'},'قيود دفترة على حسابات العملاء'),h('div',{class:'mute',style:'font-size:12px',dir:'ltr'},Object.entries(n.jtypes).map(([k,v])=>k+': '+v).join(' • ')+(n.jall?' | كل القيود: '+Object.entries(n.jall).map(([k,v])=>k+': '+v).join(' • '):'')+(n.jempty?' | بدون سطور: '+n.jempty:'')+(n.jaLook?' | حسابات: '+n.jaLook+' • bal '+(n.bal||0):'')+(n.opj?' | opj: '+JSON.stringify(n.opj):'')+(n.dbg?' | dbg: '+JSON.stringify(n.dbg):'')+(n.cliOpen?' | cli: '+JSON.stringify(n.cliOpen):'')+(n.jaOpen?' | ja: '+JSON.stringify(n.jaOpen):''))):'');
+  obImport(box);
   if(S.settings.dfLive)box.append(h('div',{class:'note',style:'color:#2e7d32'},'✅ الفواتير والمرتجعات والتحصيل وأرصدة العملاء تنزل من دفترة تلقائيًا كل ساعة.'+(n.live?'':' (في انتظار أول مزامنة بعد إعادة البناء)')));
   else box.append(h('div',{class:'sample'},h('b',{},'♻️ إعادة بناء البيانات من دفترة'),h('div',{},'يمسح الفواتير والأرصدة والتحصيل القديم وينزلها كلها من دفترة بدلًا منها، وكشف حساب كل عميل يطابق رصيده في دفترة. الأطباء والعمولات والمناطق والفروع وبيانات الاستكمال تبقى كما هي. يتم تنزيل نسخة احتياطية على جهازك أولًا.'),
     twoStep('♻️ ابدأ إعادة البناء',()=>dfRebuild(),'pri')));
@@ -1547,7 +1576,7 @@ function dfRebuild(){
     const k=looseK(l);if(!mig[k])mig[k]=[];mig[k].push(x);nm++});
   put('app/dftr_mig',{m:mig});
   Object.keys(S.chunks).filter(k=>k.indexOf('df_')!==0).forEach(k=>{S.chunks[k]=[];put('lines/'+k,{list:[]})});rebuildLines();
-  const kill=Object.values(S.ev||{}).filter(e=>!e.del&&e.src!=='daftra'&&(['pay','open','adj','ovr'].includes(e.k)||e.src==='aging'));
+  const kill=Object.values(S.ev||{}).filter(e=>!e.del&&e.src!=='daftra'&&e.src!=='ob'&&(['pay','open','adj','ovr'].includes(e.k)||e.src==='aging'));
   if(kill.length)saveEvBatch(kill.map(e=>Object.assign({},e,{del:true})));
   Object.keys(S.customers).forEach(c=>{if(S.customers[c].ls){S.customers[c]=Object.assign({},S.customers[c]);delete S.customers[c].ls}});saveCust();
   S.settings.ledgerStart='';S.settings.dfLive=true;saveSettings();ui._dfE=null;render();
