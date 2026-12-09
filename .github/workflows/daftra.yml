@@ -3,8 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: probe | sync
-        default: probe
+        description: sync | probe
+        default: sync
+      from:
+        description: from date YYYY-MM-DD (optional, default last 120 days)
+        default: ''
+  schedule:
+    - cron: '7 3-20 * * *'
+concurrency: daftra-sync
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -18,3 +24,12 @@ jobs:
           DAFTRA_SUBDOMAIN: ${{ secrets.DAFTRA_SUBDOMAIN }}
           DAFTRA_API_KEY: ${{ secrets.DAFTRA_API_KEY || secrets.DAFTARA_API_KEY }}
         run: node sync/probe.mjs
+      - name: sync
+        if: ${{ github.event.inputs.mode != 'probe' }}
+        env:
+          DAFTRA_SUBDOMAIN: ${{ secrets.DAFTRA_SUBDOMAIN }}
+          DAFTRA_API_KEY: ${{ secrets.DAFTRA_API_KEY || secrets.DAFTARA_API_KEY }}
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          FROM: ${{ github.event.inputs.from }}
+        run: |
+          cd sync && npm i firebase-admin@12 --silent >/dev/null 2>&1 && cd .. && node sync/daftra.mjs
