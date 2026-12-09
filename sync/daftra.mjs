@@ -9,7 +9,8 @@ async function get(p,tries=3){for(let i=0;i<tries;i++){try{const r=await fetch(b
 async function all(path,key,stop){const out=[];for(let p=1;p<=300;p++){const j=await get(path+(path.includes('?')?'&':'?')+'limit=100&page='+p);if(j.err){if(p===1)throw new Error(path+' '+j.err);break}const d=(j.data||[]).map(x=>x[key]||x);out.push(...d);if(stop&&d.length&&d.every(stop))break;if(d.length<100||!(j.pagination&&j.pagination.next))break}return out}
 const f=v=>+v||0,R2=v=>Math.round(v*100)/100,ym=d=>String(d).slice(0,7);
 const today=new Date().toISOString().slice(0,10);
-const FROM=(process.env.FROM||'').match(/^\d{4}-\d{2}-\d{2}$/)?process.env.FROM:'2000-01-01';
+const QUICK=process.env.MODE==='quick';
+const FROM=(process.env.FROM||'').match(/^\d{4}-\d{2}-\d{2}$/)?process.env.FROM:QUICK?(()=>{const d=new Date();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-1);return d.toISOString().slice(0,10)})():'2000-01-01';
 const errs=[];const N={};
 // العملاء
 const cli=await all('/clients.json','Client');const C={},byId={};
@@ -39,9 +40,9 @@ let st={};try{(await all('/stores.json','Store')).forEach(s=>{st[String(s.id)]=s
 let prod=[];try{prod=(await all('/products.json','Product')).filter(p=>p.deactivate!=='1'&&p.type!=='2').map(p=>{const s={};(Array.isArray(p.ProductStock)?p.ProductStock:Object.values(p.ProductStock||{})).forEach(x=>{if(f(x.balance))s[String(x.store_id)]=f(x.balance)});return{n:p.name,code:p.product_code||'',bal:f(p.stock_balance),s,track:p.track_stock==='1'}})}catch(e){errs.push('products:'+e.message)}
 N.prod=prod.length;
 // رصيد كل عميل في دفترة (حساب العميل في شجرة الحسابات) لضبط كشف الحساب
-const BAL={};try{const ja=await all('/journal_accounts.json','JournalAccount');ja.forEach(a=>{const num=a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)];if(num)BAL[num]=(BAL[num]||0)+f(a.total_debit)-f(a.total_credit)})}catch(e){errs.push('balances:'+e.message)}
+const BAL={};if(!QUICK)try{const ja=await all('/journal_accounts.json','JournalAccount');ja.forEach(a=>{const num=a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)];if(num)BAL[num]=(BAL[num]||0)+f(a.total_debit)-f(a.total_credit)})}catch(e){errs.push('balances:'+e.message)}
 N.bal=Object.keys(BAL).length;
-const STAFF={};try{(await all('/staff.json','Staff')).forEach(x=>{STAFF[String(x.id)]=((x.name||'')+' '+(x.last_name||'')).trim()||x.email_address||String(x.id)})}catch(e){errs.push('staff:'+e.message)}
+const STAFF={};
 // سطور المبيعات بنفس شكل التطبيق
 const normP=s=>String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();
 const lines={},sum={},first={};
@@ -61,8 +62,12 @@ months.forEach(m=>{const x=docs[m];if(LIVE)ops.push(['lines/df_'+m,{list:lines[m
   const ev={};x.pay.forEach(p=>{ev['df'+p.id]={id:'df'+p.id,k:'pay',c:p.num,amt:p.amt,d:p.d,meth:'دفترة',note:'سند قبض'+(p.no?' '+p.no:'')+(p.by?' — '+p.by:''),src:'daftra',by:'daftra',at:p.at||0}});
   ops.push(['ev/daftra_'+m,{m:ev}])});
 const meta=(await db.doc('app/dftr_meta').get()).data()||{};
-(meta.months||[]).filter(m=>!docs[m]).forEach(m=>{if(LIVE)ops.push(['lines/df_'+m,{list:[]}]);ops.push(['ev/daftra_'+m,{m:{}}])});
+if(!QUICK)(meta.months||[]).filter(m=>!docs[m]).forEach(m=>{if(LIVE)ops.push(['lines/df_'+m,{list:[]}]);ops.push(['ev/daftra_'+m,{m:{}}])});
 if(N.bal&&LIVE)ops.push(['ev/daftra_bal',{m:bal}]);
-ops.push(['app/dftr_cli',{m:C}],['app/dftr_prod',{list:prod,stores:st}],['app/dftr_meta',{at:Date.now(),from:FROM,months,n:N,err:errs,staff:STAFF}]);
+// عملاء جدد ظهروا في فواتير دفترة → يتضافوا للتطبيق فورًا (بانتظار تحديد المنطقة)
+{const cs=(await db.doc('app/customers').get()).data();const have=(cs&&cs.m)||{};const add={};
+  Object.values(lines).flat().forEach(l=>{if(/^\d+$/.test(l.c)&&!have[l.c]&&!add['m.'+l.c]&&!/عينات/.test(l.cn))add['m.'+l.c]={n:l.cn,cx:'',reg:'',nw:1,src:'daftra',at:Date.now()}});
+  N.newCust=Object.keys(add).length;if(N.newCust&&LIVE&&cs)await db.doc('app/customers').update(add)}
+ops.push(['app/dftr_cli',{m:C}],['app/dftr_prod',{list:prod,stores:st}],['app/dftr_meta',{at:Date.now(),from:QUICK?(meta.from||FROM):FROM,months:QUICK?[...new Set((meta.months||[]).concat(months))].sort():months,n:QUICK?Object.assign({},meta.n||{},{newCust:N.newCust}):N,err:errs,staff:STAFF,quick:QUICK}]);
 for(let i=0;i<ops.length;i+=400){const B=db.batch();ops.slice(i,i+400).forEach(([p,v])=>B.set(db.doc(p),v));await B.commit()}
 console.log('ok',JSON.stringify(N),'months',months.length,'errors',errs.length?errs.join(' | '):'none');

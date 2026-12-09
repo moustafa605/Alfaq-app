@@ -13,6 +13,7 @@ on:
     paths: ['sync/daftra.mjs']
   schedule:
     - cron: '7 3-20 * * *'
+    - cron: '*/10 3-20 * * *'
 concurrency: daftra-sync
 jobs:
   run:
@@ -34,5 +35,6 @@ jobs:
           DAFTRA_API_KEY: ${{ secrets.DAFTRA_API_KEY || secrets.DAFTARA_API_KEY }}
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           FROM: ${{ github.event.inputs.from }}
+          MODE: ${{ github.event.schedule == '*/10 3-20 * * *' && 'quick' || 'full' }}
         run: |
           cd sync && npm i firebase-admin@12 --silent >/dev/null 2>&1 && cd .. && node sync/daftra.mjs

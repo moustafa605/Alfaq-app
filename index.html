@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796844438';
+const APP_VER='1796845421';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1509,7 +1509,7 @@ function dfApply(files){const A=appInvs(),AV=Object.values(A);const by={};
     else{const main=Object.entries(o.regs).sort((a,b)=>b[1]-a[1])[0][0];const ir=Object.assign({},u.ir||{});AV.filter(b=>b.c===c).forEach(b=>{if(!ir[b.inv])ir[b.inv]=o.inv[b.inv]||custReg(c)||main});Object.assign(ir,o.inv);
       const v=Object.assign({},u,{mr:Object.assign({},u.mr||{},{k:'inv'}),ir});if(!v.reg)v.reg=main;delete v.nw;S.customers[c]=v;n++}});
   saveCust();return n}
-function dfBanner(el){if(!isAdmin()||ui.as)return;if(S.settings.dfSp&&!S.me.lim){delete S.settings.dfSp;saveSettings()}try{dfEnsure()}catch(e){}}
+function dfBanner(el){if(!isAdmin()||ui.as)return;try{const P=pendingCusts(),K='pendN_'+(S.me.id||''),old=+localStorage.getItem(K)||0;if(P.length>old){const nw=P.slice(-(P.length-old)).map(c=>custName2(c));notify('🆕 عميل جديد من دفترة',nw.slice(0,3).join('، ')+(nw.length>3?' و'+(nw.length-3)+' آخرين':'')+' — حدد منطقته','pend'+P.length)}localStorage.setItem(K,String(P.length))}catch(e){}if(S.settings.dfSp&&!S.me.lim){delete S.settings.dfSp;saveSettings()}try{dfEnsure()}catch(e){}}
 function dfDownload(name,obj){try{const b=new Blob([JSON.stringify(obj)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}catch(e){}}
 function dfRebuild(){
   dfDownload('alfaq-backup-'+today()+'.json',{at:new Date().toISOString(),chunks:S.chunks,evDocs:S.evDocs,fillDocs:S.fillDocs,fcDocs:S.fcDocs,customers:S.customers,settings:S.settings,products:S.products,doctors:S.doctors});
