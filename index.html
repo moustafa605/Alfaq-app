@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796836589';
+const APP_VER='1796837517';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1185,6 +1185,7 @@ function secSum(el){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(
       h('div',{},h('div',{class:'mute'},'💰 المبيعات'),h('b',{style:'font-size:20px'},fmt(g.s))),
       h('div',{},h('div',{class:'mute'},'💵 التحصيل'),h('b',{style:'font-size:20px;color:#2e7d32'},fmt(g.c)))),
     h('div',{class:'mute',style:'margin-top:6px'},'↩️ مرتجعات '+fmt(Math.abs(g.rt))+' • صافي '+fmt(g.s+g.rt)+' • '+(g.inv.size!=null?g.inv.size:g.inv)+' فاتورة • '+(g.cu.size!=null?g.cu.size:g.cu)+' عميل'));
+  if(isAdmin())el.append(h('button',{class:'btn',style:'width:100%;margin-bottom:8px',onclick:()=>dfCompare()},'🧮 مقارنة بتقرير دفترة لمندوب'));
   el.append(h('div',{class:'note'},'من '+rng[0].split('-').reverse().join('/')+' إلى '+rng[1].split('-').reverse().join('/')+' • المبيعات قبل الضريبة'));
   if(regs.length>1)el.append(card('📊 الإجمالي',tot,true));
   regs.forEach(r=>{const g=G[r];if(r===''&&!g.s&&!g.c)return;el.append(card(r?'📍 '+regName(r):'⚪ بدون منطقة',g,false,!S.me.own||S.me.own.has(r)))})}
@@ -1461,7 +1462,44 @@ function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border
     twoStep('♻️ ابدأ إعادة البناء',()=>dfRebuild(),'pri')));
   box.append(h('div',{class:'grid2',style:'margin-top:8px'},
     h('button',{class:'btn',onclick:()=>dfPayPage()},'💰 التحصيل'),h('button',{class:'btn',onclick:()=>dfStockPage()},'📦 المخزون'),
-    h('button',{class:'btn',onclick:()=>dfCatPage()},'🗺️ مناطق دفترة'),h('button',{class:'btn pri',onclick:()=>dfReviewPage()},'🔍 مراجعة العملاء')))}
+    h('button',{class:'btn',onclick:()=>dfCatPage()},'🗺️ مناطق دفترة'),h('button',{class:'btn pri',onclick:()=>dfReviewPage()},'🔍 مراجعة العملاء'),h('button',{class:'btn pri',onclick:()=>dfCompare()},'🧮 مقارنة بتقرير دفترة')))}
+/* مقارنة بتقرير دفترة (مفصل إيرادات حسب مندوب المبيعات) */
+const invKey=s=>{s=String(s==null?'':s).trim();const n=(s.match(/\d+/)||[''])[0].replace(/^0+/,'');return(/إشعار دائن/.test(s)?'C':/مرتجع/.test(s)?'R':'I')+n};
+function appInvs(){const g={};S.lines.forEach(l=>{const k=invKey(l.inv);const o=g[k]=g[k]||{k,inv:l.inv,d:l.d,c:l.c,cn:l.cn,t:0,reg:lineRegion(l)||''};o.t+=l.n+(l.tx||0)});Object.values(g).forEach(o=>o.t=R2(o.t));return g}
+function dfCompare(){const body=h('div');let close;const file=h('input',{type:'file',accept:'.xls,.xlsx,.csv'});const out=h('div');
+  body.append(h('div',{class:'note'},'من دفترة: التقارير ← "مفصل إيرادات حسب مندوب المبيعات" ← اختار المندوب والفترة ← تصدير Excel. ارفع الملف هنا واختار منطقته.'),file,out);
+  file.onchange=async()=>{const f=file.files[0];if(!f)return;out.textContent='جارٍ القراءة...';
+    try{await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+      const hi=rows.findIndex(r=>r.some(c=>String(c).trim()==='رقم'));if(hi<0)throw new Error('مش لاقي عمود "رقم"');const hd=rows[hi].map(c=>String(c).trim());
+      const ci=n=>hd.findIndex(x=>x.indexOf(n)===0);const C={no:ci('رقم'),d:ci('التاريخ'),c:ci('العميل'),t:ci('الإجمالي')};
+      const F={};rows.slice(hi+1).forEach(r=>{const no=String(r[C.no]).trim();if(!/\d/.test(no)||/المجموع|الإجمالي/.test(no))return;const k=invKey(no);const d=parseDate(r[C.d]);if(!d)return;
+        F[k]={k,no,d,cn:String(r[C.c]).split(' - ')[0].trim(),t:R2(num(r[C.t]))}});
+      const FL=Object.values(F);if(!FL.length)throw new Error('الملف مفيهوش فواتير');const ds=FL.map(x=>x.d).filter(Boolean).sort();const rng=[ds[0],ds[ds.length-1]];
+      const A=appInvs();const cnt={};FL.forEach(x=>{const a=A[x.k];if(a)cnt[a.reg]=(cnt[a.reg]||0)+1});const guess=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+      ui.cmp={F,rng,reg:ui.cmp&&ui.cmp.reg||(guess?guess[0]:''),name:f.name};draw()}catch(e){out.textContent='';out.append(h('div',{class:'sample',style:'color:var(--bad)'},'تعذر قراءة الملف: '+e.message))}};
+  const draw=()=>{out.textContent='';const X=ui.cmp;if(!X)return;const A=appInvs();
+    const sel=regionSelect(X.reg,true);sel.onchange=()=>{X.reg=sel.value;draw()};
+    out.append(h('div',{class:'card'},h('div',{class:'mute'},'الفترة في الملف: '+X.rng.map(d=>d.split('-').reverse().join('/')).join(' ← ')),h('label',{class:'fl'},'الملف ده لمنطقة'),sel));
+    if(!X.reg)return;
+    const inR=Object.values(A).filter(a=>a.reg===X.reg&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&!/عينات/.test(a.cn||''));const FL=Object.values(X.F).filter(x=>!/عينات/.test(x.cn));
+    const miss=FL.filter(x=>Math.abs(x.t)>0.005&&!(A[x.k]&&A[x.k].reg===X.reg));
+    const extra=inR.filter(a=>Math.abs(a.t)>0.005&&!X.F[a.k]);
+    const diff=FL.filter(x=>A[x.k]&&A[x.k].reg===X.reg&&Math.abs(A[x.k].t-x.t)>0.05);
+    const tF=R2(FL.reduce((s,x)=>s+x.t,0)),tA=R2(inR.reduce((s,a)=>s+a.t,0));
+    out.append(h('div',{class:'calc'},h('div',{},h('span',{},'إجمالي ملف دفترة (شامل الضريبة، من غير العينات)'),h('span',{},fmt(tF))),h('div',{},h('span',{},'إجمالي التطبيق لنفس المنطقة والفترة'),h('span',{},fmt(tA))),
+      h('div',{class:'t'},h('span',{},'الفرق'),h('span',{style:Math.abs(tF-tA)<1?'color:#2e7d32':'color:var(--bad)'},Math.abs(tF-tA)<1?'✓ مطابق':fmt(tF-tA)))));
+    const fixOne=(a,why)=>{const u=S.customers[a.c];if(!u)return;if(u.mr&&u.mr.k==='inv'){u.ir=Object.assign({},u.ir,{[a.inv]:X.reg})}else moveCust(a.c,X.reg);saveCust()};
+    const row=(t,sub,amt,btn)=>h('div',{class:'row',style:'padding:6px 0;border-bottom:1px solid var(--line);gap:6px'},h('div',{class:'grow'},h('b',{},t),h('div',{class:'mute',style:'font-size:13px'},sub)),h('b',{},fmt(amt)),btn||'');
+    if(miss.length){const fixable=miss.filter(x=>A[x.k]&&S.customers[A[x.k].c]);
+      out.append(h('h3',{},'❌ في دفترة ومش محسوبة في '+regName(X.reg)+' ('+miss.length+') — '+fmt(miss.reduce((s,x)=>s+x.t,0))));
+      if(fixable.length)out.append(twoStep('🔀 انقل الكل لـ '+regName(X.reg)+' ('+fixable.length+')',()=>{fixable.forEach(x=>fixOne(A[x.k]));render();draw();toast('تم ✓')},'pri'));
+      out.append(h('div',{class:'note'},'العميل بينتقل بكل فواتيره. ولو عميل بيتعامل مع أكتر من منطقة (زي ليمون وفاتورة لكل منطقة)، الفاتورة دي بس هي اللي بتتحدد للمنطقة.'));
+      miss.forEach(x=>{const a=A[x.k];out.append(row(x.no+' • '+x.cn,a?'محسوبة في: '+(a.reg?regName(a.reg):'بدون منطقة')+((S.customers[a.c]||{}).mr?' • عميل متعدد المناطق':''):'⚠️ مش موجودة في التطبيق (لسه ما نزلتش من دفترة؟)',x.t,a&&S.customers[a.c]?h('button',{class:'chip',onclick:()=>{fixOne(a);render();draw();toast('تم ✓')}},'نقل'):''))})}
+    if(extra.length){out.append(h('h3',{},'➕ محسوبة في '+regName(X.reg)+' ومش في ملف دفترة ('+extra.length+') — '+fmt(extra.reduce((s,a)=>s+a.t,0))),h('div',{class:'note'},'دي غالبًا تبع مندوب تاني في دفترة. ارفع ملفه عشان تتنقل لمنطقته، أو افتح العميل من Accounts وانقله.'));
+      extra.sort((a,b)=>a.d.localeCompare(b.d)).forEach(a=>out.append(row(a.inv.replace(/^.*#/,'#')+' • '+custName2(a.c),a.d.split('-').reverse().join('/'),a.t)))}
+    if(diff.length){out.append(h('h3',{},'≠ نفس الفاتورة بمبلغ مختلف ('+diff.length+')'));diff.forEach(x=>out.append(row(x.no+' • '+x.cn,'دفترة '+fmt(x.t)+' • التطبيق '+fmt(A[x.k].t),x.t-A[x.k].t)))}
+    if(!miss.length&&!extra.length&&!diff.length)out.append(h('div',{class:'empty'},'✓ كل الفواتير مطابقة'))};
+  close=page('🧮 مقارنة بتقرير دفترة','مفصل إيرادات حسب مندوب المبيعات',body);if(ui.cmp)draw()}
 function dfBanner(el){if(!isAdmin()||ui.as)return;try{dfEnsure()}catch(e){}}
 function dfDownload(name,obj){try{const b=new Blob([JSON.stringify(obj)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}catch(e){}}
 function dfRebuild(){
