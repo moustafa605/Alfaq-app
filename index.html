@@ -167,7 +167,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796738540';
+const APP_VER='1796809206';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -290,10 +290,12 @@ const ROLES={doc:{t:'الأطباء',one:'طبيب',ic:'👨‍⚕️',sp:'ال�
 const roleOf=d=>ROLES[d.role]?d.role:'doc';
 const docReg=d=>d.cust?custReg(d.cust):cxRegion(d.complex);
 const docCust=(d,c)=>d.cust?d.cust===c:!!(d.complex&&(d.complex===custName2(c)||d.complex===(S.customers[c]||{}).cx));
-const myContacts=()=>S.me.regs?S.doctors.filter(d=>S.me.regs.has(docReg(d))):S.doctors;
+const adminRegs=()=>{const v=(S.settings||{}).myRegs;if(Array.isArray(v))return v;const r=regions().find(x=>/جنوب/.test(x.name));return r?[r.id]:[]};
+const docRegSet=()=>{if(isAdmin()&&!ui.docAll){const a=adminRegs();return a.length?new Set(a):null}return S.me.regs};
+const myContacts=()=>{const R=docRegSet();return R?S.doctors.filter(d=>R.has(docReg(d))):S.doctors};
 const myDoctors=()=>myContacts().filter(d=>roleOf(d)==='doc');
 const complexes=()=>[...new Set(S.doctors.map(d=>d.complex).concat(Object.values(S.customers).map(c=>c.cx)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
-const myComplexes=()=>complexes().filter(c=>!S.me.regs||S.me.regs.has(cxRegion(c)));
+const myComplexes=()=>{const R=docRegSet();return complexes().filter(c=>!R||R.has(cxRegion(c)))};
 function repName(){if(isRep())return S.me.name||S.settings.rep||'مندوبكم';return S.settings.rep||'مندوبكم'}
 
 /* ================= التذكير ================= */
@@ -648,12 +650,13 @@ function card(x){
 
 /* ================= الدكاترة ================= */
 function viewDocs(el){
+  if(isAdmin()){const a=adminRegs();el.append(h('div',{class:'seg scroll'},h('button',{class:'chip'+(!ui.docAll?' on':''),onclick:()=>{ui.docAll=false;render()}},'📍 منطقتي'+(a.length?' ('+a.map(regName).join('، ')+')':'')),h('button',{class:'chip'+(ui.docAll?' on':''),onclick:()=>{ui.docAll=true;render()}},'🌐 جميع المناطق')))}
   el.append(h('div',{class:'seg scroll'},[['cx','🏥 المجمعات'],['all','👥 كل جهات الاتصال']].map(([k,l])=>h('button',{class:'chip'+((ui.dv||'cx')===k?' on':''),onclick:()=>{ui.dv=k;render()}},l))));
   if((ui.dv||'cx')==='cx'){cxList(el);return}
   allDocsList(el);
 }
 function cxList(el){
-  const cs=repTabs(el,stkScope()),C=myContacts();const cnt={};
+  const DR=docRegSet();const cs=repTabs(el,stkScope().filter(c=>!DR||DR.has(custReg(c)))),C=myContacts();const cnt={};
   cs.forEach(c=>{cnt[c]={doc:0,ph:0,acc:0,mgr:0}});C.forEach(d=>{cs.forEach(c=>{if(docCust(d,c))cnt[c][roleOf(d)]++})});
   el.append(h('div',{class:'note'},'كل مجمع / عميل في منطقتك. اضغط عليه لعرض وإضافة الأطباء والصيادلة والمحاسبين والإدارة التابعين له.'));
   el.append(liveSearch('cxq',ui.cxq,v=>ui.cxq=v,'🔎 ابحث باسم المجمع / العميل'));
@@ -795,7 +798,7 @@ function openInvoice(a,list){
   if((isAdmin()&&!custReg(f.cc))||!custCx(f.cc))body.append(custCxEditor(f.cc,f.cn));
   if(f.ret)body.append(h('div',{class:'sample'},'↩️ هذا مرتجع / إشعار دائن — قيمته سالبة وتُخصم من العميل. حدد الطبيب المخصوم منه.'));
   const D=docMap(),cxDocs=S.doctors.filter(d=>roleOf(d)==='doc'&&docCust(d,f.cc));
-  const others=myDoctors().filter(d=>!cxDocs.includes(d));
+  const others=(isAdmin()?S.doctors.filter(d=>roleOf(d)==='doc'):myDoctors()).filter(d=>!cxDocs.includes(d));
   const num=(v)=>h('input',{type:'number',step:'any',inputmode:'decimal',value:v==null?'':v,placeholder:'0'});
   const eds=a.map((r,i)=>{
     const e=r.e.a||r.e.b?r.e:(lastDoctorFor(r.cc,r.pk)||(cxDocs.length===1?{a:cxDocs[0].id}:{}));
@@ -2137,6 +2140,8 @@ function prodForm(p){
 }
 function secReg(el){
   const rs=regions();
+  {const cur=adminRegs();el.append(h('div',{class:'card'},h('b',{},'📍 منطقتي الشخصية'),h('div',{class:'note'},'المنطقة التي تعمل بها كمندوب. تظهر مجمعاتها وأطباؤها فقط في صفحتي "اليوم" و"الأطباء" في حسابك (مع إمكانية عرض جميع المناطق).'),
+    h('div',{},rs.map(r=>h('label',{class:'ck'},h('input',{type:'checkbox',checked:cur.includes(r.id),onchange:e=>{const v=new Set(adminRegs());e.target.checked?v.add(r.id):v.delete(r.id);S.settings.myRegs=[...v];saveSettings();render()}}),r.name)))))}
   el.append(h('div',{class:'note'},'لكل منطقة مندوب. أنشئ حسابًا للمندوب بالأسفل واختر منطقته، ليظهر له عملاء وأطباء منطقته فقط.'));
   accountsSection(el);
   el.append(h('h3',{},'معاينة'));
