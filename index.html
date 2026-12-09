@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796834981';
+const APP_VER='1796835255';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1163,6 +1163,13 @@ function docForm(d,preset,after){
 }
 
 /* ================= الفواتير ================= */
+function perRng(){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(0,7);
+  return P.p==='m'?[m0+'-01',T]:P.p==='pm'?[shiftM(m0,-1)+'-01',mEnd(shiftM(m0,-1))]:P.p==='y'?[T.slice(0,4)+'-01-01',T]:[P.f||m0+'-01',P.t||T]}
+function perBox(title,main,mainLbl,sub,color){const P=ui.ssp||(ui.ssp={p:'m'});const rng=perRng();
+  const box=h('div',{class:'card',style:'border:2px solid var(--pri)'},h('div',{class:'row'},h('b',{class:'grow'},title),h('span',{class:'mute',style:'font-size:13px'},rng[0].split('-').reverse().slice(0,2).join('/')+' ← '+rng[1].split('-').reverse().slice(0,2).join('/'))),
+    h('div',{class:'chips',style:'margin:6px 0'},[['m','هذا الشهر'],['pm','الشهر الماضي'],['y','من أول السنة'],['c','📅 مدة']].map(([k,l])=>h('button',{class:'chip'+(P.p===k?' on':''),onclick:()=>{P.p=k;render()}},l))));
+  if(P.p==='c')box.append(h('div',{class:'grid2'},h('input',{type:'date',value:rng[0],onchange:e=>{P.f=e.target.value;render()}}),h('input',{type:'date',value:rng[1],onchange:e=>{P.t=e.target.value;render()}})));
+  box.append(h('div',{style:'margin-top:6px'},h('div',{class:'mute'},mainLbl),h('b',{style:'font-size:24px;color:'+(color||'inherit')},fmt(main))),sub?h('div',{class:'mute',style:'margin-top:4px'},sub):'');return box}
 const colRegs=()=>new Set([...(S.me.cregs||[])].concat([...(S.me.custs||[])].map(custReg).filter(Boolean)));
 function secSum(el){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(0,7);
   const rng=P.p==='m'?[m0+'-01',T]:P.p==='pm'?[shiftM(m0,-1)+'-01',shiftM(m0,-1)+'-31']:P.p==='y'?[T.slice(0,4)+'-01-01',T]:[P.f||m0+'-01',P.t||T];
@@ -1204,6 +1211,10 @@ function secFill(el){
     else if(S.me.own)rows=rows.filter(r=>S.me.own.has(lineRegion(r.l)));
     else if(isCol()&&!isRep()){const cr=colRegs();rows=rows.filter(r=>cr.has(lineRegion(r.l)))}}
   if(isAdmin()&&ui.freg)rows=rows.filter(r=>ui.freg==='-'?!r.reg:r.reg===ui.freg);
+  {const rng=perRng(),rk=new Set(rows.map(r=>lineRegion(r.l)||''));const adminF=isAdmin()?(ui.freg||null):null;
+    const okR=l=>{const g=lineRegion(l)||'';if(isAdmin())return !adminF||(adminF==='-'?!g:g===adminF);if(isRep()&&S.me.regs&&S.me.regs.size>1)return g===ui.rtab;if(isCol()&&!isRep())return colRegs().has(g);return !S.me.regs||S.me.regs.has(g)};
+    let sv=0,rt=0;const inv=new Set();S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1]||!okR(l))return;if(l.r)rt+=l.n;else{sv+=l.n;inv.add(l.inv)}});
+    el.append(perBox('💰 إجمالي المبيعات'+(isAdmin()?(adminF?' — '+(adminF==='-'?'بدون منطقة':regName(adminF)):' — كل المناطق'):isRep()&&S.me.regs&&S.me.regs.size>1?' — '+regName(ui.rtab):''),sv,'المبيعات قبل الضريبة',inv.size+' فاتورة • مرتجعات '+fmt(Math.abs(rt))+' • صافي '+fmt(sv+rt)))}
   const todo=rows.filter(r=>!r.done);
   el.append(h('div',{class:'kpis'},
     h('div',{class:'kpi'},h('div',{class:'v '+(todo.length?'neg':'pos')},todo.length),h('div',{class:'l'},'سطر غير مكتمل البيانات')),
@@ -2502,6 +2513,7 @@ function collOverview(el,LG){
   const tot=xs.reduce((s,x)=>s+Math.max(0,x.bal),0),od=xs.reduce((s,x)=>s+x.odAmt,0);
   const mo=today().slice(0,7),F=(S.fc||{})[mo]||{};
   const fcT=Object.values(F).reduce((s,e)=>s+(+e.amt||0),0),act=xs.reduce((s,x)=>s+paidIn(x.c,mo+'-01',mEnd(mo)),0);
+  {const rng=perRng();const pd=xs.reduce((s,x)=>s+paidIn(x.c,rng[0],rng[1]),0);el.append(perBox('💵 إجمالي التحصيل'+(ui.creg?' — '+regName(ui.creg):''),pd,'المحصَّل في الفترة','',' #2e7d32'.trim()))}
   const kp=(v,l,c)=>h('div',{class:'kpi'},h('div',{class:'v '+(c||'')},v),h('div',{class:'l'},l));
   el.append(h('div',{class:'kpis'},kp(fmt(tot),'إجمالي المديونية على العملاء'),kp(fmt(od),'المتأخر ('+pct(od,tot)+')','neg'),
     kp(fmt(act),'المحصَّل '+mlabel(mo),'pos'),kp(fmt(fcT)+' / '+pct(act,fcT),'Forecast الشهر / نسبة التحقيق'),
