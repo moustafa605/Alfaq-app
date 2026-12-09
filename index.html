@@ -171,7 +171,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796815960';
+const APP_VER='1796816821';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -583,8 +583,9 @@ function calCard(el,docs){
   const dn=new Date(sel+'T12:00:00');
   el.append(h('div',{class:'row',style:'margin-top:4px'},h('h3',{class:'grow',style:'margin:6px 0'},'🔔 '+WD[(dn.getDay()+1)%7]+' '+sel.split('-').reverse().join('/')+(sel===today()?' (اليوم)':'')),
     h('button',{class:'btn pri',style:'flex:none',onclick:()=>remNew(sel,docs)},'+ تذكير')));
-  if(!L.length)el.append(h('div',{class:'mute',style:'padding:4px 0 10px'},'لا توجد تذكيرات في هذا اليوم'));
-  L.forEach(x=>el.append(remCard(x.d,x.n)));
+  if(!L.filter(x=>!x.n.done).length)el.append(h('div',{class:'mute',style:'padding:4px 0 10px'},L.length?'تم إنجاز تذكيرات هذا اليوم ✓':'لا توجد تذكيرات في هذا اليوم'));
+  L.filter(x=>!x.n.done).forEach(x=>el.append(remCard(x.d,x.n)));
+  const dn2=L.filter(x=>x.n.done);if(dn2.length)el.append(h('div',{class:'mute',style:'padding:2px 0 8px'},dn2.map(x=>'✓ '+x.d.name+(x.n.t?' — '+x.n.t.slice(0,30):'')).join(' • ')));
 }
 function remNew(day,docs,pre,after){
   const L=docs.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar'));let pick=pre||null;
@@ -1185,7 +1186,8 @@ function loadXlsx(){
   return xlsxLoading;
 }
 function migrateCust(o,k){
-  S.customers[k]=Object.assign({},S.customers[o]);delete S.customers[o];
+  S.customers[k]=Object.assign({},S.customers[o],{code:k});delete S.customers[o];
+  let dch=false;S.doctors.forEach(d=>{if(d.cust===o){d.cust=k;dch=true}});if(dch)saveDoctors();
   const mv=Object.values(S.ev||{}).filter(e=>e.c===o&&!e.del).map(e=>Object.assign({},e,{c:k}));if(mv.length)saveEvBatch(mv);
   const cfg=cl(collCfg());let ch=false;cfg.list.forEach(y=>{const i=(y.custs||[]).indexOf(o);if(i>=0){y.custs[i]=k;ch=true}});if(ch){S.coll=cfg;put('app/coll',cfg)}
 }
@@ -1334,6 +1336,10 @@ async function readSheet(f){await loadXlsx();const wb=XLSX.read(await f.arrayBuf
 function delCustomers(keys){const K=new Set(keys);keys.forEach(c=>delete S.customers[c]);saveCust();
   const cfg=cl(collCfg());cfg.list.forEach(y=>{y.custs=(y.custs||[]).filter(k=>!K.has(k))});S.coll=cfg;put('app/coll',cfg);
   const del=Object.values(S.ev||{}).filter(e=>K.has(e.c)&&e.src==='aging'&&!e.del).map(e=>Object.assign({},e,{del:true}));if(del.length)saveEvBatch(del)}
+/* ربط أكواد الفواتير بالعملاء المسجلين بالاسم */
+function linkLineCustomers(){const byName={};Object.entries(S.customers).forEach(([k,v])=>{if(k[0]==='n')aliasKeys(v).forEach(a=>{byName[a]=k})});
+  const done={};let n=0;S.lines.forEach(l=>{if(isSample(l)||S.customers[l.c]||done[l.c])return;done[l.c]=1;const k=byName[nmCust(l.cn)];if(k&&S.customers[k]&&k[0]==='n'){migrateCust(k,l.c);n++}});
+  if(n){saveCust();render();toast('تم ربط '+n+' عميل بأكواد الفواتير ✓')}return n}
 function wipeCustomers(){
   const keep={};Object.entries(S.customers).forEach(([c,v])=>{if(/عينات/.test(v.n||'')||v.regs)keep[c]=v});
   S.customers=keep;saveCust();
@@ -2488,7 +2494,8 @@ function seed(){
     docs.push({id:'d'+uid(),name:'د. '+FN[r(30)]+' '+LN[r(30)],complex:cx,specialty:SPECS[(st+o)%8],phone:'966'+(ph++),every:EV[r(EV.length)],last:r(100)<15?null:addDays(-r(8)),sent:r(6)});});});
   S.doctors=docs;S.settings.sample=true;saveDoctors();saveSettings();saveCx();render();toast('تم تحميل 150 طبيبًا تجريبيًا');
 }
-{const _r=render;render=function(){_r();restoreFocus();if(ui._remR)try{ui._remR()}catch(e){}}}
+{const _r=render;render=function(){_r();restoreFocus();if(ui._remR)try{ui._remR()}catch(e){}
+  if(S.loaded&&isAdmin()&&!ui._linked&&S.lines.length&&Object.keys(S.customers).length){ui._linked=1;setTimeout(()=>{try{linkLineCustomers()}catch(e){}},800)}}}
 if(typeof document!=='undefined'){setInterval(()=>{try{remTick()}catch(e){}},30000);document.addEventListener('visibilitychange',()=>{try{remTick()}catch(e){}})}
 /* ================= Firebase ================= */
 const FB_CFG={apiKey:"AIzaSyCgEfMxSjk7Kr4naXqmTyfTsOy8d5ZKrRM",authDomain:"alfaq-411fc.firebaseapp.com",projectId:"alfaq-411fc",storageBucket:"alfaq-411fc.firebasestorage.app",messagingSenderId:"977993142025",appId:"1:977993142025:web:6f58d1039677f77464cdd8"};
