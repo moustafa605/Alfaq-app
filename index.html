@@ -152,6 +152,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .stkin{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}.stkin label{font-size:12.5px;opacity:.75;margin:0}.stkin input{padding:8px 6px;font-size:15px}
 .stkrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.stkrow:last-child{border-bottom:0}.stkrow input{width:110px;flex:none;text-align:center}
 .ctrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.ctrow:last-child{border-bottom:0}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.calh{font-size:11.5px;text-align:center;opacity:.7}.calday{position:relative;aspect-ratio:1;border:1px solid var(--line);background:transparent;color:inherit;border-radius:10px;font:inherit;font-size:15px;padding:0}.calday.td{border-color:var(--pri);font-weight:800}.calday.on{background:var(--pri);color:#fff}.calday i{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;background:#c0392b;color:#fff;border-radius:8px;padding:0 5px}.calday i.dn{background:#17874a}.prog{height:8px;border-radius:6px;background:var(--line);margin-top:8px;overflow:hidden}.prog i{display:block;height:100%;background:var(--pri)}.picklist{display:flex;flex-direction:column;gap:4px;margin:6px 0}.pickitem{text-align:right;border:1px solid var(--line);background:transparent;color:inherit;border-radius:10px;padding:8px;font:inherit}.pickitem.on{border-color:var(--pri);background:rgba(0,150,136,.12)}
 .teamcard{background:var(--soft);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14.5px;line-height:1.7}
 .bulkbar{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 2px;border-bottom:1px solid var(--line)}
 .bulkbar select{flex:1}
@@ -167,7 +168,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796810333';
+const APP_VER='1796810799';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -300,6 +301,7 @@ function repName(){if(isRep())return S.me.name||S.settings.rep||'مندوبكم'
 
 /* ================= التذكير ================= */
 function dueInfo(d){
+  if(d.every!=null&&+d.every===0)return{due:false,over:-1,txt:'بدون تكرار'};
   const ev=Math.max(1,+d.every||3);
   if(!d.last)return{due:true,over:999,txt:'لم يتم التواصل معه بعد'};
   const ds=daysSince(d.last);
@@ -512,6 +514,55 @@ function repTabs(el,cs){const rs=isRep()&&S.me.regs&&S.me.regs.size>1?[...S.me.r
   if(!rs.includes(ui.rtab))ui.rtab=(S.me.own&&[...S.me.own][0])||rs[0];
   el.append(h('div',{class:'regtabs'},rs.map(id=>h('button',{class:ui.rtab===id?'on':'',onclick:()=>{ui.rtab=id;ui.creg=id;window.scrollTo(0,0);render()}},'📍 '+regName(id),h('small',{},cs.filter(c=>custReg(c)===id).length+' عميل')))));
   return cs.filter(c=>custReg(c)===ui.rtab)}
+function everyPick(f,d){const v=d.every==null?3:+d.every;f.every=h('input',{type:'number',min:0,value:v,style:'width:90px;flex:none;text-align:center'});
+  const opts=[[0,'بدون تكرار'],[1,'كل يوم'],[2,'كل يومين'],[3,'كل 3 أيام'],[7,'كل أسبوع'],[14,'كل أسبوعين'],[30,'كل شهر']];
+  const chips=h('div',{class:'chips'});const draw=()=>{chips.textContent='';opts.forEach(([k,l])=>chips.append(h('button',{class:'chip'+(+f.every.value===k?' on':''),onclick:()=>{f.every.value=k;draw()}},l)))};draw();f.every.addEventListener('input',draw);
+  return h('div',{},h('label',{},'رسائل المتابعة المتكررة'),chips,h('div',{class:'row',style:'gap:8px'},h('span',{class:'mute'},'أو كل'),f.every,h('span',{class:'mute'},'يوم (0 = بدون تكرار)')),
+    h('div',{class:'note'},'للتذكير في يوم وساعة محددين فقط: اختر "بدون تكرار" وأضف التذكير من التقويم في صفحة التنبيهات.'))}
+/* ===== التقويم ===== */
+const WD=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة'];
+function calCard(el,docs){
+  const rems=openRems(docs).concat(docs.flatMap(d=>(d.log||[]).filter(n=>n.rem&&n.done).map(n=>({d,n}))));
+  const byD={};rems.forEach(x=>{const k=x.n.rem.slice(0,10);(byD[k]=byD[k]||[]).push(x)});
+  const sel=ui.calD||today();const mo=ui.calM||sel.slice(0,7);const [Y,M]=mo.split('-').map(Number);
+  const first=new Date(Y,M-1,1),days=new Date(Y,M,0).getDate(),off=(first.getDay()+1)%7;
+  const grid=h('div',{class:'calgrid'},WD.map(w=>h('div',{class:'calh'},w)));
+  for(let i=0;i<off;i++)grid.append(h('div'));
+  for(let d=1;d<=days;d++){const k=mo+'-'+pad(d),L=byD[k]||[],open=L.filter(x=>!x.n.done).length;
+    grid.append(h('button',{class:'calday'+(k===sel?' on':'')+(k===today()?' td':''),onclick:()=>{ui.calD=k;render()}},h('span',{},d),open?h('i',{},open):L.length?h('i',{class:'dn'},'✓'):''))}
+  const nav=(n)=>{const dt=new Date(Y,M-1+n,1);ui.calM=dt.getFullYear()+'-'+pad(dt.getMonth()+1);render()};
+  el.append(h('div',{class:'card'},h('div',{class:'row'},h('button',{class:'chip',onclick:()=>nav(-1)},'›'),h('b',{class:'grow',style:'text-align:center'},'📅 '+mlabel(mo)),h('button',{class:'chip',onclick:()=>nav(1)},'‹')),grid));
+  const L=(byD[sel]||[]).sort((a,b)=>a.n.rem.localeCompare(b.n.rem));
+  const dn=new Date(sel+'T12:00:00');
+  el.append(h('div',{class:'row',style:'margin-top:4px'},h('h3',{class:'grow',style:'margin:6px 0'},'🔔 '+WD[(dn.getDay()+1)%7]+' '+sel.split('-').reverse().join('/')+(sel===today()?' (اليوم)':'')),
+    h('button',{class:'btn pri',style:'flex:none',onclick:()=>remNew(sel,docs)},'+ تذكير')));
+  if(!L.length)el.append(h('div',{class:'mute',style:'padding:4px 0 10px'},'لا توجد تذكيرات في هذا اليوم'));
+  L.forEach(x=>el.append(remCard(x.d,x.n)));
+}
+function remNew(day,docs){
+  const L=docs.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar'));let pick=null;
+  const q=h('input',{placeholder:'🔎 ابحث عن جهة الاتصال (طبيب / صيدلي / ...)',autocomplete:'off'}),res=h('div',{class:'picklist'});
+  const draw=()=>{res.textContent='';const v=q.value;L.filter(d=>hit(d.name+' '+(d.complex||''),v)).slice(0,8).forEach(d=>res.append(h('button',{class:'pickitem'+(pick===d?' on':''),onclick:()=>{pick=d;q.value=d.name;draw()}},h('b',{},d.name),h('span',{class:'mute'},' '+(d.complex||'')))))};
+  q.addEventListener('input',()=>{pick=null;draw()});draw();
+  const dt=h('input',{type:'date',value:day}),tm=h('input',{type:'time',step:60,value:'10:00'}),t=h('textarea',{placeholder:'موضوع التذكير'});
+  const close=sheet(h('div',{},h('h2',{},'⏰ تذكير جديد'),q,res,h('div',{class:'grid2'},h('div',{},h('label',{},'اليوم'),dt),h('div',{},h('label',{},'الساعة والدقيقة'),tm)),
+    h('label',{},'الملاحظة'),t,
+    h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{if(!pick){toast('اختر جهة الاتصال');return}
+      const n={id:uid(),d:today(),t:t.value.trim()||'تذكير',rem:(dt.value||day)+'T'+(tm.value||'10:00'),by:S.me.id||'admin',done:false};
+      mut(pick.id,z=>{z.log=[n].concat(z.log||[])});close();ui.calD=n.rem.slice(0,10);render();
+      const dd=S.doctors.find(x=>x.id===pick.id);sheet(h('div',{},h('h2',{},'تم تسجيل التذكير ✓'),h('div',{},fmtRem(n.rem)),
+        h('div',{class:'note'},'سيصلك تنبيه في موعده بالدقيقة إذا كانت الإشعارات مفعلة والتطبيق مفتوحًا أو في الخلفية. ولضمان التنبيه حتى مع إغلاق التطبيق، أضفه إلى تقويم الجوال:'),calBtns(dd,n)))}},'حفظ التذكير'))));
+}
+/* تنبيه بالدقيقة + تذكير بإكمال قائمة اليوم */
+function remTick(){if(!S.loaded||!S.me||!S.me.role||S.me.role==='none')return;const nw=nowStr();let seen={};try{seen=JSON.parse(localStorage.getItem('remN')||'{}')}catch(e){}
+  let ch=false;openRems(myContacts()).forEach(x=>{if(x.n.rem<=nw&&!seen[x.n.id]){const ago=(Date.now()-new Date(x.n.rem).getTime())/60000;if(ago<180)notify('⏰ تذكير: '+x.d.name,x.n.t||'حان موعد التذكير','rem'+x.n.id);seen[x.n.id]=1;ch=true}});
+  if(ch)try{localStorage.setItem('remN',JSON.stringify(seen))}catch(e){}
+  const nt=localStorage.getItem('nudgeT')||'20:00',K='nudged_'+today();
+  if(nw.slice(11)>=nt&&!localStorage.getItem(K)){const t=today(),due=myDoctors().filter(d=>{const i=dueInfo(d);return i.due&&!(d.snz&&t<d.snz)}).length;
+    if(due){notify('📋 متابعة اليوم لم تكتمل','متبقي '+due+' لم يتم التواصل معهم اليوم','nudge');}try{localStorage.setItem(K,'1')}catch(e){}}}
+function moveCust(c,rid){const v=Object.assign({},S.customers[c],{reg:rid});delete v.conf;delete v.nw;S.customers[c]=v;saveCust();
+  const cfg=cl(collCfg());let ch=false;cfg.list.forEach(y=>{const n=(y.custs||[]).length;y.custs=(y.custs||[]).filter(k=>k!==c);if(y.custs.length!==n)ch=true});if(ch){S.coll=cfg;put('app/coll',cfg)}
+  let dc=false;S.doctors.forEach(d=>{if(!d.cust&&docCust(d,c)){d.cust=c;dc=true}});if(dc)saveDoctors()}
 /* ===== عملاء جدد بانتظار تحديد المنطقة ===== */
 const CITY=[[/جنوب/,['ابها','خميس','جازان','جيزان','نجران','الباحه','بيشه','محايل','صبيا','ابو عريش','صامطه','سراه','النماص','الجنوب','عسير']],[/مك|جد/,['مكه','جده','رابغ','الليث','القنفذه','الجموم','الكامل']],[/طائف/,['الطائف','الحويه','تربه','الخرمه','رنيه']],[/رياض/,['الرياض','الخرج','المجمعه','الدوادمي','القويعيه','الزلفي','شقراء']]];
 function guessReg(name){const n=nmCust(name);for(const r of regions()){const nm=nmCust(r.name);const g=CITY.find(([re])=>re.test(nm));const kws=(g?g[1]:[]).concat(nm.split(' ').filter(w=>w.length>2&&w!=='المنطقه'));const T=' '+n.replace(/[^\u0621-\u064Aa-z0-9 ]/gi,' ').replace(/\s+/g,' ')+' ';if(kws.some(k=>{const q=nmCust(k);return T.includes(' '+q+' ')||T.includes(' ال'+q.replace(/^ال/,'')+' ')||T.includes(' '+q.replace(/^ال/,'')+' ')}))return r.id}
@@ -632,16 +683,16 @@ function viewToday(el){
   const list=docs.map(d=>({d,i:dueInfo(d)}));
   const due=list.filter(x=>x.i.due&&!(x.d.snz&&t<x.d.snz)).sort((a,b)=>b.i.over-a.i.over||a.d.name.localeCompare(b.d.name,'ar'));
   const done=list.filter(x=>x.d.last===t);
-  const rems=openRems(docs),nw=nowStr(),dueR=rems.filter(x=>x.n.rem<=nw),soon=rems.filter(x=>x.n.rem>nw&&x.n.rem.slice(0,10)<=addDays(3));
-  if(dueR.length||soon.length){el.append(h('h3',{},'🔔 التذكيرات'+(dueR.length?' ('+dueR.length+' حان موعدها)':'')));
-    dueR.forEach(x=>el.append(remCard(x.d,x.n)));
-    if(soon.length){const open=ui.more.soon;el.append(h('button',{class:'chip',onclick:()=>{ui.more.soon=!open;render()}},(open?'▲ ':'▼ ')+'القادمة خلال 3 أيام ('+soon.length+')'));if(open)soon.forEach(x=>el.append(remCard(x.d,x.n)))}
-    el.append(h('h3',{},'رسائل المتابعة'))}
-  el.append(h('div',{class:'kpis'},
-    h('div',{class:'kpi'},h('div',{class:'v'},due.length),h('div',{class:'l'},'مواعيدهم اليوم')),
-    h('div',{class:'kpi'},h('div',{class:'v pos'},done.length),h('div',{class:'l'},'تم التواصل معهم اليوم'))));
+  const rems=openRems(docs),nw=nowStr(),dueR=rems.filter(x=>x.n.rem<=nw&&x.n.rem.slice(0,10)<today());
+  if(dueR.length){el.append(h('h3',{},'⚠️ تذكيرات فات موعدها ('+dueR.length+')'));dueR.forEach(x=>el.append(remCard(x.d,x.n)))}
+  calCard(el,myContacts());
+  const tot=due.length+done.length;
+  el.append(h('h3',{},'📋 قائمة المتابعة اليوم'));
+  el.append(h('div',{class:'card'},h('div',{class:'row'},h('b',{class:'grow'},'تم '+done.length+' من '+tot),h('span',{class:due.length?'neg':'pos'},due.length?'متبقي '+due.length:'✓ اكتملت')),
+    h('div',{class:'prog'},h('i',{style:'width:'+(tot?Math.round(done.length/tot*100):100)+'%'})),
+    h('div',{class:'row',style:'gap:6px;margin-top:8px'},h('span',{class:'mute grow'},'نبّهني إذا لم تكتمل القائمة الساعة'),h('input',{type:'time',style:'width:120px;flex:none',value:(()=>{try{return localStorage.getItem('nudgeT')||'20:00'}catch(e){return '20:00'}})(),onchange:e=>{try{localStorage.setItem('nudgeT',e.target.value)}catch(x){}toast('تم ✓')}}))));
   if(S.settings.sample&&isAdmin())el.append(h('div',{class:'sample'},'⚠️ هؤلاء أطباء تجريبيون — يمكن استبدالهم من "الإدارة".'));
-  if(!due.length)el.append(h('div',{class:'empty'},'تم إنجاز جميع تذكيرات اليوم 👏'));
+  if(!due.length)el.append(h('div',{class:'empty'},tot?'تم إنجاز قائمة المتابعة اليوم 👏':'لا توجد رسائل متابعة متكررة اليوم'));
   due.slice(0,60).forEach(x=>el.append(card(x)));
   if(due.length>60)el.append(h('div',{class:'note'},'يُعرض أول 60 فقط (الأكثر تأخرًا).'));
 }
@@ -695,7 +746,9 @@ function cxPage(c){
   const draw=()=>{body.textContent='';const C=S.doctors.filter(d=>docCust(d,c));
     if(!S.customers[c]){body.append(h('div',{class:'empty'},'تم حذف هذا المجمع'));return}
     body.append(h('div',{class:'teamcard'},h('b',{style:'font-size:17px'},'🏥 '+custName2(c)),h('div',{},(regName(custReg(c))||'')+' • '+C.length+' جهة اتصال'),
-      isAdmin()?h('button',{class:'btn',style:'width:100%;margin-top:8px',onclick:()=>custEdit(c,null,k=>{if(k===null){close()}else{if(k!==c)c=k;draw()}})},'✏️ تعديل / 🗑️ حذف المجمع'):''));
+      isAdmin()?h('div',{class:'grid2',style:'margin-top:8px'},h('button',{class:'btn',onclick:()=>custEdit(c,null,k=>{if(k===null){close()}else{if(k!==c)c=k;draw()}})},'✏️ تعديل / 🗑️ حذف'),
+        h('button',{class:'btn',onclick:()=>{const cl2=sheet(h('div',{},h('h2',{},'🔀 نقل «'+custName2(c)+'»'),h('div',{class:'note'},'ينتقل العميل بكل بياناته: الفواتير والرصيد وكشف الحساب والـForecast والمحادثات وجهات الاتصال، ويظهر لمناديب المنطقة الجديدة.'),
+          h('div',{class:'chips'},regions().filter(r=>r.id!==custReg(c)).map(r=>h('button',{class:'chip',onclick:()=>{moveCust(c,r.id);cl2();draw();render();toast('تم نقل العميل إلى '+r.name+' ✓')}},'📍 '+r.name)))))}},'🔀 نقل لمنطقة أخرى')):''));
     Object.entries(ROLES).forEach(([k,o])=>{const L=C.filter(d=>roleOf(d)===k).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
       body.append(h('div',{class:'card'},h('div',{class:'row'},h('b',{class:'grow',style:'font-size:16px'},o.ic+' '+o.t+' ('+L.length+')'),h('button',{class:'chip',onclick:()=>docForm(null,{cust:c,role:k},draw)},'+ '+o.one)),
         L.length?L.map(d=>h('div',{class:'ctrow'},h('div',{class:'grow',onclick:()=>docForm(d,null,draw)},h('b',{},d.name),h('div',{class:'mute'},[d.specialty,d.phone].filter(Boolean).join(' • '))),
@@ -714,7 +767,7 @@ function allDocsList(el){
     if(!arr.length)listEl.append(h('div',{class:'empty'},all.length?'لا توجد نتائج':'أضف أول طبيب من الزر بالأسفل'));
     arr.slice(0,100).forEach(d=>listEl.append(h('div',{class:'card',onclick:()=>docForm(d)},h('div',{class:'row'},
       h('div',{class:'grow'},h('b',{},d.name),h('div',{class:'mute'},[d.complex,isAdmin()&&regName(cxRegion(d.complex)),d.specialty].filter(Boolean).join(' • '))),
-      h('div',{class:'mute',style:'text-align:left'},(d.log||[]).some(n=>n.rem&&!n.done)?h('span',{class:'badge'},'🔔'):null,' كل '+(d.every||3)+' يوم',h('br'),d.last?'آخر: '+d.last:'لم يتم بعد')))));
+      h('div',{class:'mute',style:'text-align:left'},(d.log||[]).some(n=>n.rem&&!n.done)?h('span',{class:'badge'},'🔔'):null,(d.every!=null&&+d.every===0?' بدون تكرار':+d.every===1?' كل يوم':' كل '+(d.every||3)+' يوم'),h('br'),d.last?'آخر: '+d.last:'لم يتم بعد')))));
     if(arr.length>100)listEl.append(h('div',{class:'note'},'يُعرض أول 100، استخدم البحث.'));
   };
   el.append(h('input',{type:'search',placeholder:'ابحث بالاسم أو المجمع...',value:ui.q,oninput:e=>{ui.q=e.target.value;draw()}}),
@@ -728,7 +781,7 @@ function regionSelect(val,allowEmpty){
   return h('select',{value:val||''},allowEmpty&&h('option',{value:''},'— اختر المنطقة —'),rs.map(r=>h('option',{value:r.id},r.name)));
 }
 function docForm(d,preset,after){
-  const isNew=!d;d=d||Object.assign({id:uid(),every:(preset&&preset.role&&preset.role!=='doc')?30:3},preset||{});
+  const isNew=!d;d=d||Object.assign({id:uid(),every:0},preset||{});
   const f={};const inp=(k,label,props)=>{f[k]=h('input',Object.assign({value:d[k]==null?'':d[k]},props||{}));return h('div',{},h('label',{},label),f[k])};
   f.notes=h('textarea',{style:'min-height:70px'},d.notes||'');
   const curReg=cxRegion(d.complex)||(isRep()?[...S.me.regs][0]:'');
@@ -743,7 +796,7 @@ function docForm(d,preset,after){
     h('label',{},'النوع'),f.role,
     inp('name','الاسم'),h('label',{},'المجمع / العميل'),f.cust,legacy,
     inp('specialty',ROLES[rl].sp,{list:'specs'}),h('datalist',{id:'specs'},SPECS.map(s=>h('option',{value:s}))),
-    inp('phone','رقم الواتساب (مثال: 05xxxxxxxx)',{inputmode:'tel',placeholder:'05xxxxxxxx'}),inp('every','التذكير كل كم يوم',{type:'number',min:1}),
+    inp('phone','رقم الواتساب (مثال: 05xxxxxxxx)',{inputmode:'tel',placeholder:'05xxxxxxxx'}),everyPick(f,d),
     h('label',{},'ملاحظات ثابتة عن الطبيب'),f.notes,
     !isNew&&h('div',{},h('h3',{},'ملاحظات الزيارات والتذكيرات'),h('button',{class:'btn',style:'width:100%',onclick:()=>{close();noteForm(d)}},'📝 إضافة ملاحظة / تذكير'),notesList(d)),
     h('div',{class:'btns'},
@@ -753,7 +806,7 @@ function docForm(d,preset,after){
         if(cx&&f.reg.value&&S.complexes[cx]!==f.reg.value&&(isAdmin()||!S.complexes[cx])){S.complexes[cx]=f.reg.value;saveCx()}
         if(!cu&&isRep()&&cx&&!S.me.regs.has(cxRegion(cx))){toast('هذا المجمع تابع لمنطقة أخرى');return}
         Object.assign(d,{name,complex:cx,specialty:f.specialty.value.trim(),phone:normPhone(f.phone.value),
-          every:Math.max(1,+f.every.value||3),notes:f.notes.value.trim()});
+          every:Math.max(0,+f.every.value||0),notes:f.notes.value.trim()});
         if(isNew)S.doctors.unshift(d);saveDoctors();close();render();if(after)after()}},'حفظ'),
       !isNew&&twoStep('حذف',()=>{S.doctors=S.doctors.filter(x=>x.id!==d.id);saveDoctors();close();render();if(after)after()}))));
 }
@@ -2262,6 +2315,7 @@ function seed(){
   S.doctors=docs;S.settings.sample=true;saveDoctors();saveSettings();saveCx();render();toast('تم تحميل 150 طبيبًا تجريبيًا');
 }
 {const _r=render;render=function(){_r();restoreFocus()}}
+if(typeof document!=='undefined'){setInterval(()=>{try{remTick()}catch(e){}},30000);document.addEventListener('visibilitychange',()=>{try{remTick()}catch(e){}})}
 /* ================= Firebase ================= */
 const FB_CFG={apiKey:"AIzaSyCgEfMxSjk7Kr4naXqmTyfTsOy8d5ZKrRM",authDomain:"alfaq-411fc.firebaseapp.com",projectId:"alfaq-411fc",storageBucket:"alfaq-411fc.firebasestorage.app",messagingSenderId:"977993142025",appId:"1:977993142025:web:6f58d1039677f77464cdd8"};
 const OWNER_EMAILS=['mostafamosy40@gmail.com'];
