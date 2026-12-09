@@ -173,7 +173,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796832397';
+const APP_VER='1796833093';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2222,7 +2222,12 @@ function viewColl(el){
   el.append(h('div',{class:'seg scroll'},secs.map(([k,l])=>h('button',{class:'chip'+(ui.csec===k?' on':''),onclick:()=>{ui.csec=k;render()}},l))));
   const cr=isCol()?[...new Set([...(S.me.cregs||[])].concat([...(S.me.custs||[])].map(custReg).filter(Boolean)))]:isAdmin()||S.me.role==='view'?regions().map(r=>r.id):isRep()?[...(S.me.regs||[])]:[];
   if((isCol()||isRep())&&cr.length>1){if(!cr.includes(ui.creg))ui.creg=(S.me.own&&[...S.me.own].find(x=>cr.includes(x)))||cr[0];
-    el.append(h('div',{class:'regtabs'},cr.map(id=>h('button',{class:ui.creg===id?'on':'',onclick:()=>{ui.creg=id;window.scrollTo(0,0);render()}},'📍 '+regName(id),h('small',{},myCusts().filter(c=>custReg(c)===id).length+' عميل')))))}
+    {const mo=today().slice(0,7),MC=myCusts(),MS=new Set(MC),LG=ledger();const pay={},bal={};cr.forEach(id=>{pay[id]=0;bal[id]=0});
+      Object.values(S.ev||{}).forEach(e=>{if(e.del||e.k!=='pay'||!e.d||e.d.slice(0,7)!==mo||!MS.has(e.c))return;const r=custReg(e.c);if(r in pay)pay[r]+=+e.amt||0});
+      MC.forEach(c=>{const r=custReg(c);if(r in bal)bal[r]+=(LG[c]||{}).bal||0});const tp=cr.reduce((a,id)=>a+pay[id],0),tb=cr.reduce((a,id)=>a+bal[id],0);
+      el.append(h('div',{class:'card',style:'border:2px solid var(--pri)'},h('b',{},'📊 إجمالي كل مناطقك'),h('div',{class:'grid2',style:'margin-top:6px'},
+        h('div',{},h('div',{class:'mute'},'💵 المحصَّل '+mlabel(mo)),h('b',{style:'font-size:20px;color:#2e7d32'},fmt(tp))),h('div',{},h('div',{class:'mute'},'إجمالي المديونية'),h('b',{style:'font-size:20px'},fmt(tb))))));
+      el.append(h('div',{class:'regtabs'},cr.map(id=>h('button',{class:ui.creg===id?'on':'',onclick:()=>{ui.creg=id;window.scrollTo(0,0);render()}},'📍 '+regName(id),h('small',{},MC.filter(c=>custReg(c)===id).length+' عميل'),h('small',{style:'font-weight:700'+(ui.creg===id?'':';color:#2e7d32')},'💵 '+fmt(pay[id]))))))}}
   else if(cr.length>1){if(ui.creg&&!cr.includes(ui.creg))ui.creg='';
     el.append(h('div',{class:'seg scroll regseg'},h('button',{class:'chip'+(!ui.creg?' on':''),onclick:()=>{ui.creg='';render()}},'جميع المناطق'),cr.map(id=>h('button',{class:'chip'+(ui.creg===id?' on':''),onclick:()=>{ui.creg=id;render()}},'📍 '+regName(id)))))}
   else if(isCol())ui.creg='';
