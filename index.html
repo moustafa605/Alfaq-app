@@ -172,7 +172,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796817491';
+const APP_VER='1796818833';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -216,6 +216,7 @@ const cl=x=>JSON.parse(JSON.stringify(x));
 const safeId=s=>String(s||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,40);
 function toast(t){const e=h('div',{class:'toast'},t);document.body.append(e);setTimeout(()=>e.remove(),2400);}
 const ICON={
+ mine:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2z"/><path d="M8 8h6M8 12h6"/></svg>',
  today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>',
  docs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
  sales:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
@@ -765,9 +766,9 @@ function quickTimes(onPick){const mk=(l,fn)=>h('button',{class:'chip',onclick:()
   return h('div',{},h('div',{class:'chips'},mk('بعد ساعة',inH(1)),mk('بعد 3 ساعات',inH(3)),mk('بكرة 9 ص',()=>at(1,9,0)),mk('بعد يومين',()=>at(2,10,0)),mk('بعد أسبوع',()=>at(7,10,0)),
     h('button',{class:'chip',onclick:()=>{custom.style.display=custom.style.display?'':'none'}},'⌚ وقت آخر')),custom)}
 const fmtAt=s=>{if(!s)return '';const [d,t]=s.split('T');const dd=d===today()?'اليوم':d===addDays(1)?'بكرة':d.split('-').reverse().slice(0,2).join('/');let [H,M]=t.split(':').map(Number);const ap=H<12?'ص':'م';H=H%12||12;return dd+' '+H+':'+pad(M)+' '+ap};
-function viewMine(el){const D=myData();const sec=ui.mys||'todo';
+function viewMine(el){const D=myData();const sec=['todo','rems','notes'].includes(ui.mys)?ui.mys:'todo';
   el.append(h('div',{class:'note'},'🔒 مساحتك الخاصة — محفوظة على جهازك فقط ولا يطلع عليها أحد.'));
-  el.append(h('div',{class:'seg scroll'},[['todo','✅ مهامي'],['rems','🔔 تذكيراتي'],['alarms','⏰ المنبه'],['notes','📝 مفكرتي']].map(([k,l])=>h('button',{class:'chip'+(sec===k?' on':''),onclick:()=>{ui.mys=k;render()}},l))));
+  el.append(h('div',{class:'seg scroll'},[['todo','✅ مهامي'],['rems','🔔 تذكيراتي'],['notes','📝 مفكرتي']].map(([k,l])=>h('button',{class:'chip'+(sec===k?' on':''),onclick:()=>{ui.mys=k;render()}},l))));
   const save=()=>{mySave(D);render()};
   if(sec==='todo'){const inp=h('input',{placeholder:'مهمة جديدة...',onkeydown:e=>{if(e.key==='Enter')add()}});const add=()=>{const t=inp.value.trim();if(!t)return;D.todo.unshift({id:uid(),t,d:today(),done:false});save()};
     el.append(h('div',{class:'row',style:'gap:6px'},h('div',{class:'grow'},inp),h('button',{class:'btn pri',style:'flex:none',onclick:add},'إضافة')));
@@ -783,15 +784,6 @@ function viewMine(el){const D=myData();const sec=ui.mys||'todo';
     if(!L.length)el.append(h('div',{class:'empty'},'لا توجد تذكيرات'));
     L.forEach(x=>el.append(h('div',{class:'todo'+(x.at<=nowStr()?' due':'')},h('span',{class:'grow'},h('b',{},x.t),h('div',{class:'mute'},'🔔 '+fmtAt(x.at))),
       h('button',{class:'chip',onclick:()=>{x.done=true;save()}},'تم ✓'),h('button',{class:'chip',onclick:()=>{D.rems=D.rems.filter(y=>y!==x);save()}},'✕'))))}
-  if(sec==='alarms'){let days=[0,1,2,3,4,5];const tm=h('input',{type:'time',step:60,value:'07:00',style:'font-size:22px;text-align:center'}),lb=h('input',{placeholder:'اسم المنبه (اختياري)'});
-    const dc=h('div',{class:'chips'});const drD=()=>{dc.textContent='';[['كل يوم',[0,1,2,3,4,5,6]],['أيام العمل',[0,1,2,3,4,5]],['مرة واحدة',[]]].forEach(([l,v])=>dc.append(h('button',{class:'chip'+(JSON.stringify(days)===JSON.stringify(v)?' on':''),onclick:()=>{days=v;drD()}},l)));
-      DAYS7.forEach((n,i)=>dc.append(h('button',{class:'chip'+(days.includes(i)?' on':''),style:'padding:4px 8px',onclick:()=>{days=days.includes(i)?days.filter(x=>x!==i):days.concat(i).sort();drD()}},n)))};drD();
-    el.append(h('div',{class:'card'},tm,lb,dc,h('button',{class:'btn pri',style:'width:100%;margin-top:6px',onclick:()=>{D.alarms.push({id:uid(),t:tm.value||'07:00',l:lb.value.trim(),days:days.slice(),on:true,once:!days.length?today():''});save();toast('تم ضبط المنبه ✓')}},'+ إضافة منبه'),
-      h('div',{class:'note'},'يرن المنبه بإشعار وصوت والتطبيق مفتوح أو في الخلفية. لمنبه مضمون مع إغلاق التطبيق استخدم منبه الجوال.')));
-    if(!D.alarms.length)el.append(h('div',{class:'empty'},'لا توجد منبهات'));
-    D.alarms.sort((a,b)=>a.t.localeCompare(b.t)).forEach(x=>{const [H,M]=x.t.split(':').map(Number);
-      el.append(h('div',{class:'todo'+(x.on?'':' done')},h('span',{class:'grow'},h('b',{style:'font-size:22px'},(H%12||12)+':'+pad(M)+' '+(H<12?'ص':'م')),h('div',{class:'mute'},(x.l?x.l+' • ':'')+(x.days.length===7?'كل يوم':!x.days.length?'مرة واحدة':x.days.map(i=>DAYS7[i]).join('، ')))),
-        h('label',{class:'switch'},h('input',{type:'checkbox',checked:x.on,onchange:e=>{x.on=e.target.checked;if(x.on&&!x.days.length)x.once=today();save()}}),h('i')),h('button',{class:'chip',onclick:()=>{D.alarms=D.alarms.filter(y=>y!==x);save()}},'✕')))})}
   if(sec==='notes'){const ta=h('textarea',{placeholder:'اكتب ملاحظتك...'});
     el.append(ta,h('button',{class:'btn pri',style:'width:100%',onclick:()=>{const t=ta.value.trim();if(!t)return;D.notes.unshift({id:uid(),t,at:nowStr()});save()}},'حفظ'));
     D.notes.forEach(x=>el.append(h('div',{class:'card'},h('div',{class:'mute'},fmtAt(x.at)),h('div',{style:'white-space:pre-wrap'},x.t),h('button',{class:'chip',onclick:()=>{D.notes=D.notes.filter(y=>y!==x);save()}},'حذف'))))}
@@ -804,7 +796,7 @@ function ring(title,body){notify(title,body,'alarm'+Date.now());if(_ring)return;
     h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{stop()}},'إيقاف'),h('button',{class:'btn',onclick:()=>{stop();const D=myData();const d=new Date(Date.now()+5*60e3);D.rems.push({id:uid(),t:title.replace(/^⏰\s*/,''),at:ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes()),done:false});mySave(D);toast('غفوة 5 دقائق')}},'غفوة 5 د'))));
   const stop=()=>{clearInterval(iv);_ring=null;close()};setTimeout(()=>{if(_ring){clearInterval(iv);_ring=null}},60000)}
 function myTick(){if(!S.me||!S.me.id)return;const D=myData(),nw=nowStr(),hm=nw.slice(11),now=new Date();let ch=false;
-  D.alarms.forEach(x=>{if(!x.on)return;const okDay=x.days.length?x.days.includes(wdIdx(now)):x.once<=today();if(!okDay||hm<x.t)return;const k=today();if(x.fired===k)return;
+  (D.alarms||[]).filter(()=>false).forEach(x=>{if(!x.on)return;const okDay=x.days.length?x.days.includes(wdIdx(now)):x.once<=today();if(!okDay||hm<x.t)return;const k=today();if(x.fired===k)return;
     const mins=(now.getHours()*60+now.getMinutes())-(+x.t.slice(0,2)*60+ +x.t.slice(3));if(mins>30){x.fired=k;ch=true;return}x.fired=k;if(!x.days.length)x.on=false;ch=true;ring('⏰ '+(x.l||'المنبه'),x.t)});
   D.rems.forEach(x=>{if(!x.done&&!x.fired&&x.at<=nw){x.fired=1;ch=true;ring('🔔 '+x.t,fmtAt(x.at))}});
   if(ch)mySave(D)}
@@ -813,12 +805,12 @@ function myTick(){if(!S.me||!S.me.id)return;const D=myData(),nw=nowStr(),hm=nw.s
 const root=()=>document.getElementById('app');
 function tabsFor(){
   const r=S.me.role;
-  if(r==='view')return[['stats','Reports'],['coll','Collection']];
-  if(r==='col')return[['coll','Collection'],['more','مساحتي']];
+  if(r==='view')return[['stats','Reports'],['coll','Collection'],['mine','مساحتي']];
+  if(r==='col')return[['coll','Collection'],['mine','مساحتي']];
   if(r==='join'||r==='none')return[];
   const t=[['today','التنبيهات'],['docs','Accounts'],['sales','Sales']];
   if(r==='admin'||S.settings.repStats)t.push(['stats','Reports']);
-  if(r==='admin')t.push(['coll','Collection'],['more','الإدارة']);else t.push(['coll','Collection'],['more','مساحتي']);
+  if(r==='admin')t.push(['coll','Collection'],['more','الإدارة'],['mine','مساحتي']);else t.push(['coll','Collection'],['mine','مساحتي']);
   return t;
 }
 const navStack=[];let navBack=false;
@@ -832,7 +824,7 @@ function render(){
   if(S.me.role==='none'){el.append(h('header',{},h('h1',{},'ألفا كيو')));viewNoRole(el);return}
   const tabs=tabsFor();
   if(tabs.length&&!tabs.some(t=>t[0]===ui.tab))ui.tab=tabs[0][0];
-  const titles={coll:'Collection',today:'التنبيهات والمتابعة',docs:'Accounts — المجمعات وجهات الاتصال',sales:'Sales',stats:'Reports',more:isAdmin()?'الإدارة':'📒 مساحتي'};
+  const titles={coll:'Collection',today:'التنبيهات والمتابعة',docs:'Accounts — المجمعات وجهات الاتصال',sales:'Sales',stats:'Reports',more:'الإدارة',mine:'📒 مساحتي'};
   const who=isAdmin()?'مسؤول':isCol()?'Collection — '+S.me.name:isRep()?'مندوب — '+[...S.me.regs].map(regName).join('، '):S.me.role==='view'?'عرض فقط':'';
   const k=navKey();if(!navBack&&navStack[navStack.length-1]!==k)navStack.push(k);navBack=false;if(navStack.length>40)navStack.shift();
   const home=tabsFor().length&&ui.tab===tabsFor()[0][0]&&navStack.length<=1;
@@ -840,7 +832,7 @@ function render(){
   el.append(h('header',{class:'hdr'},h('div',{class:'grow'},h('h1',{},titles[ui.tab]),h('div',{class:'sub'},'ألفا كيو'+(who?' • '+who:''))),h('button',{class:'acct',onclick:accountSheet,title:'حسابي'},'👤')));
   if(ui.as)el.append(h('div',{class:'preview'},h('span',{class:'grow'},'👁️ معاينة: أنت تشاهد التطبيق بحساب '+(ui.as.indexOf('u:')===0?(S.me.name||'حساب'):ui.as==='view'?'الإدارة':ui.as.indexOf('col:')===0?'مندوب التحصيل '+(S.me.name||''):'مندوب '+regName(ui.as))+'. التعديلات هنا فعلية.'),h('button',{class:'chip',onclick:()=>{ui.as=null;S.me.realAdmin=false;resolveRole();ui.tab='more';render()}},'العودة لحساب المسؤول')));
   if(S.denied)el.append(h('div',{class:'sample',style:'color:var(--bad)'},'⚠️ بعض البيانات لا يتم تحميلها بسبب الصلاحيات — تأكد من إعداد قواعد الحماية (Rules) في Firebase.'));
-  ({today:viewToday,docs:viewDocs,sales:viewSales,stats:viewStats,more:viewMore,coll:viewColl})[ui.tab](el);
+  ({today:viewToday,docs:viewDocs,sales:viewSales,stats:viewStats,more:viewMore,coll:viewColl,mine:viewMine})[ui.tab](el);
   if(tabs.length>1)el.append(h('nav',{},h('div',{class:'in'},tabs.map(([k,l])=>{
     const b=h('button',{class:ui.tab===k?'on':'',onclick:()=>{ui.tab=k;ui.open=null;window.scrollTo(0,0);render()}},l);
     b.insertAdjacentHTML('afterbegin',ICON[k]||ICON.more);return b;}))));
@@ -2450,9 +2442,9 @@ function rankOverlay(title,arr,cols,ex){
 /* ================= الإدارة / الرسائل ================= */
 function viewMore(el){
   if(!isAdmin()){viewMine(el);return}
-  const secs=[['cust','👥 العملاء'],['prod','الأصناف'],['reg','المناطق والمناديب'],['msg','الرسائل'],['data','البيانات'],['mine','📒 مساحتي']];if(!secs.some(x=>x[0]===ui.adm))ui.adm='cust';
+  const secs=[['cust','👥 العملاء'],['prod','الأصناف'],['reg','المناطق والمناديب'],['msg','الرسائل'],['data','البيانات']];if(!secs.some(x=>x[0]===ui.adm))ui.adm='cust';
   el.append(h('div',{class:'seg scroll'},secs.map(([k,l])=>h('button',{class:'chip'+(ui.adm===k?' on':''),onclick:()=>{ui.adm=k;render()}},l))));
-  ({cust:secCust,prod:secProd,reg:secReg,msg:viewMsgs,data:secData,mine:viewMine})[ui.adm](el);
+  ({cust:secCust,prod:secProd,reg:secReg,msg:viewMsgs,data:secData})[ui.adm](el);
 }
 function secProd(el){
   el.append(h('div',{class:'note'},'تكلفة العبوة قبل الضريبة. عند تغير التكلفة أضف تكلفة جديدة بتاريخها، وتبقى الفواتير السابقة على التكلفة القديمة.'));
