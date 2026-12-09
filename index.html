@@ -169,7 +169,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796813762';
+const APP_VER='1796814525';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -288,7 +288,8 @@ const lineRegion=l=>custReg(l.c);
 const sampleRegs=c=>(S.customers[c]||{}).regs||[];
 const mineReg=reg=>!S.me.regs||S.me.regs.has(reg);
 const visibleLine=l=>isSample(l)?(!S.me.regs||sampleRegs(l.c).some(r=>S.me.regs.has(r))):mineReg(lineRegion(l));
-const ROLES={doc:{t:'الأطباء',one:'طبيب',ic:'👨‍⚕️',sp:'التخصص'},ph:{t:'الصيادلة',one:'صيدلي',ic:'💊',sp:'المسمى (اختياري)'},acc:{t:'المحاسبون',one:'محاسب',ic:'🧾',sp:'المسمى (اختياري)'},mgr:{t:'الإدارة',one:'إداري',ic:'🏢',sp:'المنصب'}};
+const ROLES={doc:{t:'الأطباء',one:'طبيب',ic:'👨‍⚕️',sp:'التخصص',add:'إضافة أطباء'},ph:{t:'الصيادلة',one:'صيدلي',ic:'💊',sp:'المسمى (اختياري)',add:'إضافة صيادلة'},acc:{t:'المحاسبون',one:'محاسب',ic:'🧾',sp:'المسمى (اختياري)',add:'إضافة محاسبين'},buy:{t:'مديرو المشتريات',one:'مدير مشتريات',ic:'🛒',sp:'المسمى (اختياري)',add:'إضافة مديري مشتريات'},mgr:{t:'الإدارة',one:'إداري',ic:'🏢',sp:'المنصب',add:'إضافة إدارة'}};
+const ROLE_PRODS=k=>k==='doc'||k==='ph';
 const roleOf=d=>ROLES[d.role]?d.role:'doc';
 const docReg=d=>d.cust?custReg(d.cust):cxRegion(d.complex);
 const docCust=(d,c)=>d.cust?d.cust===c:!!(d.complex&&(d.complex===custName2(c)||d.complex===(S.customers[c]||{}).cx));
@@ -435,13 +436,14 @@ function compute(){
     const e=F[l.id]||{};
     const fr=free[l.id]||0,bon=+e.bon||0;
     const sm=smpTo[l.id]||[],smQ=sm.reduce((a,s)=>a+s.q,0),smC=sm.reduce((a,s)=>{const x=costAt(P[s.p],s.d);return a+(x==null?0:x)*s.q},0);
-    const goods=cu*l.q,bcost=cu*(fr+bon)+smC,oth=+e.oth||0;
+    const cuS=S.customers[l.c]||{};const pdc=+cuS.pd?R2((cuS.pdb==='post'?l.n+(l.tx||0):l.n)*(+cuS.pd)/100):0;
+    const goods=cu*l.q,bcost=cu*(fr+bon)+smC,oth=(+e.oth||0)+pdc;
     let dk=null,dn='— لم يحدد الطبيب بعد',auto=false,dd=null;
     if(e.a){dd=D[e.a];dk=e.a;dn=dd?dd.name:'(طبيب محذوف)'}else if(e.b){dk='t:'+e.b;dn=e.b}else{const ad=autoDoc(l.c,l.p);if(ad){dd=ad;dk=ad.id;dn=ad.name;auto=true}}
     const man=e.man||(e.amt!=null&&e.amt!==''&&+e.amt!==0);const doc=man?+e.amt||0:(dd?autoAmt(dd,{pk:l.p,q:l.q,fr,bon,n:l.n,l}):0);
     const dcx=e.a&&D[e.a]?D[e.a].complex||'':'';const cx=custCx(l.c)||dcx,reg=custReg(l.c)||cxRegion(dcx);
     return{id:l.id,l,inv:l.inv,d:l.d,m:l.d.slice(0,7),cc:l.c,cn:l.cn,cx:cx||'— مجمع غير محدد',reg,pk:l.p,pn:(pr&&pr.n)||l.pn,
-      q:l.q,fr,bon,smQ,n:l.n,goods,bcost,doc,oth,profit:l.n-goods-bcost-doc-oth,dk,dn,done:!!dk,auto,autoDoc:auto,docMan:man,noCost,ret:l.r,e};
+      q:l.q,fr,bon,smQ,n:l.n,goods,bcost,doc,oth,profit:l.n-goods-bcost-doc-oth,pdc,dk,dn,done:!!dk,auto,autoDoc:auto,docMan:man,noCost,ret:l.r,e};
   });
   const sc=s=>{const x=costAt(P[s.p],s.d);return{s,cost:(x==null?0:x)*s.q,regs:sampleRegs(s.c)}};
   return{rows,gen:gen.map(sc),un:un.map(sc),smp};
@@ -844,7 +846,7 @@ function viewDocs(el){
 }
 function cxList(el){
   const DR=docRegSet();const cs=repTabs(el,stkScope().filter(c=>!DR||DR.has(custReg(c)))),C=myContacts();const cnt={};
-  cs.forEach(c=>{cnt[c]={doc:0,ph:0,acc:0,mgr:0}});C.forEach(d=>{cs.forEach(c=>{if(docCust(d,c))cnt[c][roleOf(d)]++})});
+  cs.forEach(c=>{cnt[c]={};Object.keys(ROLES).forEach(k=>{cnt[c][k]=0})});C.forEach(d=>{cs.forEach(c=>{if(docCust(d,c))cnt[c][roleOf(d)]++})});
   el.append(h('div',{class:'note'},'كل مجمع / عميل في منطقتك. اضغط عليه لعرض وإضافة الأطباء والصيادلة والمحاسبين والإدارة التابعين له.'));
   el.append(liveSearch('cxq',ui.cxq,v=>ui.cxq=v,'🔎 ابحث باسم المجمع / العميل'));
   if(isAdmin())el.append(h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:()=>custEdit(null,ui.rtab||(docRegSet()?[...docRegSet()][0]:''))},'+ إضافة مجمع / عميل'));
@@ -856,6 +858,13 @@ function cxList(el){
       h('div',{class:'mute'},tot(c)?Object.entries(ROLES).filter(([k])=>n[k]).map(([k,o])=>o.ic+' '+n[k]+' '+o.t).join(' • '):'لا توجد جهات اتصال بعد')),h('span',{class:'chip'},'🏥')))});
   if(L.length>(ui.more.cx||80))el.append(h('button',{class:'btn',style:'width:100%',onclick:()=>{ui.more.cx=(ui.more.cx||80)+80;render()}},'عرض المزيد'));
 }
+function addTypePick(c,after){const cl=sheet(h('div',{},h('h2',{},'+ إضافة في '+custName2(c)),h('div',{class:'note'},'اختر النوع:'),
+  h('div',{style:'display:flex;flex-direction:column;gap:8px'},Object.entries(ROLES).map(([k,o])=>h('button',{class:'btn',style:'text-align:right',onclick:()=>{cl();docForm(null,{cust:c,role:k},after)}},o.ic+' '+o.one)))))}
+function pdForm(c,after){const v=S.customers[c]||{};let base=v.pdb||'pre';const i=h('input',{type:'number',inputmode:'decimal',step:'any',value:+v.pd||'',placeholder:'مثال: 2'});
+  const bc=h('div',{class:'chips'});const dr=()=>{bc.textContent='';[['pre','قبل الضريبة'],['post','بعد الضريبة']].forEach(([k,l])=>bc.append(h('button',{class:'chip'+(base===k?' on':''),onclick:()=>{base=k;dr()}},l)))};dr();
+  const cl=sheet(h('div',{},h('h2',{},'💳 خصم السداد'),h('div',{class:'mute'},custName2(c)),h('div',{class:'note'},'النسبة التي يخصمها العميل من الفاتورة عند السداد. تُخصم تلقائيًا من أرباح فواتيره في التقارير. اتركها فارغة إذا لا يوجد.'),
+    h('label',{},'النسبة %'),i,h('label',{},'محسوبة على قيمة الفاتورة'),bc,
+    h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{const x=Object.assign({},S.customers[c]);const p=+i.value||0;if(p){x.pd=p;x.pdb=base}else{delete x.pd;delete x.pdb}S.customers[c]=x;saveCust();cl();render();if(after)after();toast('تم الحفظ ✓')}},'حفظ'))))}
 function multiAdd(c,after){let role='doc';const rc=h('div',{class:'chips'});const drawR=()=>{rc.textContent='';Object.entries(ROLES).forEach(([k,o])=>rc.append(h('button',{class:'chip'+(role===k?' on':''),onclick:()=>{role=k;drawR()}},o.ic+' '+o.t)))};drawR();
   const ta=h('textarea',{rows:8,placeholder:'اسم في كل سطر، ويمكن إضافة الرقم بعد فاصلة:\nد. أحمد سالم، 0501234567\nد. منى علي\nد. خالد، 0559876543'});
   const close=sheet(h('div',{},h('h2',{},'+ إضافة عدة أسماء'),h('div',{class:'mute'},custName2(c)),h('label',{},'النوع'),rc,h('label',{},'الأسماء'),ta,
@@ -870,11 +879,14 @@ function cxPage(c){
       isAdmin()?h('div',{class:'grid2',style:'margin-top:8px'},h('button',{class:'btn',onclick:()=>custEdit(c,null,k=>{if(k===null){close()}else{if(k!==c)c=k;draw()}})},'✏️ تعديل / 🗑️ حذف'),
         h('button',{class:'btn',onclick:()=>{const cl2=sheet(h('div',{},h('h2',{},'🔀 نقل «'+custName2(c)+'»'),h('div',{class:'note'},'ينتقل العميل بكل بياناته: الفواتير والرصيد وكشف الحساب والـForecast والمحادثات وجهات الاتصال، ويظهر لمناديب المنطقة الجديدة.'),
           h('div',{class:'chips'},regions().filter(r=>r.id!==custReg(c)).map(r=>h('button',{class:'chip',onclick:()=>{moveCust(c,r.id);cl2();draw();render();toast('تم نقل العميل إلى '+r.name+' ✓')}},'📍 '+r.name)))))}},'🔀 نقل لمنطقة أخرى')):''));
-    body.append(h('div',{class:'grid2',style:'margin-bottom:8px'},h('button',{class:'btn pri',onclick:()=>docForm(null,{cust:c,role:'doc'},draw)},'+ جهة اتصال'),h('button',{class:'btn',onclick:()=>multiAdd(c,draw)},'+ عدة أسماء مرة واحدة')));
+    {const v=S.customers[c]||{};body.append(h('div',{class:'card',style:'margin-bottom:8px'},h('div',{class:'row',style:'gap:8px'},h('b',{style:'flex:none'},'💳 خصم السداد:'),h('span',{class:'grow'},+v.pd?(+v.pd)+'% من الفاتورة '+(v.pdb==='post'?'(بعد الضريبة)':'(قبل الضريبة)'):'لا يوجد'),
+      h('button',{class:'chip',style:'margin-inline-start:6px',onclick:()=>pdForm(c,draw)},'تعديل'))))}
+    body.append(h('div',{class:'grid2',style:'margin-bottom:8px'},h('button',{class:'btn pri',onclick:()=>addTypePick(c,draw)},'+ إضافة'),h('button',{class:'btn',onclick:()=>multiAdd(c,draw)},'+ عدة أسماء مرة واحدة')));
     Object.entries(ROLES).forEach(([k,o])=>{const L=C.filter(d=>roleOf(d)===k).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
-      body.append(h('div',{class:'card'},h('div',{class:'row'},h('b',{class:'grow',style:'font-size:16px'},o.ic+' '+o.t+' ('+L.length+')'),h('button',{class:'chip',onclick:()=>docForm(null,{cust:c,role:k},draw)},'+ '+o.one)),
+      body.append(h('div',{class:'card'},h('div',{class:'row'},h('b',{class:'grow',style:'font-size:16px'},o.ic+' '+o.t+' ('+L.length+')')),
         L.length?L.map(d=>h('div',{class:'ctrow'},h('div',{class:'grow',onclick:()=>docForm(d,null,draw)},h('b',{},d.name),h('div',{class:'mute'},[d.specialty,d.phone].filter(Boolean).join(' • ')),d.deal&&normDeal(d.deal).prods.length?h('div',{style:'font-size:13px;margin-top:3px;line-height:1.7'},dealLines(d.deal).map(t=>h('div',{},'💰 '+t))):''),
-          d.phone?h('a',{class:'chip',href:'https://wa.me/'+normPhone(d.phone),target:'_blank',rel:'noopener'},'💬'):'')):h('div',{class:'mute',style:'padding:6px 0'},'لا يوجد بعد')))});
+          d.phone?h('a',{class:'chip',href:'https://wa.me/'+normPhone(d.phone),target:'_blank',rel:'noopener'},'💬'):'')):h('div',{class:'mute',style:'padding:6px 0'},'لا يوجد بعد'),
+        h('button',{class:'btn',style:'width:100%;margin-top:6px',onclick:()=>docForm(null,{cust:c,role:k},draw)},'+ '+o.add)))});
   };
   draw();close=page('🏥 '+custName2(c),regName(custReg(c))||'',body);
   const prev=ui._cxr;ui._cxr=draw;
@@ -914,13 +926,14 @@ function docForm(d,preset,after){
   f.cust=h('select',{},h('option',{value:''},'— اختر المجمع / العميل —'),scope.map(c=>h('option',{value:c,selected:c===curC},custName2(c))));
   const legacy=h('div',{},inp('complex','أو اكتب اسم مجمع غير موجود في القائمة',{list:'cxs'}),h('datalist',{id:'cxs'},myComplexes().map(s=>h('option',{value:s}))),regWrap);
   const syncL=()=>{legacy.style.display=f.cust.value?'none':''};f.cust.addEventListener('change',syncL);syncL();
+  const dealWrap=h('div',{},dealBox(f,d));const syncD=()=>{dealWrap.style.display=ROLE_PRODS(f.role.value)?'':'none'};f.role.addEventListener('change',syncD);syncD();
   const close=sheet(h('div',{},h('h2',{},isNew?'+ '+ROLES[rl].one+' جديد':'تعديل البيانات'),
     h('label',{},'النوع'),f.role,
     inp('name','الاسم'),h('label',{},'المجمع / العميل'),f.cust,legacy,
     inp('specialty',ROLES[rl].sp,{list:'specs'}),h('datalist',{id:'specs'},SPECS.map(s=>h('option',{value:s}))),
     inp('phone','رقم الواتساب (مثال: 05xxxxxxxx)',{inputmode:'tel',placeholder:'05xxxxxxxx'}),
     h('div',{class:'note'},'🔔 التذكيرات والمتابعة الدورية لهذه الجهة تُضبط من صفحة "التنبيهات".'),
-    dealBox(f,d),
+    dealWrap,
     h('label',{},'ملاحظات ثابتة'),f.notes,
     h('div',{class:'btns'},
       h('button',{class:'btn pri',onclick:()=>{
@@ -930,10 +943,12 @@ function docForm(d,preset,after){
         if(!cu&&isRep()&&cx&&!S.me.regs.has(cxRegion(cx))){toast('هذا المجمع تابع لمنطقة أخرى');return}
         Object.assign(d,{name,complex:cx,specialty:f.specialty.value.trim(),phone:normPhone(f.phone.value),
           every:d.every==null?0:d.every,notes:f.notes.value.trim()});
-        {const nd=f.dealGet();const od=d.deal||null;const same=JSON.stringify(Object.assign({},od||{},{from:0}))===JSON.stringify(Object.assign({},nd||{},{from:0}));
+        {const nd=ROLE_PRODS(f.role.value)?f.dealGet():null;const od=d.deal||null;const same=JSON.stringify(Object.assign({},od||{},{from:0}))===JSON.stringify(Object.assign({},nd||{},{from:0}));
           if(!same){if(od&&od.k)d.dealHist=[Object.assign({},od,{to:today()})].concat(d.dealHist||[]).slice(0,20);if(nd)d.deal=nd;else delete d.deal}}
-        if(isNew)S.doctors.unshift(d);saveDoctors();close();render();if(after)after()}},'حفظ'),
-      isNew&&preset&&preset.cust?h('button',{class:'btn',onclick:e=>{const b=e.target.closest('.btns').querySelector('.btn.pri');b.click();setTimeout(()=>docForm(null,{cust:preset.cust,role:f.role.value},after),250)}},'حفظ وإضافة آخر'):null,
+        if(isNew)S.doctors.unshift(d);saveDoctors();close();render();if(after)after();
+        if(isNew&&d.cust){const rk=d.role||'doc',o=ROLES[rk];const cl3=sheet(h('div',{},h('h2',{},'✓ تم حفظ '+d.name),h('div',{class:'note'},'تحب تضيف '+o.one+' آخر في '+custName2(d.cust)+'؟'),
+          h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{cl3();docForm(null,{cust:d.cust,role:rk},after)}},'نعم، '+o.one+' آخر'),h('button',{class:'btn',onclick:()=>{cl3();addTypePick(d.cust,after)}},'نوع آخر')),
+          h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>cl3()},'لا، انتهيت'))))}}},'حفظ'),
       !isNew&&twoStep('حذف',()=>{S.doctors=S.doctors.filter(x=>x.id!==d.id);saveDoctors();close();render();if(after)after()}))));
 }
 
