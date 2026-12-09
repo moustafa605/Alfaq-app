@@ -167,7 +167,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796809680';
+const APP_VER='1796809894';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -660,6 +660,7 @@ function cxList(el){
   cs.forEach(c=>{cnt[c]={doc:0,ph:0,acc:0,mgr:0}});C.forEach(d=>{cs.forEach(c=>{if(docCust(d,c))cnt[c][roleOf(d)]++})});
   el.append(h('div',{class:'note'},'كل مجمع / عميل في منطقتك. اضغط عليه لعرض وإضافة الأطباء والصيادلة والمحاسبين والإدارة التابعين له.'));
   el.append(liveSearch('cxq',ui.cxq,v=>ui.cxq=v,'🔎 ابحث باسم المجمع / العميل'));
+  if(isAdmin())el.append(h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:()=>custEdit(null,ui.rtab||(docRegSet()?[...docRegSet()][0]:''))},'+ إضافة مجمع / عميل'));
   const tot=c=>Object.values(cnt[c]).reduce((a,b)=>a+b,0);
   const L=cs.filter(c=>hit(custName2(c),ui.cxq)).sort((a,b)=>tot(b)-tot(a)||custName2(a).localeCompare(custName2(b),'ar'));
   if(!L.length)el.append(h('div',{class:'empty'},cs.length?'لا توجد نتائج':'لا يوجد عملاء في منطقتك بعد'));
@@ -671,7 +672,9 @@ function cxList(el){
 function cxPage(c){
   const body=h('div');let close;
   const draw=()=>{body.textContent='';const C=S.doctors.filter(d=>docCust(d,c));
-    body.append(h('div',{class:'teamcard'},h('b',{style:'font-size:17px'},'🏥 '+custName2(c)),h('div',{},(regName(custReg(c))||'')+' • '+C.length+' جهة اتصال')));
+    if(!S.customers[c]){body.append(h('div',{class:'empty'},'تم حذف هذا المجمع'));return}
+    body.append(h('div',{class:'teamcard'},h('b',{style:'font-size:17px'},'🏥 '+custName2(c)),h('div',{},(regName(custReg(c))||'')+' • '+C.length+' جهة اتصال'),
+      isAdmin()?h('button',{class:'btn',style:'width:100%;margin-top:8px',onclick:()=>custEdit(c,null,k=>{if(k===null){close()}else{if(k!==c)c=k;draw()}})},'✏️ تعديل / 🗑️ حذف المجمع'):''));
     Object.entries(ROLES).forEach(([k,o])=>{const L=C.filter(d=>roleOf(d)===k).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
       body.append(h('div',{class:'card'},h('div',{class:'row'},h('b',{class:'grow',style:'font-size:16px'},o.ic+' '+o.t+' ('+L.length+')'),h('button',{class:'chip',onclick:()=>docForm(null,{cust:c,role:k},draw)},'+ '+o.one)),
         L.length?L.map(d=>h('div',{class:'ctrow'},h('div',{class:'grow',onclick:()=>docForm(d,null,draw)},h('b',{},d.name),h('div',{class:'mute'},[d.specialty,d.phone].filter(Boolean).join(' • '))),
@@ -1164,7 +1167,7 @@ function agingAllImport(){
     }catch(e){out.textContent='';out.append(h('div',{class:'sample',style:'color:var(--bad)'},'تعذر قراءة الملف: '+e.message))}});
 }
 /* إضافة / تعديل / حذف عميل */
-function custEdit(c,rid){
+function custEdit(c,rid,after){
   const isNew=!c;const v=isNew?{n:'',reg:rid||'',cx:''}:Object.assign({},S.customers[c]);
   const cur=isNew?null:(collCfg().list.find(x=>(x.custs||[]).includes(c))||null);
   const f={n:h('input',{value:v.n||'',placeholder:'اسم العميل كما هو في النظام'}),code:h('input',{value:v.code||(/^\d{6}$/.test(c||'')?c:''),inputmode:'numeric',placeholder:'اختياري'}),
@@ -1189,10 +1192,10 @@ function custEdit(c,rid){
     if(!nu.num)nu.num=nextNum();if(f.reg.value)delete nu.conf;S.customers[key]=nu;
     if(nu.cx&&!S.complexes[nu.cx]&&nu.reg){S.complexes[nu.cx]=nu.reg;saveCx()}
     const cfg=cl(collCfg());cfg.list.forEach(y=>{y.custs=(y.custs||[]).filter(k=>k!==key&&k!==c)});if(f.col.value){const y=cfg.list.find(z=>z.id===f.col.value);y.custs=(y.custs||[]).concat(key)}
-    S.coll=cfg;put('app/coll',cfg);saveCust();close();render();toast(isNew?'تمت إضافة العميل #'+nu.num+' ✓':'تم الحفظ ✓')};
+    S.coll=cfg;put('app/coll',cfg);saveCust();close();render();if(after)after(key);toast(isNew?'تمت إضافة العميل #'+nu.num+' ✓':'تم الحفظ ✓')};
   const foot=h('div',{class:'btns'},h('button',{class:'btn pri',onclick:save},isNew?'إضافة العميل':'حفظ'),
     !isNew?h('button',{class:'btn',onclick:()=>{close();openStmt(c)}},'كشف الحساب'):'',
-    !isNew?twoStep('🗑️ حذف العميل',()=>{delCustomers([c]);close();render();toast('تم حذف العميل')}):'');
+    !isNew?twoStep('🗑️ حذف العميل',()=>{delCustomers([c]);close();render();if(after)after(null);toast('تم حذف العميل')}):'');
   const close=page(isNew?'+ عميل جديد':(v.n||c),isNew&&rid?regName(rid):'',body,foot);
 }
 function custListExport(L,title){
