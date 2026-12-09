@@ -30,7 +30,7 @@ let incs=[];try{incs=await all('/incomes.json','Income')}catch(e){errs.push('inc
 let np=0,nNo=0;for(const i of incs){if(!i.date||i.date<FROM||i.status!=='issued')continue;const ja=String(i.journal_account_id||'');
   if(ja&&JA[ja]===undefined){const j=await get('/journal_accounts/'+ja+'.json');const a=j&&j.data&&(j.data.JournalAccount||j.data);JA[ja]=a&&a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)]?byId[String(a.entity_id)]:'';jaNew++}
   const num=(ja&&JA[ja])||'';if(!num){nNo++;continue}
-  push(ym(i.date),'pay',{id:String(i.id),d:i.date,num,amt:f(i.amount),by:i.category||'',no:i.expense_number||''});np++}
+  push(ym(i.date),'pay',{id:String(i.id),d:i.date,num,amt:f(i.amount),by:i.category||'',no:i.expense_number||'',at:Date.parse(String(i.modified||i.created||i.date).replace(' ','T'))||Date.parse(i.date)});np++}
 N.pay=np;N.payNoClient=nNo;if(jaNew)await jaRef.set({m:JA});
 // المخزون
 let st={};try{(await all('/stores.json','Store')).forEach(s=>{st[String(s.id)]=s.name})}catch(e){errs.push('stores:'+e.message)}
@@ -39,7 +39,10 @@ N.prod=prod.length;
 // الكتابة
 const months=[];for(let d=new Date(FROM.slice(0,7)+'-01');ym(d.toISOString())<=ym(today);d.setMonth(d.getMonth()+1))months.push(ym(d.toISOString()));
 const B=db.batch();
-months.forEach(m=>{const x=docs[m]||{inv:[],pay:[]};B.set(db.doc('app/dftr_inv_'+m),{list:x.inv});B.set(db.doc('app/dftr_pay_'+m),{list:x.pay})});
+months.forEach(m=>{const x=docs[m]||{inv:[],pay:[]};B.set(db.doc('app/dftr_inv_'+m),{list:x.inv});B.set(db.doc('app/dftr_pay_'+m),{list:x.pay});
+  // التحصيل ينزل مباشرة على حسابات العملاء (يقرأه التطبيق مع باقي الحركات)
+  const ev={};x.pay.forEach(p=>{ev['df'+p.id]={id:'df'+p.id,k:'pay',c:p.num,amt:p.amt,d:p.d,meth:'دفترة',note:'سند قبض'+(p.no?' '+p.no:'')+(p.by?' — '+p.by:''),src:'daftra',by:'daftra',at:p.at||0}});
+  B.set(db.doc('ev/daftra_'+m),{m:ev})});
 B.set(db.doc('app/dftr_cli'),{m:C});B.set(db.doc('app/dftr_prod'),{list:prod,stores:st});
 const meta=(await db.doc('app/dftr_meta').get()).data()||{};const allM=[...new Set((meta.months||[]).concat(months))].sort();
 B.set(db.doc('app/dftr_meta'),{at:Date.now(),from:FROM,months:allM,n:N,err:errs});

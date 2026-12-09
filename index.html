@@ -173,7 +173,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796826891';
+const APP_VER='1796828584';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1425,7 +1425,7 @@ function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border
     h('button',{class:'btn pri',onclick:async()=>{out.textContent='جارٍ التجهيز...';try{const cli=(await dfGet('dftr_cli')||{}).m||{};S.dfCli=cli;
       const parsed=dfLines(await dfLoad('inv'),cli);if(!parsed.length){out.textContent='لا توجد فواتير';return}
       out.textContent='';salesPreview(parsed,out,{value:''},{loose:true,regOf:c=>dfCatReg((cli[c]||{}).cat),after:()=>{S.settings.dfInvAt=M.at;saveSettings()}})}catch(e){out.textContent='تعذر التحميل: '+e.message}}},'📥 الفواتير والمرتجعات'),
-    h('button',{class:'btn pri',onclick:()=>dfPayPage()},'💰 التحصيل (سندات القبض)'),
+    h('button',{class:'btn pri',onclick:()=>dfPayPage()},'💰 التحصيل (تلقائي)'),
     h('button',{class:'btn',onclick:()=>dfStockPage()},'📦 المخزون'),
     h('button',{class:'btn',onclick:()=>dfCatPage()},'🗺️ مناطق دفترة')),out)}
 function dfBanner(el){if(!isAdmin()||!S.dftr||ui.tab==='more')return;const M=S.dftr;if((S.settings.dfInvAt||0)>=M.at)return;
@@ -1440,18 +1440,18 @@ async function dfCatPage(){const body=h('div');const close=page('🗺️ منا�
   const fix=Object.keys(S.customers).filter(c=>!custReg(c)&&!(S.customers[c]||{}).regs&&cli[c]&&cli[c].cat);
   body.append(h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{S.settings.dfCat=map;saveSettings();let k=0;
     fix.forEach(c=>{const r=map[cli[c].cat]!==undefined?map[cli[c].cat]:guessReg(cli[c].cat);if(r){S.customers[c]=Object.assign({},S.customers[c],{reg:r});delete S.customers[c].nw;k++}});if(k)saveCust();close();render();toast('تم الحفظ ✓'+(k?' — وتم تحديد منطقة '+k+' عميل':''))}},'حفظ'+(fix.length?' وتطبيق على '+fix.length+' عميل بدون منطقة':''))))}
-async function dfPayPage(){const body=h('div');let close;const draw=async()=>{body.textContent='جارٍ التحميل...';
-  const LS=c=>(S.customers[c]||{}).ls||S.settings.ledgerStart||'';const P=await dfLoad('pay');const ev=S.ev||{};
-  const known=P.filter(p=>S.customers[p.num]),unk=P.filter(p=>!S.customers[p.num]);
-  const fresh=known.filter(p=>!ev['df'+p.id]&&(!LS(p.num)||p.d>=LS(p.num))),old=known.filter(p=>LS(p.num)&&p.d<LS(p.num)&&!ev['df'+p.id]);
-  const manual=Object.values(ev).filter(e=>!e.del&&e.k==='pay'&&e.src!=='daftra'&&e.d>=((S.dftr||{}).from||'9'));
-  body.textContent='';
-  body.append(h('div',{class:'calc'},h('div',{},h('span',{},'سندات قبض من دفترة'),h('span',{},P.length)),h('div',{},h('span',{},'مستوردة مسبقًا'),h('span',{},known.length-fresh.length-old.length)),
-    h('div',{},h('span',{},'قبل تاريخ بداية الأرصدة (تُتجاهل)'),h('span',{},old.length)),h('div',{},h('span',{},'لعملاء غير موجودين في التطبيق'),h('span',{},unk.length)),
-    h('div',{class:'t'},h('span',{},'جديدة: '+fresh.length),h('span',{},fmt(fresh.reduce((a,p)=>a+p.amt,0))))));
-  if(manual.length)body.append(h('div',{class:'sample',style:'color:var(--warn)'},'⚠️ يوجد '+manual.length+' تحصيل مسجل يدويًا في التطبيق في نفس الفترة. لو نفس المبالغ مسجلة في دفترة كسندات قبض، سيتكرر خصمها من رصيد العميل — راجعها من كشف الحساب.'));
-  if(fresh.length)body.append(h('button',{class:'btn pri',style:'width:100%',onclick:()=>{saveEvBatch(fresh.map(p=>({id:'df'+p.id,k:'pay',c:p.num,amt:p.amt,d:p.d,meth:'دفترة',note:'سند قبض'+(p.no?' '+p.no:'')+(p.by?' — '+p.by:''),src:'daftra'})));toast('تم تسجيل '+fresh.length+' سند ✓');draw();render()}},'تسجيل '+fresh.length+' سند في أرصدة العملاء'));
-  fresh.slice(0,60).forEach(p=>body.append(h('div',{class:'row',style:'padding:6px 0;border-bottom:1px solid var(--line)'},h('span',{class:'grow'},custName2(p.num)),h('span',{class:'mute',style:'margin:0 8px'},p.d.split('-').reverse().slice(0,2).join('/')),h('b',{},fmt(p.amt)))))};
+async function dfPayPage(){const body=h('div');let close;const draw=()=>{body.textContent='';
+  const ev=Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='pay');const D=ev.filter(e=>e.src==='daftra'),man=ev.filter(e=>e.src!=='daftra');const LS=c=>(S.customers[c]||{}).ls||S.settings.ledgerStart||'';
+  const unk=D.filter(e=>!S.customers[e.c]),old=D.filter(e=>S.customers[e.c]&&LS(e.c)&&e.d<LS(e.c)),ok=D.filter(e=>S.customers[e.c]&&!(LS(e.c)&&e.d<LS(e.c)));
+  body.append(h('div',{class:'note'},'سندات القبض تنزل تلقائيًا على حساب العميل مع كل مزامنة (كل ساعة). لا يلزم أي إجراء.'),
+    h('div',{class:'calc'},h('div',{},h('span',{},'سندات محسوبة في الأرصدة'),h('span',{},ok.length)),h('div',{},h('span',{},'قبل تاريخ بداية الأرصدة (لا تُحتسب)'),h('span',{},old.length)),
+      h('div',{},h('span',{},'لعملاء غير موجودين في التطبيق'),h('span',{},unk.length)),h('div',{class:'t'},h('span',{},'إجمالي المحتسب'),h('span',{},fmt(ok.reduce((a,e)=>a+(+e.amt||0),0))))));
+  if(man.length){body.append(h('h3',{},'⚠️ تحصيل مسجل يدويًا في التطبيق ('+man.length+')'),h('div',{class:'note'},'تم إيقاف التسجيل اليدوي. لو نفس المبالغ دي متسجلة في دفترة، هتتخصم مرتين من رصيد العميل. راجعها واحذف المكرر.'),
+    twoStep('🗑️ حذف كل التحصيل اليدوي ('+man.length+')',()=>{saveEvBatch(man.map(e=>Object.assign({},e,{del:true})));toast('تم الحذف');draw();render()}));
+    man.sort((a,b)=>b.d.localeCompare(a.d)).slice(0,80).forEach(e=>{const dup=D.some(x=>x.c===e.c&&Math.abs((+x.amt||0)-(+e.amt||0))<0.01);
+      body.append(h('div',{class:'row',style:'padding:6px 0;border-bottom:1px solid var(--line);gap:6px'},h('span',{class:'grow'},custName2(e.c),dup?h('span',{class:'badge late',style:'margin-inline-start:6px'},'مكرر في دفترة'):''),h('span',{class:'mute'},e.d.split('-').reverse().slice(0,2).join('/')),h('b',{},fmt(+e.amt||0)),
+        h('button',{class:'chip',onclick:()=>{saveEvBatch([Object.assign({},e,{del:true})]);draw();render()}},'حذف')))})}
+  if(unk.length){body.append(h('h3',{},'عملاء في دفترة غير موجودين في التطبيق'));[...new Set(unk.map(e=>e.c))].slice(0,40).forEach(c=>body.append(h('div',{class:'mute'},'#'+c+' — '+fmt(unk.filter(e=>e.c===c).reduce((a,e)=>a+(+e.amt||0),0)))))}};
   close=page('💰 التحصيل من دفترة','سندات القبض المربوطة بحساب العميل',body);draw()}
 async function dfStockPage(){const body=h('div');const close=page('📦 مخزون دفترة','الرصيد الحالي لكل صنف في كل مخزن',body);body.textContent='جارٍ التحميل...';
   const d=await dfGet('dftr_prod');body.textContent='';if(!d){body.append(h('div',{class:'empty'},'لا توجد بيانات بعد'));return}
@@ -2022,7 +2022,7 @@ function ledger(){
   const inv={};S.lines.forEach(l=>{if(isSample(l))return;const o=inv[l.inv]=inv[l.inv]||{k:'inv',id:'inv:'+l.inv,inv:l.inv,c:l.c,d:l.d,amt:0,ret:l.r};o.amt+=l.n+l.tx});
   const LSof=c=>(S.customers[c]||{}).ls||S.settings.ledgerStart||'';
   Object.values(inv).forEach(o=>{const LS=LSof(o.c);if(LS&&o.d<LS)return;const v=ovr[o.inv];if(v){if(v.amt!=null&&v.amt!=='')o.amt=+v.amt;if(v.d)o.d=v.d;o.edited=1}o.amt=R2(o.amt);if(Math.abs(o.amt)>0.004)add(o.c,o)});
-  ev.forEach(e=>{if(e.k==='pay'||e.k==='disc'||e.k==='open'||e.k==='adj')add(e.c,e)});
+  ev.forEach(e=>{if(e.src==='daftra'&&LSof(e.c)&&e.d<LSof(e.c))return;if(e.k==='pay'||e.k==='disc'||e.k==='open'||e.k==='adj')add(e.c,e)});
   const T=today(),out={};
   for(const c in items){
     const terms=termsOf(c);
@@ -2113,7 +2113,7 @@ function openStmt(c){
       body.append(h('div',{class:'sample',style:'color:var(--ink)'},h('b',{},'⚠️ '+fmt(amt)+' ر.س '+((ev.note||'').replace('رصيد افتتاحي — ',''))),
         h('div',{},'تقرير أعمار الديون لا يحدد تاريخ البداية بدقة. أدخل تاريخ أقدم فاتورة غير مسددة لهذا العميل لاحتساب درجة التأخير بشكل صحيح:'),
         h('div',{class:'row',style:'margin-top:6px'},di,h('button',{class:'btn pri',style:'flex:none',onclick:()=>{if(!di.value)return;saveEv(Object.assign({},ev,{d:di.value,est:false}));refreshStmt();render();toast('تم الحفظ ✓')}},'حفظ'))))}
-    if(ed)body.append(h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>payForm(c)},'💵 تسجيل تحصيل'),h('button',{class:'btn',onclick:()=>payForm(c,null,'disc')},'➖ خصم من الحساب')),h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>noteCust(c)},'📝 ملاحظة')));
+    if(ed)body.append(h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>payForm(c,null,'disc')},'➖ خصم من الحساب')),h('div',{class:'note'},'💰 التحصيل يُسجَّل تلقائيًا من سندات القبض في دفترة.'),h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>noteCust(c)},'📝 ملاحظة')));
     if(ed&&isAdmin())body.append(h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>payForm(c,null,'open')},'+ رصيد افتتاحي'),h('button',{class:'btn',onclick:()=>payForm(c,null,'adj')},'± تسوية'),
         h('button',{class:'btn',onclick:()=>{prompt2('مدة السداد المسموحة لهذا العميل (يوم)',x.terms,v=>{S.customers[c]=Object.assign({},S.customers[c],{terms:+v||null});saveCust();draw()})}},'⏱ مدة السداد')));
     {const ms=[...new Set(Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='fq'&&e.c===c).map(e=>e.mo))].sort().reverse();
@@ -2128,7 +2128,7 @@ function openStmt(c){
     body.append(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['التاريخ','البيان','مدين','دائن','الرصيد'].map(t=>h('th',{},t)))),
       h('tbody',{},x.L.map(r=>{const k=r.x.k;const lbl=k==='inv'?(r.x.ret?'مرتجع ':'فاتورة ')+r.x.inv.replace(/^.*#/,'#')+(r.x.edited?' ✎':''):k==='pay'?'تحصيل '+(r.x.meth||'')+(r.x.note?' — '+r.x.note:''):k==='disc'?'خصم'+(r.x.note?' — '+r.x.note:''):k==='open'?'رصيد افتتاحي'+(r.x.note?' — '+r.x.note:''):'تسوية'+(r.x.note?' — '+r.x.note:'');
         const tr=h('tr',{style:ed?'cursor:pointer':''},h('td',{},r.d.split('-').reverse().join('/')),h('td',{},lbl),h('td',{class:'n'},r.dr?fmt2(r.dr):''),h('td',{class:'n pos'},r.cr?fmt2(r.cr):''),h('td',{class:'n'},fmt2(r.bal)));
-        if(ed)tr.addEventListener('click',()=>{if(k==='inv'){if(isAdmin())invEdit(r)}else if(isAdmin()||k==='pay'||k==='disc')payForm(c,r.x)});return tr}).reverse()))));
+        if(ed)tr.addEventListener('click',()=>{if(k==='inv'){if(isAdmin())invEdit(r)}else if(r.x.src==='daftra')toast('سند قبض من دفترة — يُعدَّل من دفترة');else if(isAdmin()||k==='pay'||k==='disc')payForm(c,r.x)});return tr}).reverse()))));
     if(DL)body.append(h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>exportStmt(x)},'⬇️ كشف الحساب Excel'),h('button',{class:'btn',onclick:()=>exportPdf('كشف حساب '+x.name,()=>stmtPrint(x))},'⬇️ PDF')));
   };
   stmtRefresh=draw;draw();
