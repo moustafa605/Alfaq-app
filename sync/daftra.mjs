@@ -34,7 +34,7 @@ let np=0,nNo=0;for(const i of incs){if(!i.date||i.date<FROM||i.status!=='issued'
 N.pay=np;N.payNoClient=nNo;if(jaNew)await jaRef.set({m:JA});
 // المخزون
 let st={};try{(await all('/stores.json','Store')).forEach(s=>{st[String(s.id)]=s.name})}catch(e){errs.push('stores:'+e.message)}
-let prod=[];try{prod=(await all('/products.json','Product')).filter(p=>p.deactivate!=='1'&&p.type!=='2').map(p=>{const s={};(p.ProductStock||[]).forEach(x=>{if(f(x.balance))s[String(x.store_id)]=f(x.balance)});return{n:p.name,code:p.product_code||'',bal:f(p.stock_balance),s,track:p.track_stock==='1'}})}catch(e){errs.push('products:'+e.message)}
+let prod=[];try{prod=(await all('/products.json','Product')).filter(p=>p.deactivate!=='1'&&p.type!=='2').map(p=>{const s={};(Array.isArray(p.ProductStock)?p.ProductStock:Object.values(p.ProductStock||{})).forEach(x=>{if(f(x.balance))s[String(x.store_id)]=f(x.balance)});return{n:p.name,code:p.product_code||'',bal:f(p.stock_balance),s,track:p.track_stock==='1'}})}catch(e){errs.push('products:'+e.message)}
 N.prod=prod.length;
 // رصيد كل عميل في دفترة (حساب العميل في شجرة الحسابات) لضبط كشف الحساب
 const BAL={};try{const ja=await all('/journal_accounts.json','JournalAccount');ja.forEach(a=>{const num=a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)];if(num)BAL[num]=(BAL[num]||0)+f(a.total_debit)-f(a.total_credit)})}catch(e){errs.push('balances:'+e.message)}
