@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796837517';
+const APP_VER='1796841466';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1488,13 +1488,19 @@ function dfCompare(){const body=h('div');let close;const file=h('input',{type:'f
     const tF=R2(FL.reduce((s,x)=>s+x.t,0)),tA=R2(inR.reduce((s,a)=>s+a.t,0));
     out.append(h('div',{class:'calc'},h('div',{},h('span',{},'إجمالي ملف دفترة (شامل الضريبة، من غير العينات)'),h('span',{},fmt(tF))),h('div',{},h('span',{},'إجمالي التطبيق لنفس المنطقة والفترة'),h('span',{},fmt(tA))),
       h('div',{class:'t'},h('span',{},'الفرق'),h('span',{style:Math.abs(tF-tA)<1?'color:#2e7d32':'color:var(--bad)'},Math.abs(tF-tA)<1?'✓ مطابق':fmt(tF-tA)))));
-    const fixOne=(a,why)=>{const u=S.customers[a.c];if(!u)return;if(u.mr&&u.mr.k==='inv'){u.ir=Object.assign({},u.ir,{[a.inv]:X.reg})}else moveCust(a.c,X.reg);saveCust()};
+    const AV=Object.values(A);
+    const whole=c=>AV.filter(a=>a.c===c&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&Math.abs(a.t)>0.005).every(a=>X.F[a.k]);
+    const fixOne=a=>{const u=S.customers[a.c];if(!u)return;
+      if(u.mr&&u.mr.k==='inv'){u.ir=Object.assign({},u.ir,{[a.inv]:X.reg})}
+      else if(whole(a.c))moveCust(a.c,X.reg);
+      else{const cur=custReg(a.c);const ir={};AV.filter(b=>b.c===a.c).forEach(b=>{ir[b.inv]=cur});ir[a.inv]=X.reg;S.customers[a.c]=Object.assign({},u,{mr:{k:'inv'},ir})}
+      saveCust()};
     const row=(t,sub,amt,btn)=>h('div',{class:'row',style:'padding:6px 0;border-bottom:1px solid var(--line);gap:6px'},h('div',{class:'grow'},h('b',{},t),h('div',{class:'mute',style:'font-size:13px'},sub)),h('b',{},fmt(amt)),btn||'');
     if(miss.length){const fixable=miss.filter(x=>A[x.k]&&S.customers[A[x.k].c]);
       out.append(h('h3',{},'❌ في دفترة ومش محسوبة في '+regName(X.reg)+' ('+miss.length+') — '+fmt(miss.reduce((s,x)=>s+x.t,0))));
       if(fixable.length)out.append(twoStep('🔀 انقل الكل لـ '+regName(X.reg)+' ('+fixable.length+')',()=>{fixable.forEach(x=>fixOne(A[x.k]));render();draw();toast('تم ✓')},'pri'));
-      out.append(h('div',{class:'note'},'العميل بينتقل بكل فواتيره. ولو عميل بيتعامل مع أكتر من منطقة (زي ليمون وفاتورة لكل منطقة)، الفاتورة دي بس هي اللي بتتحدد للمنطقة.'));
-      miss.forEach(x=>{const a=A[x.k];out.append(row(x.no+' • '+x.cn,a?'محسوبة في: '+(a.reg?regName(a.reg):'بدون منطقة')+((S.customers[a.c]||{}).mr?' • عميل متعدد المناطق':''):'⚠️ مش موجودة في التطبيق (لسه ما نزلتش من دفترة؟)',x.t,a&&S.customers[a.c]?h('button',{class:'chip',onclick:()=>{fixOne(a);render();draw();toast('تم ✓')}},'نقل'):''))})}
+      out.append(h('div',{class:'note'},'لو كل فواتير العميل في الفترة عند المندوب ده، العميل كله بينتقل. ولو العميل بيتعامل مع أكتر من مندوب (زي ليمون)، الفاتورة دي بس هي اللي بتتحسب للمنطقة دي، وباقي فواتيره بتفضل في مكانها.'));
+      miss.forEach(x=>{const a=A[x.k];const one=a&&S.customers[a.c]&&((S.customers[a.c].mr||{}).k==='inv'||!whole(a.c));out.append(row(x.no+' • '+x.cn,a?'محسوبة في: '+(a.reg?regName(a.reg):'بدون منطقة')+(one?' • العميل ده بيتعامل مع أكتر من مندوب':''):'⚠️ مش موجودة في التطبيق (لسه ما نزلتش من دفترة؟)',x.t,a&&S.customers[a.c]?h('button',{class:'chip',onclick:()=>{fixOne(a);render();draw();toast('تم ✓')}},one?'الفاتورة دي بس':'نقل العميل'):''))})}
     if(extra.length){out.append(h('h3',{},'➕ محسوبة في '+regName(X.reg)+' ومش في ملف دفترة ('+extra.length+') — '+fmt(extra.reduce((s,a)=>s+a.t,0))),h('div',{class:'note'},'دي غالبًا تبع مندوب تاني في دفترة. ارفع ملفه عشان تتنقل لمنطقته، أو افتح العميل من Accounts وانقله.'));
       extra.sort((a,b)=>a.d.localeCompare(b.d)).forEach(a=>out.append(row(a.inv.replace(/^.*#/,'#')+' • '+custName2(a.c),a.d.split('-').reverse().join('/'),a.t)))}
     if(diff.length){out.append(h('h3',{},'≠ نفس الفاتورة بمبلغ مختلف ('+diff.length+')'));diff.forEach(x=>out.append(row(x.no+' • '+x.cn,'دفترة '+fmt(x.t)+' • التطبيق '+fmt(A[x.k].t),x.t-A[x.k].t)))}
