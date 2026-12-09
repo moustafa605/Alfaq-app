@@ -154,6 +154,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .ctrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.ctrow:last-child{border-bottom:0}
 .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.calh{font-size:11.5px;text-align:center;opacity:.7}.calday{position:relative;aspect-ratio:1;border:1px solid var(--line);background:transparent;color:inherit;border-radius:10px;font:inherit;font-size:15px;padding:0}.calday.td{border-color:var(--pri);font-weight:800}.calday.on{background:var(--pri);color:#fff}.calday i{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;background:#c0392b;color:#fff;border-radius:8px;padding:0 5px}.calday i.dn{background:#17874a}.prog{height:8px;border-radius:6px;background:var(--line);margin-top:8px;overflow:hidden}.prog i{display:block;height:100%;background:var(--pri)}.picklist{display:flex;flex-direction:column;gap:4px;margin:6px 0}.pickitem{text-align:right;border:1px solid var(--line);background:transparent;color:inherit;border-radius:10px;padding:8px;font:inherit}.pickitem.on{border-color:var(--pri);background:rgba(0,150,136,.12)}
 .dealrow{border:1px solid var(--line);border-radius:12px;padding:8px;margin:6px 0}.dealrow.on{border-color:var(--pri);background:rgba(0,150,136,.06)}
+.logocard{text-align:center;background:#fff}.logocard img{max-width:70%;max-height:170px;object-fit:contain;display:block;margin:0 auto}
 .teamcard{background:var(--soft);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14.5px;line-height:1.7}
 .bulkbar{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 2px;border-bottom:1px solid var(--line)}
 .bulkbar select{flex:1}
@@ -169,7 +170,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796814525';
+const APP_VER='1796814817';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -571,7 +572,12 @@ function calCard(el,docs){
   for(let d=1;d<=days;d++){const k=mo+'-'+pad(d),L=byD[k]||[],open=L.filter(x=>!x.n.done).length;
     grid.append(h('button',{class:'calday'+(k===sel?' on':'')+(k===today()?' td':''),onclick:()=>{ui.calD=k;render()}},h('span',{},d),open?h('i',{},open):L.length?h('i',{class:'dn'},'✓'):''))}
   const nav=(n)=>{const dt=new Date(Y,M-1+n,1);ui.calM=dt.getFullYear()+'-'+pad(dt.getMonth()+1);render()};
-  el.append(h('div',{class:'card'},h('div',{class:'row'},h('button',{class:'chip',onclick:()=>nav(-1)},'›'),h('b',{class:'grow',style:'text-align:center'},'📅 '+mlabel(mo)),h('button',{class:'chip',onclick:()=>nav(1)},'‹')),grid));
+  let open=false;try{open=localStorage.getItem('calOpen')==='1'}catch(e){open=!!ui.calOpen}
+  const tog=v=>{ui.calOpen=v;try{localStorage.setItem('calOpen',v?'1':'0')}catch(e){}render()};
+  if(!open){const nT=(byD[today()]||[]).filter(x=>!x.n.done).length;
+    el.append(h('div',{class:'card logocard'},h('img',{src:'logo.jpg',alt:'ALFA Q'}),h('button',{class:'btn',style:'width:100%;margin-top:6px',onclick:()=>tog(true)},'📅 عرض التقويم'+(nT?' • '+nT+' تذكير اليوم':''))));if(!ui.calD)ui.calD=today()}
+  else el.append(h('div',{class:'card'},h('div',{class:'row'},h('button',{class:'chip',onclick:()=>nav(-1)},'›'),h('b',{class:'grow',style:'text-align:center'},'📅 '+mlabel(mo)),h('button',{class:'chip',onclick:()=>nav(1)},'‹')),grid,
+    h('button',{class:'chip',style:'margin-top:8px;width:100%',onclick:()=>tog(false)},'▲ إخفاء التقويم')));
   const L=(byD[sel]||[]).sort((a,b)=>a.n.rem.localeCompare(b.n.rem));
   const dn=new Date(sel+'T12:00:00');
   el.append(h('div',{class:'row',style:'margin-top:4px'},h('h3',{class:'grow',style:'margin:6px 0'},'🔔 '+WD[(dn.getDay()+1)%7]+' '+sel.split('-').reverse().join('/')+(sel===today()?' (اليوم)':'')),
