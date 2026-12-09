@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796854146';
+const APP_VER='1796856347';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1465,7 +1465,7 @@ function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border
     n.chk?h('div',{class:'note',style:'color:'+(n.chk.bad.length?'var(--bad)':'#2e7d32')},n.chk.bad.length?'⚠️ فحص تلقائي: '+n.chk.bad.length+' فاتورة مجموع أصنافها مش مساوي إجماليها في دفترة: '+n.chk.bad.join('، '):'✓ فحص تلقائي: كل الـ '+n.chk.inv+' فاتورة ومرتجع أصنافها مطابقة لإجمالياتها في دفترة'):'',
     n.chk&&n.chk.payNoClient?h('div',{class:'note'},'ℹ️ '+n.chk.payNoClient+' سند قبض في دفترة مش متسجل على حساب عميل (إيرادات تانية أو سند على حساب غلط) — مش داخلين في أرصدة العملاء.'):'',
     h('div',{class:'note',style:'color:'+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?'#2e7d32':'var(--warn)')},S.settings.dfCmpAt?'🧮 آخر مطابقة مع تقارير المناديب: '+S.settings.dfCmpAt.split('-').reverse().join('/')+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?' ✓':' — يُفضّل تعيدها (مرة كل شهر)'):'🧮 لسه ما اتعملتش مطابقة مع تقارير المناديب'),
-    n.jtypes?h('details',{},h('summary',{class:'mute',style:'font-size:12px'},'قيود دفترة على حسابات العملاء'),h('div',{class:'mute',style:'font-size:12px',dir:'ltr'},Object.entries(n.jtypes).map(([k,v])=>k+': '+v).join(' • ')+(n.jall?' | كل القيود: '+Object.entries(n.jall).map(([k,v])=>k+': '+v).join(' • '):'')+(n.jempty?' | بدون سطور: '+n.jempty:'')+(n.jaLook?' | حسابات: '+n.jaLook+' • bal '+(n.bal||0):'')+(n.cliOpen?' | cli: '+JSON.stringify(n.cliOpen):'')+(n.jaOpen?' | ja: '+JSON.stringify(n.jaOpen):''))):'');
+    n.jtypes?h('details',{},h('summary',{class:'mute',style:'font-size:12px'},'قيود دفترة على حسابات العملاء'),h('div',{class:'mute',style:'font-size:12px',dir:'ltr'},Object.entries(n.jtypes).map(([k,v])=>k+': '+v).join(' • ')+(n.jall?' | كل القيود: '+Object.entries(n.jall).map(([k,v])=>k+': '+v).join(' • '):'')+(n.jempty?' | بدون سطور: '+n.jempty:'')+(n.jaLook?' | حسابات: '+n.jaLook+' • bal '+(n.bal||0):'')+(n.opj?' | opj: '+JSON.stringify(n.opj):'')+(n.dbg?' | dbg: '+JSON.stringify(n.dbg):'')+(n.cliOpen?' | cli: '+JSON.stringify(n.cliOpen):'')+(n.jaOpen?' | ja: '+JSON.stringify(n.jaOpen):''))):'');
   if(S.settings.dfLive)box.append(h('div',{class:'note',style:'color:#2e7d32'},'✅ الفواتير والمرتجعات والتحصيل وأرصدة العملاء تنزل من دفترة تلقائيًا كل ساعة.'+(n.live?'':' (في انتظار أول مزامنة بعد إعادة البناء)')));
   else box.append(h('div',{class:'sample'},h('b',{},'♻️ إعادة بناء البيانات من دفترة'),h('div',{},'يمسح الفواتير والأرصدة والتحصيل القديم وينزلها كلها من دفترة بدلًا منها، وكشف حساب كل عميل يطابق رصيده في دفترة. الأطباء والعمولات والمناطق والفروع وبيانات الاستكمال تبقى كما هي. يتم تنزيل نسخة احتياطية على جهازك أولًا.'),
     twoStep('♻️ ابدأ إعادة البناء',()=>dfRebuild(),'pri')));
