@@ -18,6 +18,8 @@ cli.forEach(c=>{const num=String(c.client_number||'').padStart(6,'0');byId[Strin
 const items=x=>(x.InvoiceItem||[]).map(i=>{const q=f(i.quantity),u=f(i.unit_price),disc=f(i.calculated_discount),tx=f(i.summary_tax1)+f(i.summary_tax2);return[i.item||'',q,u,R2(q*u-disc),R2(tx)]});
 const docs={};const push=(m,k,v)=>{(docs[m]=docs[m]||{inv:[],pay:[]})[k].push(v)};
 const inv=await all('/invoices.json?recursive=1&date_from='+FROM,'Invoice');
+const SP={};inv.forEach(x=>{const n=byId[String(x.client_id)],sp=String(x.sales_person_id||'');if(n&&sp&&sp!=='0'){const o=SP[n]=SP[n]||{};o[sp]=(o[sp]||0)+1}});
+Object.entries(SP).forEach(([n,o])=>{if(C[n])C[n].sp=Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]});
 inv.filter(x=>x.draft!=='1'&&x.date>=FROM).forEach(x=>push(ym(x.date),'inv',{id:'df'+x.id,no:x.no,d:x.date,num:byId[String(x.client_id)]||'',cn:x.client_business_name||'',it:items(x),t:f(x.summary_total)}));N.inv=inv.length;
 async function returns(path,key,label){let L=[];try{L=await all(path+'?recursive=1','')}catch(e){errs.push(label+':'+e.message);return 0}
   let n=0;for(const w of L){const x=w[key]||w;if(!x||x.date<FROM||x.draft==='1')continue;let it=items(x);if(!it.length){const j=await get(path.replace('.json','')+'/'+x.id+'.json');const y=j&&j.data&&(j.data[key]||j.data);if(y)it=items(y)}
@@ -39,6 +41,7 @@ N.prod=prod.length;
 // رصيد كل عميل في دفترة (حساب العميل في شجرة الحسابات) لضبط كشف الحساب
 const BAL={};try{const ja=await all('/journal_accounts.json','JournalAccount');ja.forEach(a=>{const num=a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)];if(num)BAL[num]=(BAL[num]||0)+f(a.total_debit)-f(a.total_credit)})}catch(e){errs.push('balances:'+e.message)}
 N.bal=Object.keys(BAL).length;
+const STAFF={};try{(await all('/staff.json','Staff')).forEach(x=>{STAFF[String(x.id)]=((x.name||'')+' '+(x.last_name||'')).trim()||x.email_address||String(x.id)})}catch(e){errs.push('staff:'+e.message)}
 // سطور المبيعات بنفس شكل التطبيق
 const normP=s=>String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();
 const lines={},sum={},first={};
@@ -60,6 +63,6 @@ months.forEach(m=>{const x=docs[m];if(LIVE)ops.push(['lines/df_'+m,{list:lines[m
 const meta=(await db.doc('app/dftr_meta').get()).data()||{};
 (meta.months||[]).filter(m=>!docs[m]).forEach(m=>{if(LIVE)ops.push(['lines/df_'+m,{list:[]}]);ops.push(['ev/daftra_'+m,{m:{}}])});
 if(N.bal&&LIVE)ops.push(['ev/daftra_bal',{m:bal}]);
-ops.push(['app/dftr_cli',{m:C}],['app/dftr_prod',{list:prod,stores:st}],['app/dftr_meta',{at:Date.now(),from:FROM,months,n:N,err:errs}]);
+ops.push(['app/dftr_cli',{m:C}],['app/dftr_prod',{list:prod,stores:st}],['app/dftr_meta',{at:Date.now(),from:FROM,months,n:N,err:errs,staff:STAFF}]);
 for(let i=0;i<ops.length;i+=400){const B=db.batch();ops.slice(i,i+400).forEach(([p,v])=>B.set(db.doc(p),v));await B.commit()}
 console.log('ok',JSON.stringify(N),'months',months.length,'errors',errs.length?errs.join(' | '):'none');
