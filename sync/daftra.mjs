@@ -6,7 +6,7 @@ admin.initializeApp({credential:admin.credential.cert(JSON.parse(SA))});const db
 const sub=SUB.trim().replace(/^https?:\/\//,'').split('.')[0];const base=`https://${sub}.daftra.com/api2`;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function get(p,tries=3){for(let i=0;i<tries;i++){try{const r=await fetch(base+p,{headers:{apikey:KEY,Accept:'application/json'}});if(r.status===429||r.status>=500){await sleep(2000*(i+1));continue}if(r.status!==200)return{err:r.status};return await r.json()}catch(e){await sleep(1500)}}return{err:'net'}}
-async function all(path,key,stop){const out=[];for(let p=1;p<=300;p++){const j=await get(path+(path.includes('?')?'&':'?')+'limit=100&page='+p);if(j.err){if(p===1)throw new Error(path+' '+j.err);break}const d=(j.data||[]).map(x=>x[key]||x);out.push(...d);if(stop&&d.length&&d.every(stop))break;if(d.length<100||!(j.pagination&&j.pagination.next))break}return out}
+async function all(path,key,stop){const out=[];let prev=null;for(let p=1;p<=300;p++){const j=await get(path+(path.includes('?')?'&':'?')+'limit=100&page='+p);if(j.err){if(p===1)throw new Error(path+' '+j.err);break}const d=(j.data||[]).map(x=>x[key]||x);const k0=JSON.stringify(d[0]&&d[0].id);if(p>1&&k0===prev)break;prev=k0;out.push(...d);if(stop&&d.length&&d.every(stop))break;if(d.length<100||(j.pagination&&j.pagination.next===null))break}return out}
 const f=v=>+v||0,R2=v=>Math.round(v*100)/100,ym=d=>String(d).slice(0,7);
 const today=new Date().toISOString().slice(0,10);
 const QUICK=process.env.MODE==='quick';
@@ -49,17 +49,20 @@ N.bal=Object.keys(BAL).length;
 // فحص تلقائي: مجموع أصناف كل فاتورة لازم يساوي إجماليها في دفترة
 const CHK={inv:0,bad:[]};Object.values(docs).forEach(x=>x.inv.forEach(v=>{CHK.inv++;const s2=R2(v.it.reduce((a,[p,q,u,n,tx])=>a+n+tx,0));if(Math.abs(s2-v.t)>0.05)CHK.bad.push((v.r?v.r+' ':'')+v.no+' ('+s2+' ≠ '+v.t+')')}));CHK.bad=CHK.bad.slice(0,30);CHK.payNoClient=nNo;N.chk=CHK;
 // قيود دفترة على حسابات العملاء (أرصدة افتتاحية، تسويات، سداد بقيد...) بتواريخها الحقيقية
-const JE={},JT={},JALL={};let jEmpty=0,jFetched=0;if(!QUICK&&N.bal)try{const js=await all('/journals.json','Journal');N.jr=js.length;
+const JE={},JT={},JALL={};let jEmpty=0,jFetched=0,jaLook=0,jaHit=0;if(!QUICK&&N.bal)try{const js=await all('/journals.json','Journal');N.jr=js.length;
   for(const j of js){if(j.draft==='1')continue;const et=String(j.entity_type||''),eid=String(j.entity_id||'');
     const known=/invoice|credit|refund|income|expense|payment|receipt|purchase|pos|stock|requisition/i.test(et);JALL[et||'manual']=(JALL[et||'manual']||0)+1;
     let TR=j.JournalTransaction;if(TR&&!Array.isArray(TR))TR=Object.values(TR);
     // القيد في القائمة أحيانًا بييجي من غير سطوره (زي الأرصدة الافتتاحية) — نجيبه لوحده
     if(!known&&(!TR||!TR.length)&&jEmpty++<500){const d=await get('/journals/'+j.id+'.json');const x=d&&d.data;let t2=x&&(x.JournalTransaction||(x.Journal&&x.Journal.JournalTransaction));if(t2&&!Array.isArray(t2))t2=Object.values(t2);if(t2&&t2.length){TR=t2;jFetched++}}
-    for(const t of (TR||[])){const num=JAC[String(t.journal_account_id)];if(!num)continue;const tk=(known?'skip:':'')+(et||'manual');JT[tk]=(JT[tk]||0)+1;if(known)continue;
+    for(const t of (TR||[])){const jid=String(t.journal_account_id||'');let num=JAC[jid];
+      // حساب العميل ممكن ميكونش في قائمة الحسابات اللي رجعت (القائمة بتقف عند أول صفحة) — نسأل عنه لوحده ونحفظه
+      if(!num&&jid&&!known){if(JA[jid]===undefined){const jj=await get('/journal_accounts/'+jid+'.json');const a=jj&&jj.data&&(jj.data.JournalAccount||jj.data);JA[jid]=a&&a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)]?byId[String(a.entity_id)]:'';jaNew++;jaLook++}num=JA[jid];if(num)jaHit++}
+      if(!num)continue;const tk=(known?'skip:':'')+(et||'manual');JT[tk]=(JT[tk]||0)+1;if(known)continue;
       const amt=R2(f(t.debit)-f(t.credit));if(Math.abs(amt)<0.005||!j.date)continue;const d=String(j.date).slice(0,10);
       (JE[ym(d)]=JE[ym(d)]||{})['dfj'+t.id]={id:'dfj'+t.id,k:'adj',c:num,amt,d,note:(String(j.description||t.description||'قيد').slice(0,80))+(j.number?' — قيد #'+j.number:''),src:'daftra',by:'daftra',at:1};
       sum[num]=(sum[num]||0)+amt;if(!first[num]||d<first[num])first[num]=d}}}catch(e){errs.push('journals:'+e.message)}
-N.jtypes=JT;N.jall=JALL;N.jempty=jEmpty+'/'+jFetched;
+if(jaNew)await jaRef.set({m:JA});N.jtypes=JT;N.jaLook=jaLook+'/'+jaHit;N.jall=JALL;N.jempty=jEmpty+'/'+jFetched;
 const STAFF={};
 // سطور المبيعات بنفس شكل التطبيق
 const normP=s=>String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();
