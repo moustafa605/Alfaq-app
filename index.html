@@ -173,7 +173,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796831168';
+const APP_VER='1796831988';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1177,7 +1177,12 @@ function secFill(el){
   const C=compute();
   const FS=S.settings.fillStart||'2026-11-01';
   if(ui.month+'-31'<FS){el.append(h('div',{class:'empty'},'هذا الشهر قبل '+FS.split('-').reverse().join('/')+' — تُحتسب في الإحصائيات فقط، ولا يلزم استكمالها.'));return}
-  let rows=C.rows.filter(r=>r.m===ui.month&&visibleLine(r.l)&&r.d>=FS&&(!S.me.own||S.me.own.has(lineRegion(r.l))));
+  let rows=C.rows.filter(r=>r.m===ui.month&&visibleLine(r.l)&&r.d>=FS);
+  {const rs=isRep()&&S.me.regs&&S.me.regs.size>1?[...S.me.regs]:null;
+    if(rs){if(!rs.includes(ui.rtab))ui.rtab=(S.me.own&&[...S.me.own][0])||rs[0];const all=rows;
+      el.append(h('div',{class:'regtabs'},rs.map(id=>h('button',{class:ui.rtab===id?'on':'',onclick:()=>{ui.rtab=id;ui.inv=null;window.scrollTo(0,0);render()}},'📍 '+regName(id)+(S.me.own&&S.me.own.has(id)?'':' 👔'),h('small',{},new Set(all.filter(r=>lineRegion(r.l)===id).map(r=>r.inv)).size+' فاتورة')))));
+      rows=rows.filter(r=>lineRegion(r.l)===ui.rtab)}
+    else if(S.me.own)rows=rows.filter(r=>S.me.own.has(lineRegion(r.l)))}
   if(isAdmin()&&ui.freg)rows=rows.filter(r=>ui.freg==='-'?!r.reg:r.reg===ui.freg);
   const todo=rows.filter(r=>!r.done);
   el.append(h('div',{class:'kpis'},
