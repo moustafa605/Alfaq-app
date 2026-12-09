@@ -1,0 +1,20 @@
+name: daftra-sync
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: probe | sync
+        default: probe
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: probe
+        if: ${{ github.event.inputs.mode == 'probe' }}
+        env:
+          DAFTRA_SUBDOMAIN: ${{ secrets.DAFTRA_SUBDOMAIN }}
+          DAFTRA_API_KEY: ${{ secrets.DAFTRA_API_KEY }}
+        run: node sync/probe.mjs
