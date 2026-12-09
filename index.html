@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796846613';
+const APP_VER='1796847019';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1528,11 +1528,11 @@ function mergeDup(o,k){const a=S.customers[o],b=S.customers[k];if(!a||!b||o===k)
   const mv=Object.values(S.ev||{}).filter(e=>e.c===o&&!e.del&&e.src!=='daftra').map(e=>Object.assign({},e,{c:k}));if(mv.length)saveEvBatch(mv);
   const cfg=cl(collCfg());let ch=false;cfg.list.forEach(y=>{const i=(y.custs||[]).indexOf(o);if(i>=0){y.custs.splice(i,1);if(!y.custs.includes(k))y.custs.push(k);ch=true}});if(ch){S.coll=cfg;put('app/coll',cfg)}}
 function dfApply(files){const A=appInvs(),AV=Object.values(A);const by={};
-  files.forEach(X=>Object.values(X.F).forEach(x=>{const a=A[x.k];if(!a||!S.customers[a.c]||S.customers[a.c].regs)return;const o=by[a.c]=by[a.c]||{regs:{},inv:{}};o.regs[X.reg]=(o.regs[X.reg]||0)+Math.abs(x.t)+0.001;o.inv[a.inv]=X.reg}));
+  files.forEach(X=>Object.values(X.F).forEach(x=>{const a=A[x.k];if(!a||!S.customers[a.c]||S.customers[a.c].regs)return;const o=by[a.c]=by[a.c]||{regs:{},inv:{},last:''};o.regs[X.reg]=(o.regs[X.reg]||0)+Math.abs(x.t)+0.001;o.inv[a.inv]=X.reg;if(x.d>=o.last){o.last=x.d;o.lastReg=X.reg}}));
   let n=0;Object.entries(by).forEach(([c,o])=>{const rs=Object.keys(o.regs);const u=S.customers[c];
     if(rs.length===1&&!(u.mr&&u.mr.k==='inv')){if(custReg(c)!==rs[0]){const v=Object.assign({},u,{reg:rs[0]});delete v.nw;delete v.conf;S.customers[c]=v;n++}}
-    else{const main=Object.entries(o.regs).sort((a,b)=>b[1]-a[1])[0][0];const ir=Object.assign({},u.ir||{});AV.filter(b=>b.c===c).forEach(b=>{if(!ir[b.inv])ir[b.inv]=o.inv[b.inv]||custReg(c)||main});Object.assign(ir,o.inv);
-      const v=Object.assign({},u,{mr:Object.assign({},u.mr||{},{k:'inv'}),ir});if(!v.reg)v.reg=main;delete v.nw;S.customers[c]=v;n++}});
+    else{const main=o.lastReg||Object.entries(o.regs).sort((a,b)=>b[1]-a[1])[0][0];const ir=Object.assign({},u.ir||{});AV.filter(b=>b.c===c).forEach(b=>{if(!ir[b.inv])ir[b.inv]=o.inv[b.inv]||custReg(c)||main});Object.assign(ir,o.inv);
+      const v=Object.assign({},u,{mr:Object.assign({},u.mr||{},{k:'inv'}),ir,reg:main});delete v.nw;S.customers[c]=v;n++}});
   saveCust();return n}
 function dfBanner(el){if(!isAdmin()||ui.as)return;try{const P=pendingCusts(),K='pendN_'+(S.me.id||''),old=+localStorage.getItem(K)||0;if(P.length>old){const nw=P.slice(-(P.length-old)).map(c=>custName2(c));notify('🆕 عميل جديد من دفترة',nw.slice(0,3).join('، ')+(nw.length>3?' و'+(nw.length-3)+' آخرين':'')+' — حدد منطقته','pend'+P.length)}localStorage.setItem(K,String(P.length))}catch(e){}if(S.settings.dfSp&&!S.me.lim){delete S.settings.dfSp;saveSettings()}try{dfEnsure()}catch(e){}}
 function dfDownload(name,obj){try{const b=new Blob([JSON.stringify(obj)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}catch(e){}}
