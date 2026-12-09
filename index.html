@@ -167,7 +167,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796809894';
+const APP_VER='1796810333';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -361,7 +361,7 @@ function noteForm(d,n){
       n.t=t.value.trim();n.rem=on.checked?(dt.value||today())+'T'+(tm.value||'10:00'):'';n.by=S.me.id||'admin';
       mut(d.id,z=>{z.log=(z.log||[]).filter(x=>x.id!==n.id);z.log.unshift(Object.assign({done:false},n))});close();
       if(n.rem){const dd=S.doctors.find(x=>x.id===d.id);sheet(h('div',{},h('h2',{},'تم تسجيل التذكير ✓'),h('div',{},fmtRem(n.rem)),
-        h('div',{class:'note'},'سيظهر في صفحة "اليوم" في موعده. ولتنبيه الجوال حتى مع إغلاق التطبيق، أضفه إلى التقويم:'),calBtns(dd,n)))}
+        h('div',{class:'note'},'سيظهر في صفحة "التنبيهات" في موعده. ولتنبيه الجوال حتى مع إغلاق التطبيق، أضفه إلى التقويم:'),calBtns(dd,n)))}
       else toast('تم الحفظ ✓')}},'حفظ'),
       !isNew&&twoStep('حذف',()=>{mut(d.id,z=>{z.log=(z.log||[]).filter(x=>x.id!==n.id)});close()}))));
 }
@@ -512,6 +512,26 @@ function repTabs(el,cs){const rs=isRep()&&S.me.regs&&S.me.regs.size>1?[...S.me.r
   if(!rs.includes(ui.rtab))ui.rtab=(S.me.own&&[...S.me.own][0])||rs[0];
   el.append(h('div',{class:'regtabs'},rs.map(id=>h('button',{class:ui.rtab===id?'on':'',onclick:()=>{ui.rtab=id;ui.creg=id;window.scrollTo(0,0);render()}},'📍 '+regName(id),h('small',{},cs.filter(c=>custReg(c)===id).length+' عميل')))));
   return cs.filter(c=>custReg(c)===ui.rtab)}
+/* ===== عملاء جدد بانتظار تحديد المنطقة ===== */
+const CITY=[[/جنوب/,['ابها','خميس','جازان','جيزان','نجران','الباحه','بيشه','محايل','صبيا','ابو عريش','صامطه','سراه','النماص','الجنوب','عسير']],[/مك|جد/,['مكه','جده','رابغ','الليث','القنفذه','الجموم','الكامل']],[/طائف/,['الطائف','الحويه','تربه','الخرمه','رنيه']],[/رياض/,['الرياض','الخرج','المجمعه','الدوادمي','القويعيه','الزلفي','شقراء']]];
+function guessReg(name){const n=nmCust(name);for(const r of regions()){const nm=nmCust(r.name);const g=CITY.find(([re])=>re.test(nm));const kws=(g?g[1]:[]).concat(nm.split(' ').filter(w=>w.length>2&&w!=='المنطقه'));const T=' '+n.replace(/[^\u0621-\u064Aa-z0-9 ]/gi,' ').replace(/\s+/g,' ')+' ';if(kws.some(k=>{const q=nmCust(k);return T.includes(' '+q+' ')||T.includes(' ال'+q.replace(/^ال/,'')+' ')||T.includes(' '+q.replace(/^ال/,'')+' ')}))return r.id}
+  const pool=Object.entries(S.customers).filter(([c,v])=>v.reg&&!v.nw);const b=bestMatch(name,pool);return b&&b.sc>=.85?custReg(b.c):''}
+const pendingCusts=()=>Object.keys(S.customers).filter(c=>{const v=S.customers[c];return v&&v.nw&&!custReg(c)&&!v.regs});
+function pendBanner(el){if(!isAdmin())return;const P=pendingCusts();if(P.length)el.append(h('button',{class:'fqbanner',style:'background:#b25b00',onclick:assignNew},'🆕 '+P.length+' عميل جديد بانتظار تحديد المنطقة — اضغط هنا'))}
+function assignNew(){
+  const body=h('div');let close;
+  const draw=()=>{body.textContent='';const P=pendingCusts();
+    if(!P.length){body.append(h('div',{class:'empty'},'✓ تم تحديد منطقة جميع العملاء الجدد'));return}
+    const tot={},inv={};S.lines.forEach(l=>{if(!isSample(l)){tot[l.c]=(tot[l.c]||0)+l.n;(inv[l.c]=inv[l.c]||new Set()).add(l.inv)}});
+    const G=P.map(c=>({c,g:guessReg(custName2(c))}));const nG=G.filter(x=>x.g).length;
+    body.append(h('div',{class:'note'},'عملاء ظهروا في ملفات الاستيراد ولم تُحدد منطقتهم بعد، لذلك لا يظهرون لأي مندوب. اختر منطقة كل عميل وسيظهر فورًا في حسابات مناديب منطقته.'));
+    if(nG)body.append(h('button',{class:'btn pri',style:'width:100%;margin-bottom:8px',onclick:()=>{G.forEach(x=>{if(x.g){S.customers[x.c]=Object.assign({},S.customers[x.c],{reg:x.g});delete S.customers[x.c].nw}});saveCust();draw();render();toast('تم تطبيق '+nG+' اقتراح ✓')}},'✓ تطبيق المقترحات ('+nG+' عميل)'));
+    G.forEach(({c,g})=>body.append(h('div',{class:'ccard',style:'border-right-color:#b25b00'},h('b',{},custName2(c)),
+      h('div',{class:'mute'},[(inv[c]?inv[c].size+' فاتورة':''),(tot[c]?'مبيعات '+fmt(tot[c]):''),g?'💡 مقترح: '+regName(g):''].filter(Boolean).join(' • ')),
+      h('div',{class:'chips',style:'margin-top:6px'},regions().map(r=>h('button',{class:'chip'+(r.id===g?' on':''),onclick:()=>{S.customers[c]=Object.assign({},S.customers[c],{reg:r.id});delete S.customers[c].nw;saveCust();draw();render();toast(custName2(c)+' ← '+r.name+' ✓')}},'📍 '+r.name)),
+        h('button',{class:'chip',onclick:()=>{S.customers[c]=Object.assign({},S.customers[c]);delete S.customers[c].nw;saveCust();draw();render()}},'تخطي')))))};
+  draw();close=page('🆕 عملاء جدد','تحديد المنطقة',body);
+}
 function secRepCust(el){
   const cs=repTabs(el,stkScope());const inv={},lastD={};S.lines.forEach(l=>{if(isSample(l))return;(inv[l.c]=inv[l.c]||new Set()).add(l.inv);if(!lastD[l.c]||l.d>lastD[l.c])lastD[l.c]=l.d});
   el.append(h('div',{class:'teamcard'},h('b',{},'👥 عملاء '+(ui.rtab&&S.me.regs&&S.me.regs.size>1?regName(ui.rtab):[...(S.me.regs||[])].map(regName).join('، '))),h('div',{},cs.length+' عميل')));
@@ -541,11 +561,11 @@ function secStock(el){
 const root=()=>document.getElementById('app');
 function tabsFor(){
   const r=S.me.role;
-  if(r==='view')return[['stats','الإحصائيات'],['coll','Collection']];
+  if(r==='view')return[['stats','Reports'],['coll','Collection']];
   if(r==='col')return[['coll','Collection']];
   if(r==='join'||r==='none')return[];
-  const t=[['today','اليوم'],['docs','الأطباء'],['sales','Sales']];
-  if(r==='admin'||S.settings.repStats)t.push(['stats','الإحصائيات']);
+  const t=[['today','التنبيهات'],['docs','Accounts'],['sales','Sales']];
+  if(r==='admin'||S.settings.repStats)t.push(['stats','Reports']);
   if(r==='admin')t.push(['coll','Collection'],['more','الإدارة']);else t.push(['coll','Collection'],['more','الرسائل']);
   return t;
 }
@@ -560,7 +580,7 @@ function render(){
   if(S.me.role==='none'){el.append(h('header',{},h('h1',{},'ألفا كيو')));viewNoRole(el);return}
   const tabs=tabsFor();
   if(tabs.length&&!tabs.some(t=>t[0]===ui.tab))ui.tab=tabs[0][0];
-  const titles={coll:'Collection',today:'اليوم',docs:'الأطباء',sales:'Sales',stats:'الإحصائيات',more:isAdmin()?'الإدارة':'الرسائل'};
+  const titles={coll:'Collection',today:'التنبيهات والمتابعة',docs:'Accounts — المجمعات وجهات الاتصال',sales:'Sales',stats:'Reports',more:isAdmin()?'الإدارة':'صيغ الرسائل'};
   const who=isAdmin()?'مسؤول':isCol()?'Collection — '+S.me.name:isRep()?'مندوب — '+[...S.me.regs].map(regName).join('، '):S.me.role==='view'?'عرض فقط':'';
   const k=navKey();if(!navBack&&navStack[navStack.length-1]!==k)navStack.push(k);navBack=false;if(navStack.length>40)navStack.shift();
   const home=tabsFor().length&&ui.tab===tabsFor()[0][0]&&navStack.length<=1;
@@ -572,7 +592,7 @@ function render(){
   if(tabs.length>1)el.append(h('nav',{},h('div',{class:'in'},tabs.map(([k,l])=>{
     const b=h('button',{class:ui.tab===k?'on':'',onclick:()=>{ui.tab=k;ui.open=null;window.scrollTo(0,0);render()}},l);
     b.insertAdjacentHTML('afterbegin',ICON[k]||ICON.more);return b;}))));
-  if(ui.tab==='docs')el.append(h('button',{class:'fab',onclick:()=>docForm()},'+ طبيب'));
+  if(ui.tab==='docs')el.append(h('button',{class:'fab',onclick:()=>docForm()},'+ جهة اتصال'));
 }
 function viewJoin(el){
   const id=safeId('u'+(S.me.id||''));const j=S.joins[id];
@@ -603,9 +623,10 @@ function mnav(){return h('div',{class:'mnav'},h('button',{onclick:()=>{ui.month=
 
 /* ================= اليوم ================= */
 function viewToday(el){
+  pendBanner(el);
   if(!S.loaded){el.append(h('div',{class:'empty'},'جارٍ تحميل البيانات...'));return;}
   const docs=myDoctors();
-  if(!docs.length){el.append(h('div',{class:'card'},h('b',{},'لا يوجد أطباء بعد'),h('div',{class:'mute'},'أضف الأطباء من تبويب الأطباء.'+(isRep()?' يجب أن يكون المجمع تابعًا لمنطقتك.':'')),
+  if(!docs.length){el.append(h('div',{class:'card'},h('b',{},'لا يوجد أطباء بعد'),h('div',{class:'mute'},'أضف الأطباء من تبويب Accounts.'+(isRep()?' يجب أن يكون المجمع تابعًا لمنطقتك.':'')),
     ));return;}
   const t=today();
   const list=docs.map(d=>({d,i:dueInfo(d)}));
@@ -739,6 +760,7 @@ function docForm(d,preset,after){
 
 /* ================= الفواتير ================= */
 function viewSales(el){
+  pendBanner(el);
   const secs=isAdmin()?[['fill','استكمال الفواتير'],['stk','📦 Stock'],['smp','العينات'],['imp','استيراد'],['cust','👥 العملاء']]:[['rcust','👥 عملائي'],['fill','استكمال الفواتير'],['stk','📦 Stock'],['smp','العينات']];
   if(!secs.some(s=>s[0]===ui.sec))ui.sec='fill';
   el.append(h('div',{class:'seg scroll'},secs.map(([k,l])=>h('button',{class:'chip'+(ui.sec===k?' on':''),onclick:()=>{ui.sec=k;render()}},l))));
@@ -1010,11 +1032,11 @@ function secImp(el){
           const lk=mrS.get();
           newC.forEach(c=>{const l=fresh.find(x=>x.c===c);if(isSample(l)){S.customers[c]={n:l.cn,regs:guessSampleRegs(l.cn)};return}
             const fc=byCodeF[c];if(fc){addAlias(fc,l.cn);if(fc[0]==='n'){migrateCust(fc,c)}return}
-            const o=byNameN[nmCust(l.cn)]||lk[nmCust(l.cn)];if(o&&S.customers[o]){addAlias(o,l.cn);migrateCust(o,c);return}S.customers[c]=isSample(l)?{n:l.cn,regs:guessSampleRegs(l.cn)}:{n:l.cn,cx:'',reg:''}});
+            const o=byNameN[nmCust(l.cn)]||lk[nmCust(l.cn)];if(o&&S.customers[o]){addAlias(o,l.cn);migrateCust(o,c);return}S.customers[c]=isSample(l)?{n:l.cn,regs:guessSampleRegs(l.cn)}:{n:l.cn,cx:'',reg:'',nw:1}});
           let nAssigned=0,nConf=0;if(freg.value){[...new Set(parsed.filter(l=>!isSample(l)).map(l=>l.c))].forEach(c=>{const cu=S.customers[c];if(!cu)return;const cr=custReg(c);if(!cr){S.customers[c]=Object.assign({},cu,{reg:freg.value});nAssigned++}else if(cr!==freg.value){S.customers[c]=Object.assign({},cu,{conf:[...new Set([cr,freg.value].concat(cu.conf||[]))]});nConf++}})}
           addLines(fresh.map(l=>Object.assign({id:uid()},l)));
           saveProducts();saveCust();ui.month=ms[ms.length-1];ui.sec=newC.some(c=>!S.customers[c].reg&&!S.customers[c].regs)?'cust':'fill';render();
-          if(nConf)ui.sec='cust';render();toast('تم استيراد '+fresh.length+' سطر ✓'+(nAssigned?' — وتم إسناد '+nAssigned+' عميل على '+regName(freg.value):'')+(nConf?' — ⚠️ '+nConf+' عميل مسجل في منطقتين، يرجى تحديد منطقته':''));}},'استيراد '+fresh.length+' سطر')));
+          if(nConf)ui.sec='cust';render();if(pendingCusts().length)setTimeout(assignNew,300);toast('تم استيراد '+fresh.length+' سطر ✓'+(nAssigned?' — وتم إسناد '+nAssigned+' عميل على '+regName(freg.value):'')+(nConf?' — ⚠️ '+nConf+' عميل مسجل في منطقتين، يرجى تحديد منطقته':''));}},'استيراد '+fresh.length+' سطر')));
       if(newP.length)out.append(h('div',{class:'note'},newP.length+' صنف جديد ستتم إضافته — أدخل التكلفة من "الإدارة ← الأصناف".'));
       if(fzS.length)out.append(mrS);
       if(newC.length)out.append(h('div',{class:'note'},newC.length+' عميل جديد — بعد الاستيراد حدد مجمع كل عميل ليظهر لمندوب منطقته.'));
@@ -1155,7 +1177,7 @@ function agingAllImport(){
           const D=dt.value||today(),base=new Date(D+'T12:00:00');const evs=[];
           list.forEach(x=>{let c=find(x);
             if(c&&c[0]==='n'&&x.code&&!S.customers[x.code]){migrateCust(c,x.code);c=x.code}
-            if(!c){c=x.code||('n'+safeId(uid()));const v={n:x.name,cx:'',reg:'',num:nextNum()};if(x.code)v.code=x.code;S.customers[c]=v;find.add(c,v)}
+            if(!c){c=x.code||('n'+safeId(uid()));const v={n:x.name,cx:'',reg:'',num:nextNum(),nw:1};if(x.code)v.code=x.code;S.customers[c]=v;find.add(c,v)}
             else{const nu=Object.assign({},S.customers[c]);if(x.code&&!nu.code)nu.code=x.code;if(!nu.num)nu.num=nextNum();S.customers[c]=nu}
             S.customers[c].ls=D;
             x.b.forEach((amt,i)=>{if(Math.abs(amt)<0.005)return;const d=new Date(base);d.setDate(d.getDate()-cols[i].off);
@@ -1189,7 +1211,7 @@ function custEdit(c,rid,after){
     if(dup){toast('يوجد عميل آخر بنفس الاسم أو الكود: '+dup[1].n);return}
     let key=c;if(isNew)key=code||('n'+safeId(uid()));else if(key[0]==='n'&&code&&!S.customers[code]){migrateCust(key,code);key=code}
     const nu=Object.assign({},S.customers[key]||{},{n,cx:f.cx.value.trim(),reg:f.reg.value,al:f.al.value.split('\n').map(x=>x.trim()).filter(Boolean)});if(code)nu.code=code;else delete nu.code;
-    if(!nu.num)nu.num=nextNum();if(f.reg.value)delete nu.conf;S.customers[key]=nu;
+    if(!nu.num)nu.num=nextNum();if(f.reg.value){delete nu.conf;delete nu.nw}S.customers[key]=nu;
     if(nu.cx&&!S.complexes[nu.cx]&&nu.reg){S.complexes[nu.cx]=nu.reg;saveCx()}
     const cfg=cl(collCfg());cfg.list.forEach(y=>{y.custs=(y.custs||[]).filter(k=>k!==key&&k!==c)});if(f.col.value){const y=cfg.list.find(z=>z.id===f.col.value);y.custs=(y.custs||[]).concat(key)}
     S.coll=cfg;put('app/coll',cfg);saveCust();close();render();if(after)after(key);toast(isNew?'تمت إضافة العميل #'+nu.num+' ✓':'تم الحفظ ✓')};
@@ -1206,6 +1228,7 @@ function custListExport(L,title){
   return exportBar(()=>exportXlsx([{title,R}],null),()=>exportPdf(title,()=>tableEl(R,true)));
 }
 function secCust(el){
+  pendBanner(el);
   if(isAdmin())ensureNums();
   const cs=Object.entries(S.customers).filter(([c,v])=>!/عينات/.test(v.n||'')&&!v.regs);
   const sm=Object.entries(S.customers).filter(([c,v])=>/عينات/.test(v.n||'')||v.regs);
@@ -1255,7 +1278,7 @@ function secCust(el){
   const mv=regionSelect('',true);
   if(L.length)el.append(h('div',{class:'bulkbar'},h('label',{class:'ck',style:'margin:0'},h('input',{type:'checkbox',checked:L.length&&L.every(([c])=>F.sel[c]),onchange:e=>{L.forEach(([c])=>{F.sel[c]=e.target.checked});render()}}),'تحديد الكل ('+L.length+')'),
     selN?h('div',{class:'row',style:'gap:6px;margin-top:6px'},h('span',{},'نقل '+selN+' لـ'),mv,h('button',{class:'btn pri',style:'flex:none',onclick:()=>{if(!mv.value){toast('اختر المنطقة');return}
-      Object.keys(F.sel).filter(k=>F.sel[k]).forEach(c=>{S.customers[c]=Object.assign({},S.customers[c],{reg:mv.value});delete S.customers[c].conf});saveCust();F.sel={};render();toast('تم النقل إلى '+regName(mv.value)+' ✓')}},'نقل')):null,
+      Object.keys(F.sel).filter(k=>F.sel[k]).forEach(c=>{S.customers[c]=Object.assign({},S.customers[c],{reg:mv.value});delete S.customers[c].conf;delete S.customers[c].nw});saveCust();F.sel={};render();toast('تم النقل إلى '+regName(mv.value)+' ✓')}},'نقل')):null,
     selN&&isAdmin()?h('div',{style:'margin-top:6px'},twoStep('🗑️ حذف '+selN+' عميل',()=>{const ks=Object.keys(F.sel).filter(k=>F.sel[k]);delCustomers(ks);F.sel={};render();toast('تم حذف '+ks.length+' عميل')})):null));
   const lim=ui.more.cl||60;
   L.slice(0,lim).forEach(([c,v])=>{const x=LG[c],r=custReg(c),col=collOf(c);
@@ -1639,7 +1662,7 @@ function setColCust(colId,c,on){const cfg=cl(collCfg());cfg.list.forEach(x=>{x.c
 
 /* ---- شاشات ---- */
 function viewColl(el){
-  const secs=isCol()?[['cust','عملائي'],['fc','Forecast'],['stk','📦 Stock']]:isRep()?[['ov','نظرة عامة'],['cust','العملاء'],['fc','Forecast'],['st','📊 الإحصائيات']]:isAdmin()?[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','Forecast'],['stk','📦 Stock'],['al','التنبيهات'],['set','الإعدادات']]:[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','Forecast'],['stk','📦 Stock']];
+  const secs=isCol()?[['cust','عملائي'],['fc','Forecast'],['stk','📦 Stock']]:isRep()?[['ov','نظرة عامة'],['cust','العملاء'],['fc','Forecast'],['st','📊 الإحصائيات']]:isAdmin()?[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','Forecast'],['stk','📦 Stock'],['al','تنبيهات التحصيل'],['set','الإعدادات']]:[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','Forecast'],['stk','📦 Stock']];
   if(!secs.some(s=>s[0]===ui.csec))ui.csec=secs[0][0];
   el.append(h('div',{class:'seg scroll'},secs.map(([k,l])=>h('button',{class:'chip'+(ui.csec===k?' on':''),onclick:()=>{ui.csec=k;render()}},l))));
   const cr=isCol()?[...new Set([...(S.me.cregs||[])].concat([...(S.me.custs||[])].map(custReg).filter(Boolean)))]:isAdmin()||S.me.role==='view'?regions().map(r=>r.id):isRep()?[...(S.me.regs||[])]:[];
@@ -2173,7 +2196,7 @@ function prodForm(p){
 }
 function secReg(el){
   const rs=regions();
-  {const cur=adminRegs();el.append(h('div',{class:'card'},h('b',{},'📍 منطقتي الشخصية'),h('div',{class:'note'},'المنطقة التي تعمل بها كمندوب. تظهر مجمعاتها وأطباؤها فقط في صفحتي "اليوم" و"الأطباء" في حسابك (مع إمكانية عرض جميع المناطق).'),
+  {const cur=adminRegs();el.append(h('div',{class:'card'},h('b',{},'📍 منطقتي الشخصية'),h('div',{class:'note'},'المنطقة التي تعمل بها كمندوب. تظهر مجمعاتها وجهات اتصالها فقط في صفحتي "التنبيهات" و"Accounts" في حسابك (مع إمكانية عرض جميع المناطق).'),
     h('div',{},rs.map(r=>h('label',{class:'ck'},h('input',{type:'checkbox',checked:cur.includes(r.id),onchange:e=>{const v=new Set(adminRegs());e.target.checked?v.add(r.id):v.delete(r.id);S.settings.myRegs=[...v];saveSettings();render()}}),r.name)))))}
   el.append(h('div',{class:'note'},'لكل منطقة مندوب. أنشئ حسابًا للمندوب بالأسفل واختر منطقته، ليظهر له عملاء وأطباء منطقته فقط.'));
   accountsSection(el);
@@ -2359,7 +2382,7 @@ function accountForm(uid0){
       !isNew&&twoStep('إلغاء الصلاحية',async()=>{await DB.doc('roles/'+uid0).delete();linkUi(uid0,null);close();toast('تم إلغاء الصلاحية — لن يتمكن الحساب من الوصول للبيانات')}))));
 }
 function accountsSection(el){
-  el.append(h('h3',{},'الحسابات'),h('div',{class:'note'},'أنشئ حسابًا لكل مندوب أو مدير ببريده الإلكتروني وكلمة مرور مبدئية، وحدد صلاحيته. أرسل له الرابط والبريد وكلمة المرور، ويمكنه تغيير كلمة المرور من زر 👤.'));
+  el.append(h('h3',{},'👤 حسابات المستخدمين'),h('div',{class:'note'},'أنشئ حسابًا لكل مندوب أو مدير ببريده الإلكتروني وكلمة مرور مبدئية، وحدد صلاحيته. أرسل له الرابط والبريد وكلمة المرور، ويمكنه تغيير كلمة المرور من زر 👤.'));
   el.append(h('button',{class:'btn pri',style:'width:100%',onclick:()=>accountForm()},'+ حساب جديد'));
   const rs=Object.entries(S.roles||{});
   if(!rs.length)el.append(h('div',{class:'empty'},'لا توجد حسابات أخرى بعد'));
