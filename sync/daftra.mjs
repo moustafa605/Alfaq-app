@@ -20,10 +20,10 @@ const docs={};const push=(m,k,v)=>{(docs[m]=docs[m]||{inv:[],pay:[]})[k].push(v)
 const inv=await all('/invoices.json?recursive=1&date_from='+FROM,'Invoice');
 const SP={};inv.forEach(x=>{const n=byId[String(x.client_id)],sp=String(x.sales_person_id||'');if(n&&sp&&sp!=='0'){const o=SP[n]=SP[n]||{};o[sp]=(o[sp]||0)+1}});
 Object.entries(SP).forEach(([n,o])=>{if(C[n])C[n].sp=Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]});
-inv.filter(x=>x.draft!=='1'&&x.date>=FROM).forEach(x=>push(ym(x.date),'inv',{id:'df'+x.id,no:x.no,d:x.date,num:byId[String(x.client_id)]||'',cn:x.client_business_name||'',it:items(x),t:f(x.summary_total)}));N.inv=inv.length;
+inv.filter(x=>x.draft!=='1'&&x.date>=FROM).forEach(x=>push(ym(x.date),'inv',{id:'df'+x.id,sp:String(x.sales_person_id||''),no:x.no,d:x.date,num:byId[String(x.client_id)]||'',cn:x.client_business_name||'',it:items(x),t:f(x.summary_total)}));N.inv=inv.length;
 async function returns(path,key,label){let L=[];try{L=await all(path+'?recursive=1','')}catch(e){errs.push(label+':'+e.message);return 0}
   let n=0;for(const w of L){const x=w[key]||w;if(!x||x.date<FROM||x.draft==='1')continue;let it=items(x);if(!it.length){const j=await get(path.replace('.json','')+'/'+x.id+'.json');const y=j&&j.data&&(j.data[key]||j.data);if(y)it=items(y)}
-    push(ym(x.date),'inv',{id:(label==='إشعار دائن'?'dfc':'dfr')+x.id,no:x.no,d:x.date,num:byId[String(x.client_id)]||'',cn:x.client_business_name||'',it:it.map(([p,q,u,nn,tx])=>[p,-q,u,-nn,-tx]),t:-f(x.summary_total),r:label});n++}return n}
+    push(ym(x.date),'inv',{id:(label==='إشعار دائن'?'dfc':'dfr')+x.id,sp:String(x.sales_person_id||''),no:x.no,d:x.date,num:byId[String(x.client_id)]||'',cn:x.client_business_name||'',it:it.map(([p,q,u,nn,tx])=>[p,-q,u,-nn,-tx]),t:-f(x.summary_total),r:label});n++}return n}
 N.cn=await returns('/credit_notes.json','CreditNote','إشعار دائن');
 N.rr=await returns('/refund_receipts.json','RefundReceipt','فاتورة مرتجعة');
 // السندات (التحصيل) — مربوطة بحساب العميل في شجرة الحسابات
@@ -48,7 +48,7 @@ const lines={},sum={},first={};
 Object.entries(docs).forEach(([m,x])=>{x.inv.forEach(v=>{const inv=(v.r?v.r+' #':'فاتورة #')+v.no;const c=v.num||normP(v.cn);const seen={};
   sum[c]=(sum[c]||0)+v.t;if(!first[c]||v.d<first[c])first[c]=v.d;
   v.it.forEach(([name,q,u,n,tx],i)=>{const t=R2(n+tx);const base=[inv,normP(name),u,q,t].join('|');seen[base]=(seen[base]||0)+1;
-    (lines[m]=lines[m]||[]).push({id:v.id+'_'+i,k:base+'#'+seen[base],inv,d:v.d,c,cn:v.cn||(C[c]||{}).n||'',p:normP(name),pn:name,q,u,n:R2(n),tx:R2(tx),r:v.r?1:0,src:'daftra'})})});
+    (lines[m]=lines[m]||[]).push({id:v.id+'_'+i,k:base+'#'+seen[base],inv,d:v.d,c,cn:v.cn||(C[c]||{}).n||'',p:normP(name),pn:name,q,u,n:R2(n),tx:R2(tx),r:v.r?1:0,src:'daftra',sp:v.sp&&v.sp!=='0'?v.sp:''})})});
   x.pay.forEach(p=>{sum[p.num]=(sum[p.num]||0)-p.amt;if(!first[p.num]||p.d<first[p.num])first[p.num]=p.d})});
 const bal={};let nb=0;if(N.bal)Object.entries(BAL).forEach(([num,b])=>{const diff=R2(b-(sum[num]||0));if(Math.abs(diff)<0.01)return;nb++;
   const d0=first[num]?new Date(Date.parse(first[num])-864e5).toISOString().slice(0,10):'2026-01-01';

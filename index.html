@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796841951';
+const APP_VER='1796842482';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -290,7 +290,7 @@ const regName=id=>{const r=regions().find(x=>x.id===id);return r?r.name:'— ب�
 const cxRegion=cx=>cx?S.complexes[cx]||'':'';
 const custCx=c=>(S.customers[c]||{}).cx||'';
 const custReg=c=>{const u=S.customers[c]||{};return u.reg||cxRegion(u.cx)};
-const lineRegion=l=>{const u=S.customers[l.c];if(u&&u.mr&&u.mr.k==='inv')return (u.ir||{})[l.inv]||'';return custReg(l.c)};
+const lineRegion=l=>{if(l.sp){const g=(S.settings.dfSp||{})[l.sp];if(g)return g}const u=S.customers[l.c];if(u&&u.mr&&u.mr.k==='inv')return (u.ir||{})[l.inv]||'';return custReg(l.c)};
 const sampleRegs=c=>(S.customers[c]||{}).regs||[];
 const mineReg=reg=>!S.me.regs||S.me.regs.has(reg);
 const visibleLine=l=>isSample(l)?(!S.me.regs||sampleRegs(l.c).some(r=>S.me.regs.has(r))):mineReg(lineRegion(l));
@@ -1465,12 +1465,19 @@ function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border
   if(S.settings.dfLive)box.append(h('div',{class:'note',style:'color:#2e7d32'},'✅ الفواتير والمرتجعات والتحصيل وأرصدة العملاء تنزل من دفترة تلقائيًا كل ساعة.'+(n.live?'':' (في انتظار أول مزامنة بعد إعادة البناء)')));
   else box.append(h('div',{class:'sample'},h('b',{},'♻️ إعادة بناء البيانات من دفترة'),h('div',{},'يمسح الفواتير والأرصدة والتحصيل القديم وينزلها كلها من دفترة بدلًا منها، وكشف حساب كل عميل يطابق رصيده في دفترة. الأطباء والعمولات والمناطق والفروع وبيانات الاستكمال تبقى كما هي. يتم تنزيل نسخة احتياطية على جهازك أولًا.'),
     twoStep('♻️ ابدأ إعادة البناء',()=>dfRebuild(),'pri')));
+  if(Object.keys(S.settings.dfSp||{}).length)box.append(custRegBtn());
   box.append(h('div',{class:'grid2',style:'margin-top:8px'},
     h('button',{class:'btn',onclick:()=>dfPayPage()},'💰 التحصيل'),h('button',{class:'btn',onclick:()=>dfStockPage()},'📦 المخزون'),
-    h('button',{class:'btn',onclick:()=>dfCatPage()},'🗺️ مناطق دفترة'),h('button',{class:'btn pri',onclick:()=>dfReviewPage()},'🔍 مراجعة العملاء'),h('button',{class:'btn pri',onclick:()=>dfCompare()},'🧮 مقارنة بتقرير دفترة')))}
+    h('button',{class:'btn pri',onclick:()=>dfCompare()},'🧮 مقارنة بتقرير دفترة')))}
 /* مقارنة بتقرير دفترة (مفصل إيرادات حسب مندوب المبيعات) */
 const invKey=s=>{s=String(s==null?'':s).trim();const n=(s.match(/\d+/)||[''])[0].replace(/^0+/,'');return(/إشعار دائن/.test(s)?'C':/مرتجع/.test(s)?'R':'I')+n};
-function appInvs(){const g={};S.lines.forEach(l=>{const k=invKey(l.inv);const o=g[k]=g[k]||{k,inv:l.inv,d:l.d,c:l.c,cn:l.cn,t:0,reg:lineRegion(l)||''};o.t+=l.n+(l.tx||0)});Object.values(g).forEach(o=>o.t=R2(o.t));return g}
+function appInvs(){const g={};S.lines.forEach(l=>{const k=invKey(l.inv);const o=g[k]=g[k]||{k,inv:l.inv,d:l.d,c:l.c,cn:l.cn,t:0,reg:lineRegion(l)||'',sp:l.sp||''};o.t+=l.n+(l.tx||0)});Object.values(g).forEach(o=>o.t=R2(o.t));return g}
+function custRegsFromSales(){const g={};const from=shiftM(today().slice(0,7),-12)+'-01';
+  S.lines.forEach(l=>{if(!l.sp||!(S.settings.dfSp||{})[l.sp]||l.d<from||isSample(l))return;const r=S.settings.dfSp[l.sp];const o=g[l.c]=g[l.c]||{};o[r]=(o[r]||0)+Math.abs(l.n)});
+  const ch=[];Object.entries(g).forEach(([c,o])=>{const u=S.customers[c];if(!u||u.regs)return;const best=Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0];if(custReg(c)!==best)ch.push([c,best])});return ch}
+function custRegBtn(after){const ch=custRegsFromSales();if(!ch.length)return h('div',{class:'note',style:'color:#2e7d32'},'✅ منطقة كل العملاء مطابقة لمبيعات المناديب في دفترة.');
+  return h('div',{class:'sample'},h('b',{},'📍 '+ch.length+' عميل منطقتهم في التطبيق مختلفة عن المندوب اللي بيبيعلهم في دفترة'),h('div',{},'التحديث بيخلي كل عميل يتسجل على منطقة المندوب اللي عليه أغلب مبيعاته (للتحصيل وAccounts). المبيعات نفسها بتتحسب حسب المندوب في كل الأحوال.'),h('div',{style:'color:var(--warn)'},'⚠️ اعمله بعد ما تربط كل المناديب (ترفع ملف كل مندوب)، عشان الحسبة تبقى كاملة.'),
+    twoStep('📍 حدّث منطقة '+ch.length+' عميل',()=>{ch.forEach(([c,r])=>{const v=Object.assign({},S.customers[c],{reg:r});delete v.nw;delete v.conf;S.customers[c]=v});saveCust();render();after&&after();toast('تم ✓')},'pri'))}
 function dfCompare(){const body=h('div');let close;const file=h('input',{type:'file',accept:'.xls,.xlsx,.csv'});const out=h('div');
   body.append(h('div',{class:'note'},'من دفترة: التقارير ← "مفصل إيرادات حسب مندوب المبيعات" ← اختار المندوب والفترة ← تصدير Excel. ارفع الملف هنا واختار منطقته.'),file,out);
   file.onchange=async()=>{const f=file.files[0];if(!f)return;out.textContent='جارٍ القراءة...';
@@ -1486,6 +1493,12 @@ function dfCompare(){const body=h('div');let close;const file=h('input',{type:'f
     const sel=regionSelect(X.reg,true);sel.onchange=()=>{X.reg=sel.value;draw()};
     out.append(h('div',{class:'card'},h('div',{class:'mute'},'الفترة في الملف: '+X.rng.map(d=>d.split('-').reverse().join('/')).join(' ← ')),h('label',{class:'fl'},'الملف ده لمنطقة'),sel));
     if(!X.reg)return;
+    let spTop=null;{const cnt={};Object.values(X.F).forEach(x=>{const a=A[x.k];if(a&&a.sp)cnt[a.sp]=(cnt[a.sp]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];const tot=Object.values(cnt).reduce((a,b)=>a+b,0);
+      const cur=S.settings.dfSp||{};
+      if(top&&top[1]>=tot*0.6){spTop=top[0];if(cur[top[0]]!==X.reg){out.append(h('div',{class:'sample'},h('b',{},'🔗 مندوب دفترة رقم '+top[0]+' ← '+regName(X.reg)),h('div',{},'كل فواتير المندوب ده في دفترة (القديمة والجديدة) هتتحسب للمنطقة دي تلقائيًا، زي تقارير دفترة بالظبط.'),
+        h('button',{class:'btn pri',style:'width:100%;margin-top:6px',onclick:()=>{S.settings.dfSp=Object.assign({},cur,{[top[0]]:X.reg});saveSettings();render();draw();toast('تم الربط ✓')}},'✓ اربط المندوب ده بـ '+regName(X.reg))))}
+        else out.append(h('div',{class:'note',style:'color:#2e7d32'},'✅ مندوب دفترة رقم '+top[0]+' مربوط بـ '+regName(X.reg)+' — فواتيره كلها بتتحسب هنا تلقائيًا.'))}
+      else if(!tot)out.append(h('div',{class:'note',style:'color:var(--warn)'},'⚠️ الفواتير لسه مش فيها رقم مندوب دفترة — شغّل المزامنة (Run workflow) مرة، وبعدين ارفع الملف تاني.'))}
     const inR=Object.values(A).filter(a=>a.reg===X.reg&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&!/عينات/.test(a.cn||''));const FL=Object.values(X.F).filter(x=>!/عينات/.test(x.cn));
     const miss=FL.filter(x=>Math.abs(x.t)>0.005&&!(A[x.k]&&A[x.k].reg===X.reg));
     const extra=inR.filter(a=>Math.abs(a.t)>0.005&&!X.F[a.k]);
@@ -1503,13 +1516,14 @@ function dfCompare(){const body=h('div');let close;const file=h('input',{type:'f
     const row=(t,sub,amt,btn)=>h('div',{class:'row',style:'padding:6px 0;border-bottom:1px solid var(--line);gap:6px'},h('div',{class:'grow'},h('b',{},t),h('div',{class:'mute',style:'font-size:13px'},sub)),h('b',{},fmt(amt)),btn||'');
     if(miss.length){const fixable=miss.filter(x=>A[x.k]&&S.customers[A[x.k].c]);
       out.append(h('h3',{},'❌ في دفترة ومش محسوبة في '+regName(X.reg)+' ('+miss.length+') — '+fmt(miss.reduce((s,x)=>s+x.t,0))));
-      if(fixable.length)out.append(twoStep('🔀 انقل الكل لـ '+regName(X.reg)+' ('+fixable.length+')',()=>{fixable.forEach(x=>fixOne(A[x.k]));render();draw();toast('تم ✓')},'pri'));
+      if(fixable.length&&!spTop)out.append(twoStep('🔀 انقل الكل لـ '+regName(X.reg)+' ('+fixable.length+')',()=>{fixable.forEach(x=>fixOne(A[x.k]));render();draw();toast('تم ✓')},'pri'));
       out.append(h('div',{class:'note'},'لو كل فواتير العميل في الفترة عند المندوب ده، العميل كله بينتقل. ولو العميل بيتعامل مع أكتر من مندوب (زي ليمون)، الفاتورة دي بس هي اللي بتتحسب للمنطقة دي، وباقي فواتيره بتفضل في مكانها.'));
-      miss.forEach(x=>{const a=A[x.k];const one=a&&S.customers[a.c]&&((S.customers[a.c].mr||{}).k==='inv'||!whole(a.c));out.append(row(x.no+' • '+x.cn,a?'محسوبة في: '+(a.reg?regName(a.reg):'بدون منطقة')+(one?' • العميل ده بيتعامل مع أكتر من مندوب':''):'⚠️ مش موجودة في التطبيق (لسه ما نزلتش من دفترة؟)',x.t,a&&S.customers[a.c]?h('button',{class:'chip',onclick:()=>{fixOne(a);render();draw();toast('تم ✓')}},one?'الفاتورة دي بس':'نقل العميل'):''))})}
+      miss.forEach(x=>{const a=A[x.k];const one=a&&S.customers[a.c]&&((S.customers[a.c].mr||{}).k==='inv'||!whole(a.c));out.append(row(x.no+' • '+x.cn,a?'محسوبة في: '+(a.reg?regName(a.reg):'بدون منطقة')+(one?' • العميل ده بيتعامل مع أكتر من مندوب':''):'⚠️ مش موجودة في التطبيق (لسه ما نزلتش من دفترة؟)',x.t,a&&S.customers[a.c]&&!spTop?h('button',{class:'chip',onclick:()=>{fixOne(a);render();draw();toast('تم ✓')}},one?'الفاتورة دي بس':'نقل العميل'):''))})}
     if(extra.length){out.append(h('h3',{},'➕ محسوبة في '+regName(X.reg)+' ومش في ملف دفترة ('+extra.length+') — '+fmt(extra.reduce((s,a)=>s+a.t,0))),h('div',{class:'note'},'دي غالبًا تبع مندوب تاني في دفترة. ارفع ملفه عشان تتنقل لمنطقته، أو افتح العميل من Accounts وانقله.'));
       extra.sort((a,b)=>a.d.localeCompare(b.d)).forEach(a=>out.append(row(a.inv.replace(/^.*#/,'#')+' • '+custName2(a.c),a.d.split('-').reverse().join('/'),a.t)))}
     if(diff.length){out.append(h('h3',{},'≠ نفس الفاتورة بمبلغ مختلف ('+diff.length+')'));diff.forEach(x=>out.append(row(x.no+' • '+x.cn,'دفترة '+fmt(x.t)+' • التطبيق '+fmt(A[x.k].t),x.t-A[x.k].t)))}
-    if(!miss.length&&!extra.length&&!diff.length)out.append(h('div',{class:'empty'},'✓ كل الفواتير مطابقة'))};
+    if(!miss.length&&!extra.length&&!diff.length)out.append(h('div',{class:'empty'},'✓ كل الفواتير مطابقة'));
+    out.append(h('h3',{},'مناطق العملاء'),custRegBtn(draw))};
   close=page('🧮 مقارنة بتقرير دفترة','مفصل إيرادات حسب مندوب المبيعات',body);if(ui.cmp)draw()}
 function dfBanner(el){if(!isAdmin()||ui.as)return;try{dfEnsure()}catch(e){}}
 function dfDownload(name,obj){try{const b=new Blob([JSON.stringify(obj)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}catch(e){}}
@@ -1536,7 +1550,7 @@ async function dfEnsure(){if(_dfBusy||!S.settings.dfLive)return;const L=S.lines.
       const ent={};let n=0;Object.entries(mig).forEach(([k,arr])=>arr.forEach(x=>{const l=(byK[k]||[]).shift();if(!l||S.fill[l.id])return;const e=Object.assign({},x.e);if(x.toK&&first[x.toK])e.to=first[x.toK];ent[l.id]=e;n++}));
       if(n)saveFill(ent);put('app/dftr_mig',{m:{}});dfCache['dftr_mig']=null;if(n)toast('تم نقل '+n+' استكمال للفواتير الجديدة ✓')}
     if(ch||chP)render()}finally{_dfBusy=false}}
-function dfSugReg(x){if(!x)return '';const r=dfCatReg(x.cat);if(r)return r;const m=S.settings.dfSp||{};return x.sp&&m[x.sp]||''}
+function dfSugReg(x){if(!x)return '';const m=S.settings.dfSp||{};return x.sp&&m[x.sp]||''}
 const spName=id=>(((S.dftr||{}).staff||{})[id])||('مندوب #'+id);
 async function dfReviewPage(){const body=h('div');let close;const cli=(await dfGet('dftr_cli')||{}).m||{};
   const draw=()=>{body.textContent='';const F=ui.rvf||'bad';
