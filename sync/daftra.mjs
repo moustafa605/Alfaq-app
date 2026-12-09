@@ -49,7 +49,7 @@ N.bal=Object.keys(BAL).length;
 // قيود دفترة على حسابات العملاء (أرصدة افتتاحية، تسويات، سداد بقيد...) بتواريخها الحقيقية
 const JE={},JT={};if(!QUICK&&N.bal)try{const js=await all('/journals.json','Journal');N.jr=js.length;
   for(const j of js){if(j.draft==='1')continue;const et=String(j.entity_type||''),eid=String(j.entity_id||'');
-    const known=(/invoice/i.test(et)&&!/payment/i.test(et)&&IDS.inv.has(eid))||(/credit/i.test(et)&&IDS.cn.has(eid))||(/refund/i.test(et)&&IDS.rr.has(eid))||(/income|expense/i.test(et)&&IDS.inc.has(eid));
+    const known=/invoice|credit|refund|income|expense|payment|receipt|purchase|pos|stock|requisition/i.test(et);
     for(const t of (j.JournalTransaction||[])){const num=JAC[String(t.journal_account_id)];if(!num)continue;const tk=(known?'skip:':'')+(et||'manual');JT[tk]=(JT[tk]||0)+1;if(known)continue;
       const amt=R2(f(t.debit)-f(t.credit));if(Math.abs(amt)<0.005||!j.date)continue;const d=String(j.date).slice(0,10);
       (JE[ym(d)]=JE[ym(d)]||{})['dfj'+t.id]={id:'dfj'+t.id,k:'adj',c:num,amt,d,note:(String(j.description||t.description||'قيد').slice(0,80))+(j.number?' — قيد #'+j.number:''),src:'daftra',by:'daftra',at:1};
@@ -64,7 +64,7 @@ Object.entries(docs).forEach(([m,x])=>{x.inv.forEach(v=>{const inv=(v.r?v.r+' #'
   v.it.forEach(([name,q,u,n,tx],i)=>{const t=R2(n+tx);const base=[inv,normP(name),u,q,t].join('|');seen[base]=(seen[base]||0)+1;
     (lines[m]=lines[m]||[]).push({id:v.id+'_'+i,k:base+'#'+seen[base],inv,d:v.d,c,cn:v.cn||(C[c]||{}).n||'',p:normP(name),pn:name,q,u,n:R2(n),tx:R2(tx),r:v.r?1:0,src:'daftra',sp:v.sp&&v.sp!=='0'?v.sp:''})})});
   x.pay.forEach(p=>{sum[p.num]=(sum[p.num]||0)-p.amt;if(!first[p.num]||p.d<first[p.num])first[p.num]=p.d})});
-const bal={};let nb=0;if(N.bal)Object.entries(BAL).forEach(([num,b])=>{const diff=R2(b-(sum[num]||0));if(Math.abs(diff)<0.01)return;nb++;
+const bal={};let nb=0;if(false)Object.entries(BAL).forEach(([num,b])=>{const diff=R2(b-(sum[num]||0));if(Math.abs(diff)<0.01)return;nb++;
   const d0=first[num]?new Date(Date.parse(first[num])-864e5).toISOString().slice(0,10):'2026-01-01';
   bal['dfbal_'+num]={id:'dfbal_'+num,k:'adj',c:num,amt:diff,d:d0,note:'رصيد سابق / قيود من دفترة',src:'daftra',by:'daftra',at:1}});
 N.balAdj=nb;
