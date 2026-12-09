@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796847019';
+const APP_VER='1796849391';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1461,7 +1461,8 @@ function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border
   box.append(h('div',{class:'row'},h('b',{class:'grow',style:'font-size:17px'},'🔄 الربط مع دفترة'),h('span',{class:'mute'},M?'آخر مزامنة: '+dfAgo(M.at):'')));
   if(!M){box.append(h('div',{class:'note'},'لم تصل بيانات من دفترة بعد. المزامنة تعمل تلقائيًا كل ساعة.'));return}
   const n=M.n||{};box.append(h('div',{class:'mute'},(n.inv||0)+' فاتورة • '+((n.cn||0)+(n.rr||0))+' مرتجع • '+(n.pay||0)+' سند قبض • '+(n.cli||0)+' عميل • '+(n.prod||0)+' صنف'),
-    (M.err||[]).length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ '+M.err.join(' • ')):'');
+    (M.err||[]).length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ '+M.err.join(' • ')):'',
+    n.jtypes?h('details',{},h('summary',{class:'mute',style:'font-size:12px'},'قيود دفترة على حسابات العملاء'),h('div',{class:'mute',style:'font-size:12px',dir:'ltr'},Object.entries(n.jtypes).map(([k,v])=>k+': '+v).join(' • '))):'');
   if(S.settings.dfLive)box.append(h('div',{class:'note',style:'color:#2e7d32'},'✅ الفواتير والمرتجعات والتحصيل وأرصدة العملاء تنزل من دفترة تلقائيًا كل ساعة.'+(n.live?'':' (في انتظار أول مزامنة بعد إعادة البناء)')));
   else box.append(h('div',{class:'sample'},h('b',{},'♻️ إعادة بناء البيانات من دفترة'),h('div',{},'يمسح الفواتير والأرصدة والتحصيل القديم وينزلها كلها من دفترة بدلًا منها، وكشف حساب كل عميل يطابق رصيده في دفترة. الأطباء والعمولات والمناطق والفروع وبيانات الاستكمال تبقى كما هي. يتم تنزيل نسخة احتياطية على جهازك أولًا.'),
     twoStep('♻️ ابدأ إعادة البناء',()=>dfRebuild(),'pri')));
