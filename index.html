@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796833886';
+const APP_VER='1796834217';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -253,13 +253,13 @@ function rebuildLines(){S.lines=[];S.where={};Object.keys(S.chunks).sort().forEa
   if(!ui.per.m)ui.per.m=ui.month;}
 function mergeFills(){const F={};Object.values(S.fillDocs).forEach(m=>{for(const id in m){const e=m[id];if(!F[id]||(e.at||0)>(F[id].at||0))F[id]=e}});S.fill=F;}
 function applyRole(me,r){
-  me.own=null;me.colAlso=false;me.custs=null;me.cregs=null;me.colId=null;
+  me.own=null;me.colAlso=false;me.custs=null;me.cregs=null;me.colId=null;me.sv=false;
   const colLink=id=>{const CL=collCfg().list,x=CL.find(y=>y.id===id)||{},nm=nmCust(x.name||'');const sib=CL.filter(y=>y.id===id||(nm&&nmCust(y.name)===nm));
     me.colId=x.id?id:((sib[0]||{}).id||id);me.custs=new Set(sib.flatMap(y=>y.custs||[]));me.cregs=new Set(sib.flatMap(y=>y.regs||[]));return x};
   if(r.role==='admin'){me.role='admin';me.regs=null;me.lim=!!r.lim;return}
   if(r.role==='rep'){me.role='rep';me.own=new Set(r.regs||[]);me.regs=new Set((r.regs||[]).concat(r.sup||[]));const g=regions().find(x=>(r.regs||[]).includes(x.id));me.name=r.name||(g&&g.rep)||'';
     if(r.colId){colLink(r.colId);me.colAlso=true}return}
-  if(r.role==='col'){const CL=collCfg().list,x=CL.find(y=>y.id===r.colId)||{},uu=(typeof USER!=='undefined'&&USER)?USER.uid:'',nm=nmCust(x.name||r.name||'');const sib=CL.filter(y=>y.id===r.colId||(uu&&(y.uids||[]).includes(uu))||(nm&&nmCust(y.name)===nm));me.role='col';me.regs=null;me.colId=x.id?r.colId:((sib[0]||{}).id||r.colId);me.custs=new Set(sib.flatMap(y=>y.custs||[]));me.cregs=new Set(sib.flatMap(y=>y.regs||[]));me.name=x.name||r.name||'';return}
+  if(r.role==='col'){me.sv=!!r.sv;const CL=collCfg().list,x=CL.find(y=>y.id===r.colId)||{},uu=(typeof USER!=='undefined'&&USER)?USER.uid:'',nm=nmCust(x.name||r.name||'');const sib=CL.filter(y=>y.id===r.colId||(uu&&(y.uids||[]).includes(uu))||(nm&&nmCust(y.name)===nm));me.role='col';me.regs=null;me.colId=x.id?r.colId:((sib[0]||{}).id||r.colId);me.custs=new Set(sib.flatMap(y=>y.custs||[]));me.cregs=new Set(sib.flatMap(y=>y.regs||[]));me.name=x.name||r.name||'';return}
   me.role='view';me.regs=null;
 }
 function resolveRole(){
@@ -938,7 +938,7 @@ const root=()=>document.getElementById('app');
 function tabsFor(){
   const r=S.me.role;
   if(r==='view')return[['stats','Reports'],['coll','Collection'],['mine','مساحتي']];
-  if(r==='col')return[['coll','Collection'],['mine','مساحتي']];
+  if(r==='col')return S.me.sv?[['coll','Collection'],['sales','Sales'],['mine','مساحتي']]:[['coll','Collection'],['mine','مساحتي']];
   if(r==='join'||r==='none')return[];
   const t=[['today','التنبيهات'],['docs','Accounts'],['sales','Sales']];
   if(r==='admin'||S.settings.repStats)t.push(['stats','Reports']);
@@ -1168,7 +1168,7 @@ function secSum(el){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(
   el.append(h('div',{class:'chips'},[['m','هذا الشهر'],['pm','الشهر الماضي'],['y','من أول السنة'],['c','📅 مدة مخصصة']].map(([k,l])=>h('button',{class:'chip'+(P.p===k?' on':''),onclick:()=>{P.p=k;render()}},l))));
   if(P.p==='c'){const f=h('input',{type:'date',value:rng[0],onchange:e=>{P.f=e.target.value;render()}}),t=h('input',{type:'date',value:rng[1],onchange:e=>{P.t=e.target.value;render()}});
     el.append(h('div',{class:'grid2'},h('div',{},h('label',{class:'fl'},'من'),f),h('div',{},h('label',{class:'fl'},'إلى'),t)))}
-  const regs=isAdmin()?regions().map(r=>r.id).concat(['']):[...(S.me.regs||[])];const G={};regs.forEach(r=>{G[r]={s:0,rt:0,c:0,inv:new Set(),cu:new Set()}});
+  const regs=isAdmin()?regions().map(r=>r.id).concat(['']):isCol()&&!isRep()?[...new Set([...(S.me.cregs||[])].concat([...(S.me.custs||[])].map(custReg).filter(Boolean)))]:[...(S.me.regs||[])];const G={};regs.forEach(r=>{G[r]={s:0,rt:0,c:0,inv:new Set(),cu:new Set()}});
   S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1])return;const g=G[lineRegion(l)||''];if(!g)return;if(l.r)g.rt+=l.n;else{g.s+=l.n;g.inv.add(l.inv);g.cu.add(l.c)}});
   Object.values(S.ev||{}).forEach(e=>{if(e.del||e.k!=='pay'||e.d<rng[0]||e.d>rng[1])return;const g=G[custReg(e.c)||''];if(g)g.c+=+e.amt||0});
   const tot={s:0,rt:0,c:0,inv:0,cu:0};regs.forEach(r=>{const g=G[r];tot.s+=g.s;tot.rt+=g.rt;tot.c+=g.c;tot.inv+=g.inv.size;tot.cu+=g.cu.size});
@@ -1182,7 +1182,7 @@ function secSum(el){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(
   regs.forEach(r=>{const g=G[r];if(r===''&&!g.s&&!g.c)return;el.append(card(r?'📍 '+regName(r):'⚪ بدون منطقة',g,false,!S.me.own||S.me.own.has(r)))})}
 function viewSales(el){
   pendBanner(el);
-  const secs=isAdmin()?[['sum','📊 الملخص'],['fill','استكمال الفواتير'],['stk','📦 Stock'],['smp','العينات']].concat(S.me.lim?[]:[['imp','استيراد']],[['cust','👥 العملاء']]):[['sum','📊 الملخص'],['rcust','👥 عملائي'],['fill','استكمال الفواتير'],['stk','📦 Stock'],['smp','العينات']];
+  const secs=isCol()&&!isRep()?[['sum','📊 الملخص']]:isAdmin()?[['sum','📊 الملخص'],['fill','استكمال الفواتير'],['stk','📦 Stock'],['smp','العينات']].concat(S.me.lim?[]:[['imp','استيراد']],[['cust','👥 العملاء']]):[['sum','📊 الملخص'],['rcust','👥 عملائي'],['fill','استكمال الفواتير'],['stk','📦 Stock'],['smp','العينات']];
   if(!secs.some(s=>s[0]===ui.sec))ui.sec='sum';
   el.append(h('div',{class:'seg scroll'},secs.map(([k,l])=>h('button',{class:'chip'+(ui.sec===k?' on':''),onclick:()=>{ui.sec=k;render()}},l))));
   ({sum:secSum,rcust:secRepCust,fill:secFill,stk:secStock,smp:secSmp,imp:secImp,cust:secCust})[ui.sec](el);
@@ -2218,7 +2218,7 @@ function setColCust(colId,c,on){const cfg=cl(collCfg());cfg.list.forEach(x=>{x.c
 
 /* ---- شاشات ---- */
 function viewColl(el){
-  const secs=isCol()?[['cust','عملائي'],['fc','Forecast'],['mt','📑 المطابقات'],['stk','📦 Stock']]:isRep()?[['ov','نظرة عامة'],['cust','العملاء'],['fc','Forecast'],['mt','📑 المطابقات'],['st','📊 الإحصائيات']]:isAdmin()?[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','Forecast'],['mt','📑 المطابقات'],['stk','📦 Stock'],['al','تنبيهات التحصيل']].concat(S.me.lim?[]:[['set','الإعدادات']]):[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','Forecast'],['stk','📦 Stock']];
+  const secs=isCol()?[['ov','نظرة عامة'],['cust','عملائي'],['fc','Forecast'],['mt','📑 المطابقات'],['stk','📦 Stock']]:isRep()?[['ov','نظرة عامة'],['cust','العملاء'],['fc','Forecast'],['mt','📑 المطابقات'],['st','📊 الإحصائيات']]:isAdmin()?[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','Forecast'],['mt','📑 المطابقات'],['stk','📦 Stock'],['al','تنبيهات التحصيل']].concat(S.me.lim?[]:[['set','الإعدادات']]):[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','Forecast'],['stk','📦 Stock']];
   if(!secs.some(s=>s[0]===ui.csec))ui.csec=secs[0][0];
   el.append(h('div',{class:'seg scroll'},secs.map(([k,l])=>h('button',{class:'chip'+(ui.csec===k?' on':''),onclick:()=>{ui.csec=k;render()}},l))));
   const cr=isCol()?[...new Set([...(S.me.cregs||[])].concat([...(S.me.custs||[])].map(custReg).filter(Boolean)))]:isAdmin()||S.me.role==='view'?regions().map(r=>r.id):isRep()?[...(S.me.regs||[])]:[];
@@ -2914,7 +2914,7 @@ function roleSelect(val){const sel=h('select',{},h('option',{value:''},'— اخ
   h('option',{value:'colnew'},'+ مندوب تحصيل جديد'),h('option',{value:'view'},'الإدارة (عرض الإحصائيات والـCollection فقط)'),h('option',{value:'mgr'},'مدير (Sales وCollection كاملة — بدون صفحة الإدارة)'),h('option',{value:'admin'},'مسؤول (صلاحيات كاملة)'));
   if(val&&![...sel.options].some(o=>o.value===val))sel.append(h('option',{value:val},'الصلاحية الحالية'));
   sel.value=val||'';[...sel.options].forEach(o=>{o.selected=o.value===(val||'')});return sel}
-function roleFromSel(v,name,email,ext){if(v.indexOf('rep:')===0){const o={role:'rep',regs:[v.slice(4)],name,email};if(ext){const sup=ext.sup.filter(x=>x!==o.regs[0]);if(sup.length)o.sup=sup;if(ext.col)o.colId=ext.col}return o}if(v.indexOf('col:')===0)return{role:'col',colId:v.slice(4),name,email};if(v==='mgr')return{role:'admin',lim:true,name,email};return{role:v,name,email}}
+function roleFromSel(v,name,email,ext){if(v.indexOf('rep:')===0){const o={role:'rep',regs:[v.slice(4)],name,email};if(ext){const sup=ext.sup.filter(x=>x!==o.regs[0]);if(sup.length)o.sup=sup;if(ext.col)o.colId=ext.col}return o}if(v.indexOf('col:')===0){const o={role:'col',colId:v.slice(4),name,email};if(ext&&ext.sv)o.sv=true;return o}if(v==='mgr')return{role:'admin',lim:true,name,email};return{role:v,name,email}}
 function linkUi(uid,r){
   const a=cl(regions());a.forEach(x=>{x.uids=(x.uids||[]).filter(y=>y!==uid)});
   if(r&&r.role==='rep')a.forEach(x=>{if((r.regs||[]).includes(x.id)){x.uids.push(uid);x.names=Object.assign({},x.names,{[uid]:r.name})}});
@@ -2931,12 +2931,13 @@ function accountForm(uid0){
   const colSel=h('select',{},h('option',{value:''},'لا'),collCfg().list.map(x=>h('option',{value:x.id,selected:r0.colId===x.id&&r0.role==='rep'},'نعم — '+x.name)),h('option',{value:'new'},'نعم — إنشاء مندوب تحصيل باسمه لمنطقته'));
   const repWrap=h('div',{class:'card',style:'display:none'},h('b',{},'👔 الإشراف'),h('div',{class:'note'},'المناطق التي يشرف عليها هذا المندوب: يطلع على عملائها وفواتيرها والـCollection والـForecast الخاص بها، ويرسل ملاحظات لمندوب التحصيل.'),
     h('div',{},supB.map(({rg,b})=>h('label',{class:'ck'},b,rg.name))),h('label',{class:'fl'},'هل هو مندوب تحصيل أيضًا لمنطقته؟'),colSel);
-  const sync=()=>{crWrap.style.display=f.r.value==='colnew'?'':'none';repWrap.style.display=f.r.value.indexOf('rep:')===0?'':'none'};
+  const svB=h('input',{type:'checkbox',checked:!!r0.sv});const svWrap=h('label',{class:'ck',style:'display:none'},svB,'📊 يشوف أرقام المبيعات والتحصيل لمناطقه (صفحة Sales ← الملخص)');
+  const sync=()=>{crWrap.style.display=f.r.value==='colnew'?'':'none';repWrap.style.display=f.r.value.indexOf('rep:')===0?'':'none';svWrap.style.display=(f.r.value.indexOf('col:')===0||f.r.value==='colnew')?'':'none'};
   f.r.addEventListener('change',sync);
   setTimeout(()=>sync(),0);
   const close=sheet(h('div',{},h('h2',{},isNew?'حساب جديد':'تعديل الحساب'),
     h('label',{},'الاسم'),f.n,h('label',{},'البريد الإلكتروني'),f.e,isNew&&h('div',{},h('label',{},'كلمة مرور مبدئية (يمكن للمندوب تغييرها لاحقًا)'),f.p),
-    h('label',{},'الصلاحية'),f.r,crWrap,repWrap,msg,
+    h('label',{},'الصلاحية'),f.r,crWrap,svWrap,repWrap,msg,
     h('div',{class:'btns'},h('button',{class:'btn pri',onclick:async()=>{
       const name=f.n.value.trim(),email=f.e.value.trim().toLowerCase();if(!name||!email||!f.r.value){msg.textContent='أكمل الاسم والبريد الإلكتروني والصلاحية';return}
       let sel=f.r.value;
@@ -2944,7 +2945,7 @@ function accountForm(uid0){
         const cfg=cl(collCfg());const x={id:'c'+uid(),name,phone:'',regs:[cr.value],custs:[],uids:[]};cfg.list.push(x);S.coll=cfg;await DB.doc('app/coll').set(cfg);sel='col:'+x.id}
       let colX=colSel.value;
       if(sel.indexOf('rep:')===0&&colX==='new'){const cfg=cl(collCfg());const x={id:'c'+uid(),name,phone:'',regs:[sel.slice(4)],custs:[],uids:[]};cfg.list.push(x);S.coll=cfg;await DB.doc('app/coll').set(cfg);colX=x.id}
-      const role=roleFromSel(sel,name,email,{sup:supB.filter(o=>o.b.checked).map(o=>o.rg.id),col:colX});
+      const role=roleFromSel(sel,name,email,{sup:supB.filter(o=>o.b.checked).map(o=>o.rg.id),col:colX,sv:svB.checked});
       try{let uid=uid0;
         if(isNew){if(f.p.value.length<8){msg.textContent='كلمة المرور 8 خانات على الأقل';return}msg.textContent='جارٍ إنشاء الحساب...';
           const sec=firebase.apps.find(a=>a.name==='sec')||firebase.initializeApp(FB_CFG,'sec');
