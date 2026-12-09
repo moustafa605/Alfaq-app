@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796835255';
+const APP_VER='1796836589';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1213,8 +1213,8 @@ function secFill(el){
   if(isAdmin()&&ui.freg)rows=rows.filter(r=>ui.freg==='-'?!r.reg:r.reg===ui.freg);
   {const rng=perRng(),rk=new Set(rows.map(r=>lineRegion(r.l)||''));const adminF=isAdmin()?(ui.freg||null):null;
     const okR=l=>{const g=lineRegion(l)||'';if(isAdmin())return !adminF||(adminF==='-'?!g:g===adminF);if(isRep()&&S.me.regs&&S.me.regs.size>1)return g===ui.rtab;if(isCol()&&!isRep())return colRegs().has(g);return !S.me.regs||S.me.regs.has(g)};
-    let sv=0,rt=0;const inv=new Set();S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1]||!okR(l))return;if(l.r)rt+=l.n;else{sv+=l.n;inv.add(l.inv)}});
-    el.append(perBox('💰 إجمالي المبيعات'+(isAdmin()?(adminF?' — '+(adminF==='-'?'بدون منطقة':regName(adminF)):' — كل المناطق'):isRep()&&S.me.regs&&S.me.regs.size>1?' — '+regName(ui.rtab):''),sv,'المبيعات قبل الضريبة',inv.size+' فاتورة • مرتجعات '+fmt(Math.abs(rt))+' • صافي '+fmt(sv+rt)))}
+    let sv=0,rt=0,svT=0,rtT=0;const inv=new Set();S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1]||!okR(l))return;const t=l.n+(l.tx||0);if(l.r){rt+=l.n;rtT+=t}else{sv+=l.n;svT+=t;inv.add(l.inv)}});
+    el.append(perBox('💰 إجمالي المبيعات'+(isAdmin()?(adminF?' — '+(adminF==='-'?'بدون منطقة':regName(adminF)):' — كل المناطق'):isRep()&&S.me.regs&&S.me.regs.size>1?' — '+regName(ui.rtab):''),sv,'المبيعات قبل الضريبة',inv.size+' فاتورة • مرتجعات '+fmt(Math.abs(rt))+' • صافي '+fmt(sv+rt)+' — شامل الضريبة (زي تقرير دفترة): مبيعات '+fmt(svT)+' • مرتجعات '+fmt(Math.abs(rtT))+' • صافي '+fmt(svT+rtT)))}
   const todo=rows.filter(r=>!r.done);
   el.append(h('div',{class:'kpis'},
     h('div',{class:'kpi'},h('div',{class:'v '+(todo.length?'neg':'pos')},todo.length),h('div',{class:'l'},'سطر غير مكتمل البيانات')),
