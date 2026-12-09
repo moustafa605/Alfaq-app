@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796845421';
+const APP_VER='1796845723';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1500,7 +1500,17 @@ function dfCompare(){const body=h('div');let close;const file=h('input',{type:'f
     if(dup)out.append(h('div',{class:'sample',style:'color:var(--bad)'},'⚠️ فيه ملفين متحدد لهم نفس المنطقة — راجع الاختيار.'));
     if(good.length&&!dup&&good.some(X=>{const FL=Object.values(X.F).filter(x=>!/عينات/.test(x.cn));const tF=FL.reduce((s,x)=>s+x.t,0);const tA=AV.filter(a=>a.reg===X.reg&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&!/عينات/.test(a.cn||'')).reduce((s,a)=>s+a.t,0);return Math.abs(tF-tA)>=1}))
       out.append(h('button',{class:'btn pri',style:'width:100%;font-size:17px;padding:14px;margin-top:8px',onclick:()=>{const n=dfApply(good);render();draw();toast('تم توزيع '+n+' عميل ✓')}},'✓ طبّق: وزّع الفواتير والعملاء حسب الملفات'),
-        h('div',{class:'note'},'كل عميل بيتسجل على منطقة الملف اللي فيه فواتيره. ولو العميل موجود في أكتر من ملف (زي ليمون)، كل فاتورة بتتحسب لمنطقة ملفها.'))};
+        h('div',{class:'note'},'كل عميل بيتسجل على منطقة الملف اللي فيه فواتيره. ولو العميل موجود في أكتر من ملف (زي ليمون)، كل فاتورة بتتحسب لمنطقة ملفها.'));
+    if(good.length&&!dup){const inF=new Set();good.forEach(X=>Object.values(X.F).forEach(x=>{const a=A[x.k];if(a)inF.add(a.c)}));
+      const from=good.map(X=>X.rng[0]).sort()[0];
+      const out2=Object.keys(S.customers).filter(c=>{const u=S.customers[c];return u&&!u.regs&&!/عينات/.test(u.n||'')&&!inF.has(c)&&custReg(c)});
+      if(out2.length){const box=h('div',{class:'card',style:'border:2px solid var(--warn)'},h('b',{},'⚠️ '+out2.length+' عميل مش موجودين في أي ملف'),
+        h('div',{class:'mute'},'دول عملاء مالهمش فواتير في الفترة اللي في الملفات (من '+from.split('-').reverse().join('/')+')، فالملفات مش بتقول هما تبع مين، ومنطقتهم الحالية ممكن تكون غلط.'),
+        h('div',{class:'note'},'الأفضل: نزّل نفس التقارير من دفترة من أول السنة أو من أول ما بدأتوا، وارفعها تاني. أو اختار منطقة كل واحد هنا، أو رجّعهم "بدون منطقة" وتحددهم بعدين من الشريط.'),
+        twoStep('↩️ رجّع الـ '+out2.length+' "بدون منطقة"',()=>{out2.forEach(c=>{const v=Object.assign({},S.customers[c],{reg:'',nw:1});S.customers[c]=v});saveCust();render();draw();toast('تم ✓ — هتلاقيهم في شريط "عميل جديد بانتظار تحديد المنطقة"')}));
+        out2.sort((a,b)=>custName2(a).localeCompare(custName2(b),'ar')).slice(0,150).forEach(c=>{const sel=regionSelect(custReg(c),true);sel.onchange=()=>{const v=Object.assign({},S.customers[c],{reg:sel.value});if(!sel.value)v.nw=1;else delete v.nw;S.customers[c]=v;saveCust();toast('تم ✓')};
+          box.append(h('div',{class:'row',style:'gap:6px;padding:4px 0;border-bottom:1px solid var(--line)'},h('span',{class:'grow',style:'font-size:14px'},custName2(c)),h('div',{style:'width:140px'},sel)))});
+        out.append(box)}}};
   close=page('🧮 مقارنة بتقارير دفترة','مفصل إيرادات حسب مندوب المبيعات',body);if(ui.cmps)draw()}
 function dfApply(files){const A=appInvs(),AV=Object.values(A);const by={};
   files.forEach(X=>Object.values(X.F).forEach(x=>{const a=A[x.k];if(!a||!S.customers[a.c]||S.customers[a.c].regs)return;const o=by[a.c]=by[a.c]||{regs:{},inv:{}};o.regs[X.reg]=(o.regs[X.reg]||0)+Math.abs(x.t)+0.001;o.inv[a.inv]=X.reg}));
