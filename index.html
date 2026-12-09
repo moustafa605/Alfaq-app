@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796841466';
+const APP_VER='1796841951';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1164,16 +1164,21 @@ function docForm(d,preset,after){
 
 /* ================= الفواتير ================= */
 function perRng(){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(0,7);
+  if(P.p==='mo'){const mo=P.mo||shiftM(m0,-1);return[mo+'-01',mEnd(mo)]}
   return P.p==='m'?[m0+'-01',T]:P.p==='pm'?[shiftM(m0,-1)+'-01',mEnd(shiftM(m0,-1))]:P.p==='y'?[T.slice(0,4)+'-01-01',T]:[P.f||m0+'-01',P.t||T]}
+function moNav(){const P=ui.ssp;const m0=today().slice(0,7);if(!P.mo)P.mo=shiftM(m0,-1);
+  return h('div',{class:'row',style:'gap:6px;margin:6px 0'},h('button',{class:'btn'+(P.mo>=m0?' dis':''),style:'flex:none',onclick:()=>{if(P.mo<m0){P.mo=shiftM(P.mo,1);render()}}},'التالي ›'),h('b',{class:'grow',style:'text-align:center;font-size:17px'},mlabel(P.mo)),h('button',{class:'btn',style:'flex:none',onclick:()=>{P.mo=shiftM(P.mo,-1);render()}},'‹ السابق'))}
 function perBox(title,main,mainLbl,sub,color){const P=ui.ssp||(ui.ssp={p:'m'});const rng=perRng();
   const box=h('div',{class:'card',style:'border:2px solid var(--pri)'},h('div',{class:'row'},h('b',{class:'grow'},title),h('span',{class:'mute',style:'font-size:13px'},rng[0].split('-').reverse().slice(0,2).join('/')+' ← '+rng[1].split('-').reverse().slice(0,2).join('/'))),
-    h('div',{class:'chips',style:'margin:6px 0'},[['m','هذا الشهر'],['pm','الشهر الماضي'],['y','من أول السنة'],['c','📅 مدة']].map(([k,l])=>h('button',{class:'chip'+(P.p===k?' on':''),onclick:()=>{P.p=k;render()}},l))));
+    h('div',{class:'chips',style:'margin:6px 0'},[['m','هذا الشهر'],['pm','الشهر الماضي'],['mo','📆 شهر'],['y','من أول السنة'],['c','📅 مدة']].map(([k,l])=>h('button',{class:'chip'+(P.p===k?' on':''),onclick:()=>{P.p=k;render()}},l))));
+  if(P.p==='mo')box.append(moNav());
   if(P.p==='c')box.append(h('div',{class:'grid2'},h('input',{type:'date',value:rng[0],onchange:e=>{P.f=e.target.value;render()}}),h('input',{type:'date',value:rng[1],onchange:e=>{P.t=e.target.value;render()}})));
   box.append(h('div',{style:'margin-top:6px'},h('div',{class:'mute'},mainLbl),h('b',{style:'font-size:24px;color:'+(color||'inherit')},fmt(main))),sub?h('div',{class:'mute',style:'margin-top:4px'},sub):'');return box}
 const colRegs=()=>new Set([...(S.me.cregs||[])].concat([...(S.me.custs||[])].map(custReg).filter(Boolean)));
 function secSum(el){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(0,7);
-  const rng=P.p==='m'?[m0+'-01',T]:P.p==='pm'?[shiftM(m0,-1)+'-01',shiftM(m0,-1)+'-31']:P.p==='y'?[T.slice(0,4)+'-01-01',T]:[P.f||m0+'-01',P.t||T];
-  el.append(h('div',{class:'chips'},[['m','هذا الشهر'],['pm','الشهر الماضي'],['y','من أول السنة'],['c','📅 مدة مخصصة']].map(([k,l])=>h('button',{class:'chip'+(P.p===k?' on':''),onclick:()=>{P.p=k;render()}},l))));
+  const rng=perRng();
+  el.append(h('div',{class:'chips'},[['m','هذا الشهر'],['pm','الشهر الماضي'],['mo','📆 شهر معين'],['y','من أول السنة'],['c','📅 مدة مخصصة']].map(([k,l])=>h('button',{class:'chip'+(P.p===k?' on':''),onclick:()=>{P.p=k;render()}},l))));
+  if(P.p==='mo')el.append(moNav());
   if(P.p==='c'){const f=h('input',{type:'date',value:rng[0],onchange:e=>{P.f=e.target.value;render()}}),t=h('input',{type:'date',value:rng[1],onchange:e=>{P.t=e.target.value;render()}});
     el.append(h('div',{class:'grid2'},h('div',{},h('label',{class:'fl'},'من'),f),h('div',{},h('label',{class:'fl'},'إلى'),t)))}
   const regs=isAdmin()?regions().map(r=>r.id).concat(['']):isCol()&&!isRep()?[...colRegs()]:[...(S.me.regs||[])];const G={};regs.forEach(r=>{G[r]={s:0,rt:0,c:0,inv:new Set(),cu:new Set()}});
