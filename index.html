@@ -167,7 +167,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796809206';
+const APP_VER='1796809390';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1061,6 +1061,9 @@ function parseCustFile(rows){
     out.push({name,code:ki>=0&&r[ki]!=null&&String(r[ki]).replace(/\D/g,'')?String(r[ki]).replace(/\D/g,'').padStart(6,'0'):'',vat:vatOf(raw)})});
   return out}
 async function readSheet(f){await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null})}
+function delCustomers(keys){const K=new Set(keys);keys.forEach(c=>delete S.customers[c]);saveCust();
+  const cfg=cl(collCfg());cfg.list.forEach(y=>{y.custs=(y.custs||[]).filter(k=>!K.has(k))});S.coll=cfg;put('app/coll',cfg);
+  const del=Object.values(S.ev||{}).filter(e=>K.has(e.c)&&e.src==='aging'&&!e.del).map(e=>Object.assign({},e,{del:true}));if(del.length)saveEvBatch(del)}
 function wipeCustomers(){
   const keep={};Object.entries(S.customers).forEach(([c,v])=>{if(/عينات/.test(v.n||'')||v.regs)keep[c]=v});
   S.customers=keep;saveCust();
@@ -1161,10 +1164,7 @@ function custEdit(c,rid){
     S.coll=cfg;put('app/coll',cfg);saveCust();close();render();toast(isNew?'تمت إضافة العميل #'+nu.num+' ✓':'تم الحفظ ✓')};
   const foot=h('div',{class:'btns'},h('button',{class:'btn pri',onclick:save},isNew?'إضافة العميل':'حفظ'),
     !isNew?h('button',{class:'btn',onclick:()=>{close();openStmt(c)}},'كشف الحساب'):'',
-    !isNew?twoStep('حذف',()=>{delete S.customers[c];saveCust();
-      const cfg=cl(collCfg());cfg.list.forEach(y=>{y.custs=(y.custs||[]).filter(k=>k!==c)});S.coll=cfg;put('app/coll',cfg);
-      const del=Object.values(S.ev||{}).filter(e=>e.c===c&&e.src==='aging'&&!e.del).map(e=>Object.assign({},e,{del:true}));if(del.length)saveEvBatch(del);
-      close();render();toast('تم الحذف')}):'');
+    !isNew?twoStep('🗑️ حذف العميل',()=>{delCustomers([c]);close();render();toast('تم حذف العميل')}):'');
   const close=page(isNew?'+ عميل جديد':(v.n||c),isNew&&rid?regName(rid):'',body,foot);
 }
 function custListExport(L,title){
@@ -1193,6 +1193,7 @@ function secCust(el){
     if(un.length)el.append(h('div',{class:'regcard',onclick:()=>go('-')},h('div',{class:'row'},h('b',{class:'grow'},'⚪ عملاء بدون منطقة'),h('span',{class:'badge late'},un.length)),h('div',{class:'mute'},'غير ظاهرين لأي مندوب')));
     if(conf.length)el.append(h('div',{class:'regcard',onclick:()=>go('!')},h('div',{class:'row'},h('b',{class:'grow'},'⚠️ عملاء مسجلون في أكثر من منطقة'),h('span',{class:'badge late'},conf.length)),h('div',{class:'mute'},'يلزم تحديد منطقتهم')));
     el.append(liveSearch('custq',F.q,v=>F.q=v,'🔎 البحث عن عميل بالاسم أو الرقم','margin-top:10px'));
+    if(isAdmin())el.append(h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:()=>custEdit(null,'')},'+ إضافة عميل جديد'));
     if(isAdmin()){
       el.append(h('div',{class:'card',style:'margin-top:14px'},h('b',{},'📊 أعمار الديون لكل المناطق'),h('div',{class:'mute'},'بعد تحميل عملاء كل منطقة، ارفع تقرير أعمار الديون مرة واحدة، وسيتم توزيع كل رصيد على عميله ومنطقته تلقائيًا.'),
         h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:agingAllImport},'📊 رفع تقرير أعمار الديون')));
@@ -1223,7 +1224,8 @@ function secCust(el){
   const mv=regionSelect('',true);
   if(L.length)el.append(h('div',{class:'bulkbar'},h('label',{class:'ck',style:'margin:0'},h('input',{type:'checkbox',checked:L.length&&L.every(([c])=>F.sel[c]),onchange:e=>{L.forEach(([c])=>{F.sel[c]=e.target.checked});render()}}),'تحديد الكل ('+L.length+')'),
     selN?h('div',{class:'row',style:'gap:6px;margin-top:6px'},h('span',{},'نقل '+selN+' لـ'),mv,h('button',{class:'btn pri',style:'flex:none',onclick:()=>{if(!mv.value){toast('اختر المنطقة');return}
-      Object.keys(F.sel).filter(k=>F.sel[k]).forEach(c=>{S.customers[c]=Object.assign({},S.customers[c],{reg:mv.value});delete S.customers[c].conf});saveCust();F.sel={};render();toast('تم النقل إلى '+regName(mv.value)+' ✓')}},'نقل')):null));
+      Object.keys(F.sel).filter(k=>F.sel[k]).forEach(c=>{S.customers[c]=Object.assign({},S.customers[c],{reg:mv.value});delete S.customers[c].conf});saveCust();F.sel={};render();toast('تم النقل إلى '+regName(mv.value)+' ✓')}},'نقل')):null,
+    selN&&isAdmin()?h('div',{style:'margin-top:6px'},twoStep('🗑️ حذف '+selN+' عميل',()=>{const ks=Object.keys(F.sel).filter(k=>F.sel[k]);delCustomers(ks);F.sel={};render();toast('تم حذف '+ks.length+' عميل')})):null));
   const lim=ui.more.cl||60;
   L.slice(0,lim).forEach(([c,v])=>{const x=LG[c],r=custReg(c),col=collOf(c);
     el.append(h('div',{class:'custrow'+(F.sel[c]?' sel':'')},
