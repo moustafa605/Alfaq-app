@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796846203';
+const APP_VER='1796846613';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1509,13 +1509,15 @@ function dfCompare(){const body=h('div');let close;const file=h('input',{type:'f
       if(dups.length)out.append(h('div',{class:'card',style:'border:2px solid var(--pri)'},h('b',{},'🔁 '+dups.length+' عميل مكرر'),h('div',{class:'mute'},'نفس الاسم موجود مرتين: مرة بكود دفترة وعليه الفواتير، ومرة قديمة من غير فواتير. الدمج بينقل جهات الاتصال والفروع والملاحظات للنسخة اللي عليها الفواتير، ويمسح المكرر.'),
         h('div',{style:'font-size:14px;margin:6px 0'},dups.slice(0,12).map(([c])=>custName2(c)).join('، ')+(dups.length>12?' …':'')),
         twoStep('🔁 ادمج الـ '+dups.length+' مكرر',()=>{dups.forEach(([c,k])=>mergeDup(c,k));saveCust();render();draw();toast('تم الدمج ✓')},'pri')));
-      const out2=out1.filter(c=>!dupSet.has(c)&&custReg(c));
+      const out2=out1.filter(c=>!dupSet.has(c)&&custReg(c)&&!S.customers[c].rok);
       if(out2.length){const box=h('div',{class:'card',style:'border:2px solid var(--warn)'},h('b',{},'⚠️ '+out2.length+' عميل مش موجودين في أي ملف'),
         h('div',{class:'mute'},'دول عملاء مالهمش فواتير في الفترة اللي في الملفات (من '+from.split('-').reverse().join('/')+')، فالملفات مش بتقول هما تبع مين، ومنطقتهم الحالية ممكن تكون غلط.'),
         h('div',{class:'note'},'الأفضل: نزّل نفس التقارير من دفترة من أول السنة أو من أول ما بدأتوا، وارفعها تاني. أو اختار منطقة كل واحد هنا، أو رجّعهم "بدون منطقة" وتحددهم بعدين من الشريط.'),
+        h('button',{class:'btn pri',style:'width:100%;margin:6px 0',onclick:()=>{out2.forEach(c=>{S.customers[c]=Object.assign({},S.customers[c],{rok:1})});saveCust();render();draw();toast('تم ✓ — اتثبتوا على المناطق دي')}},'✓ تمام، المناطق اللي تحت صح — ثبّتهم كده'),
         twoStep('↩️ رجّع الـ '+out2.length+' "بدون منطقة"',()=>{out2.forEach(c=>{const v=Object.assign({},S.customers[c],{reg:'',nw:1});S.customers[c]=v});saveCust();render();draw();toast('تم ✓ — هتلاقيهم في شريط "عميل جديد بانتظار تحديد المنطقة"')}));
         out2.sort((a,b)=>custName2(a).localeCompare(custName2(b),'ar')).slice(0,150).forEach(c=>{const sel=regionSelect(custReg(c),true);sel.onchange=()=>{const v=Object.assign({},S.customers[c],{reg:sel.value});if(!sel.value)v.nw=1;else delete v.nw;S.customers[c]=v;saveCust();toast('تم ✓')};
           box.append(h('div',{class:'row',style:'gap:6px;padding:4px 0;border-bottom:1px solid var(--line)'},h('span',{class:'grow',style:'font-size:14px'},custName2(c)),h('div',{style:'width:140px'},sel)))});
+        box.insertBefore(h('div',{class:'note'},'المنطقة اللي جنب كل عميل هي منطقته المتسجلة حاليًا. غيّر الغلط بس (بيتحفظ لوحده)، وبعدين اضغط "ثبّتهم كده".'),box.children[3]);
         out.append(box)}}};
   close=page('🧮 مقارنة بتقارير دفترة','مفصل إيرادات حسب مندوب المبيعات',body);if(ui.cmps)draw()}
 function mergeDup(o,k){const a=S.customers[o],b=S.customers[k];if(!a||!b||o===k)return;
