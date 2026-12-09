@@ -14,7 +14,7 @@ const FROM=(process.env.FROM||'').match(/^\d{4}-\d{2}-\d{2}$/)?process.env.FROM:
 const errs=[];const N={};
 // العملاء
 const cli=await all('/clients.json','Client');const C={},byId={};
-cli.forEach(c=>{const num=String(c.client_number||'').padStart(6,'0');byId[String(c.id)]=num;C[num]={n:(c.business_name||((c.first_name||'')+' '+(c.last_name||''))).trim(),cat:c.category||''}});N.cli=cli.length;
+cli.forEach(c=>{const num=String(c.client_number||'').padStart(6,'0');byId[String(c.id)]=num;C[num]={n:(c.business_name||((c.first_name||'')+' '+(c.last_name||''))).trim(),cat:c.category||''}});N.cli=cli.length;{const K={};cli.forEach(c=>Object.keys(c).forEach(k=>{if(/start|open|balance/i.test(k)&&f(c[k]))K[k]=(K[k]||0)+1}));N.cliOpen=K}
 // الفواتير
 const items=x=>(x.InvoiceItem||[]).map(i=>{const q=f(i.quantity),u=f(i.unit_price),disc=f(i.calculated_discount),tx=f(i.summary_tax1)+f(i.summary_tax2);return[i.item||'',q,u,R2(q*u-disc),R2(tx)]});
 const IDS={inv:new Set(),cn:new Set(),rr:new Set(),inc:new Set()};
@@ -44,19 +44,22 @@ let st={};try{(await all('/stores.json','Store')).forEach(s=>{st[String(s.id)]=s
 let prod=[];try{prod=(await all('/products.json','Product')).filter(p=>p.deactivate!=='1'&&p.type!=='2').map(p=>{const s={};(Array.isArray(p.ProductStock)?p.ProductStock:Object.values(p.ProductStock||{})).forEach(x=>{if(f(x.balance))s[String(x.store_id)]=f(x.balance)});return{n:p.name,code:p.product_code||'',bal:f(p.stock_balance),s,track:p.track_stock==='1'}})}catch(e){errs.push('products:'+e.message)}
 N.prod=prod.length;
 // رصيد كل عميل في دفترة (حساب العميل في شجرة الحسابات) لضبط كشف الحساب
-const BAL={},JAC={};if(!QUICK)try{const ja=await all('/journal_accounts.json','JournalAccount');ja.forEach(a=>{const num=a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)];if(num)JAC[String(a.id)]=num;if(num)BAL[num]=(BAL[num]||0)+f(a.total_debit)-f(a.total_credit)})}catch(e){errs.push('balances:'+e.message)}
+const BAL={},JAC={};if(!QUICK)try{const ja=await all('/journal_accounts.json','JournalAccount');const JK={};ja.forEach(a=>{Object.keys(a).forEach(k=>{if(/open|start/i.test(k)&&f(a[k]))JK[k]=(JK[k]||0)+1});N.jaOpen=JK;const num=a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)];if(num)JAC[String(a.id)]=num;if(num)BAL[num]=(BAL[num]||0)+f(a.total_debit)-f(a.total_credit)})}catch(e){errs.push('balances:'+e.message)}
 N.bal=Object.keys(BAL).length;
 // فحص تلقائي: مجموع أصناف كل فاتورة لازم يساوي إجماليها في دفترة
 const CHK={inv:0,bad:[]};Object.values(docs).forEach(x=>x.inv.forEach(v=>{CHK.inv++;const s2=R2(v.it.reduce((a,[p,q,u,n,tx])=>a+n+tx,0));if(Math.abs(s2-v.t)>0.05)CHK.bad.push((v.r?v.r+' ':'')+v.no+' ('+s2+' ≠ '+v.t+')')}));CHK.bad=CHK.bad.slice(0,30);CHK.payNoClient=nNo;N.chk=CHK;
 // قيود دفترة على حسابات العملاء (أرصدة افتتاحية، تسويات، سداد بقيد...) بتواريخها الحقيقية
-const JE={},JT={};if(!QUICK&&N.bal)try{const js=await all('/journals.json','Journal');N.jr=js.length;
+const JE={},JT={},JALL={};let jEmpty=0,jFetched=0;if(!QUICK&&N.bal)try{const js=await all('/journals.json','Journal');N.jr=js.length;
   for(const j of js){if(j.draft==='1')continue;const et=String(j.entity_type||''),eid=String(j.entity_id||'');
-    const known=/invoice|credit|refund|income|expense|payment|receipt|purchase|pos|stock|requisition/i.test(et);
-    for(const t of (j.JournalTransaction||[])){const num=JAC[String(t.journal_account_id)];if(!num)continue;const tk=(known?'skip:':'')+(et||'manual');JT[tk]=(JT[tk]||0)+1;if(known)continue;
+    const known=/invoice|credit|refund|income|expense|payment|receipt|purchase|pos|stock|requisition/i.test(et);JALL[et||'manual']=(JALL[et||'manual']||0)+1;
+    let TR=j.JournalTransaction;if(TR&&!Array.isArray(TR))TR=Object.values(TR);
+    // القيد في القائمة أحيانًا بييجي من غير سطوره (زي الأرصدة الافتتاحية) — نجيبه لوحده
+    if(!known&&(!TR||!TR.length)&&jEmpty++<500){const d=await get('/journals/'+j.id+'.json');const x=d&&d.data;let t2=x&&(x.JournalTransaction||(x.Journal&&x.Journal.JournalTransaction));if(t2&&!Array.isArray(t2))t2=Object.values(t2);if(t2&&t2.length){TR=t2;jFetched++}}
+    for(const t of (TR||[])){const num=JAC[String(t.journal_account_id)];if(!num)continue;const tk=(known?'skip:':'')+(et||'manual');JT[tk]=(JT[tk]||0)+1;if(known)continue;
       const amt=R2(f(t.debit)-f(t.credit));if(Math.abs(amt)<0.005||!j.date)continue;const d=String(j.date).slice(0,10);
       (JE[ym(d)]=JE[ym(d)]||{})['dfj'+t.id]={id:'dfj'+t.id,k:'adj',c:num,amt,d,note:(String(j.description||t.description||'قيد').slice(0,80))+(j.number?' — قيد #'+j.number:''),src:'daftra',by:'daftra',at:1};
       sum[num]=(sum[num]||0)+amt;if(!first[num]||d<first[num])first[num]=d}}}catch(e){errs.push('journals:'+e.message)}
-N.jtypes=JT;
+N.jtypes=JT;N.jall=JALL;N.jempty=jEmpty+'/'+jFetched;
 const STAFF={};
 // سطور المبيعات بنفس شكل التطبيق
 const normP=s=>String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();
