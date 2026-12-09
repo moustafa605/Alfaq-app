@@ -171,7 +171,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796815200';
+const APP_VER='1796815960';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -657,36 +657,42 @@ function dealBox(f,d){const x=normDeal(d.deal);const sel=new Set(x.prods);const 
 /* ===== مطابقة الرصيد كل 4 أشهر ===== */
 const MT_DAYS=120;
 const mtStart=()=>(S.settings||{}).mtStart||'2026-12-01';
-function mtInfo(c){if((S.customers[c]||{}).pay==='cash')return{last:null,due:'',left:999,st:'na'};const L=((S.customers[c]||{}).mt||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const last=L[L.length-1]||null;
-  const base=last?last.d:mtStart();const due=addDaysFrom(base,MT_DAYS);const left=dayNum(due)-dayNum(today());
+const MX={issue:'⚠️ مشكلة مع العميل',cash:'💵 كاش',legal:'🏛️ إجراء قانوني',stop:'⛔ إيقاف التعامل',other:'📝 أخرى'};
+const mxOf=c=>{const v=S.customers[c]||{};if(v.mx&&MX[v.mx.k])return v.mx;if(v.pay==='cash')return{k:'cash'};return null};
+const mxTxt=x=>x.k==='other'?'📝 '+(x.note||'استثناء'):MX[x.k]+(x.note?': '+x.note:'');
+function mtInfo(c){const x=mxOf(c);if(x)return{last:null,due:'',left:999,st:'na',mx:x};const L=((S.customers[c]||{}).mt||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const last=L[L.length-1]||null;
+  if(!last)return{last:null,due:'',left:-1,st:'late',none:true};
+  const due=addDaysFrom(last.d,MT_DAYS);const left=dayNum(due)-dayNum(today());
   return{last,due,left,st:left<0?'late':left<=7?'soon':'ok'}}
 function addDaysFrom(d,n){const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return ymd(x)}
-const MTS={na:{t:'💵 كاش — لا يحتاج مطابقة',c:'#00695c',bg:'#d9f2ee'},late:{t:'📑 مطابقة متأخرة',c:'#fff',bg:'#c0392b'},soon:{t:'📑 مطابقة خلال أسبوع',c:'#8a6d00',bg:'#fbf3c8'},ok:{t:'📑 مطابقة سارية',c:'#17874a',bg:'#e3f4ea'}};
-const mtBadge=c=>{const m=mtInfo(c);return h('span',{class:'lvl',style:'color:'+MTS[m.st].c+';background:'+MTS[m.st].bg},m.st==='na'?'💵 كاش':m.st==='late'?'📑 مطابقة متأخرة '+(-m.left)+' يوم':m.st==='soon'?'📑 مطابقة خلال '+m.left+' يوم':'📑 '+m.due.split('-').reverse().join('/'))};
+const MTS={na:{t:'استثناء من المطابقة',c:'#37474f',bg:'#e3e8ec'},late:{t:'📑 مطابقة متأخرة',c:'#fff',bg:'#c0392b'},soon:{t:'📑 مطابقة خلال أسبوع',c:'#8a6d00',bg:'#fbf3c8'},ok:{t:'📑 مطابقة سارية',c:'#17874a',bg:'#e3f4ea'}};
+const mtTxt=m=>m.st==='na'?mxTxt(m.mx):m.st==='late'?(m.none?'❌ لا توجد مطابقة رصيد':'❌ انتهت المطابقة منذ '+(-m.left)+' يوم'):m.st==='soon'?'⏳ المطابقة تنتهي خلال '+m.left+' يوم':'✓ مطابقة سارية حتى '+m.due.split('-').reverse().slice(0,2).join('/');
+const mtBadge=c=>{const m=mtInfo(c);return h('span',{class:'lvl',style:'color:'+MTS[m.st].c+';background:'+MTS[m.st].bg+';max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'},mtTxt(m))};
 /* شارات العميل: الكاش/المطابقة/الحالة */
-function custBadges(c,opt){const v=S.customers[c]||{};const out=[];const sm='font-size:12px;padding:2px 8px';
-  if(v.pay==='cash')out.push(h('span',{class:'lvl',style:sm+';color:#00695c;background:#d9f2ee'},'💵 كاش'));
-  else{const m=mtInfo(c);out.push(h('span',{class:'lvl',style:sm+';color:'+MTS[m.st].c+';background:'+MTS[m.st].bg},m.st==='ok'?'✓ مطابقة سارية':m.st==='soon'?'⏳ مطابقة خلال '+m.left+' يوم':'❌ لا توجد مطابقة'))}
-  const st=custSt(c);if(st)out.push(h('span',{class:'lvl',style:sm+';color:'+CST[st.k].c+';background:'+CST[st.k].bg},CST[st.k].t));
-  return h('div',{class:'cbadges'},out)}
+function custBadges(c){const m=mtInfo(c);return h('div',{class:'cbadges'},h('span',{class:'lvl',style:'font-size:12px;padding:2px 8px;color:'+MTS[m.st].c+';background:'+MTS[m.st].bg+';max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'},mtTxt(m)))}
 function payForm2(c,after){const v=S.customers[c]||{};const cl=sheet(h('div',{},h('h2',{},'💵 نظام التعامل'),h('div',{class:'mute'},custName2(c)),
   h('div',{class:'note'},'عملاء الكاش لا يحتاجون مطابقة رصيد كل 4 أشهر.'),
   h('div',{class:'btns'},h('button',{class:'btn'+(v.pay!=='cash'?' pri':''),onclick:()=>{const x=Object.assign({},S.customers[c]);delete x.pay;S.customers[c]=x;saveCust();cl();render();if(after)after()}},'آجل'),
     h('button',{class:'btn'+(v.pay==='cash'?' pri':''),onclick:()=>{S.customers[c]=Object.assign({},S.customers[c],{pay:'cash'});saveCust();cl();render();if(after)after()}},'💵 كاش'))))}
+function mxBox(c,done){const cur=mxOf(c)||{};let k=cur.k||'';const note=h('input',{maxlength:40,value:cur.note||'',placeholder:'ملاحظة قصيرة (40 حرف كحد أقصى)'});
+  const chips=h('div',{class:'chips'});const dr=()=>{chips.textContent='';Object.entries(MX).forEach(([id,l])=>chips.append(h('button',{class:'chip'+(k===id?' on':''),onclick:()=>{k=id;dr()}},l)))};dr();
+  const save=v=>{const x=Object.assign({},S.customers[c]);delete x.pay;if(v)x.mx=v;else delete x.mx;S.customers[c]=x;saveCust();done();toast(v?'تم تسجيل الاستثناء ✓':'تم إلغاء الاستثناء')};
+  return h('div',{class:'card',style:'margin-top:12px'},h('b',{},'🚫 استثناء من المطابقة'),h('div',{class:'note'},'عند وجود سبب يمنع المطابقة يظهر بدلًا من "لا توجد مطابقة رصيد".'),chips,note,
+    h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>{if(!k){toast('اختر السبب');return}if(k==='other'&&!note.value.trim()){toast('اكتب الملاحظة');return}save({k,note:note.value.trim().slice(0,40),d:today(),by:S.me.name||''})}},'حفظ الاستثناء'),cur.k?twoStep('إلغاء الاستثناء',()=>save(null)):''))}
 function mtForm(c,after){const m=mtInfo(c);const dt=h('input',{type:'date',value:today(),max:today()}),nt=h('input',{placeholder:'ملاحظة (مثال: اسم المحاسب، فرق إن وجد)'});
   const close=sheet(h('div',{},h('h2',{},'📑 مطابقة رصيد'),h('div',{class:'mute'},custName2(c)),
-    h('div',{class:'note'},(m.last?'آخر مطابقة: '+m.last.d.split('-').reverse().join('/'):'لم تُسجل مطابقة بعد')+' • المطابقة القادمة مستحقة: '+m.due.split('-').reverse().join('/')),
-    h('label',{},'تاريخ استلام المطابقة'),dt,h('label',{},'ملاحظة'),nt,
+    h('div',{style:'margin:6px 0'},mtBadge(c)),h('div',{class:'note'},m.last?'آخر مطابقة: '+m.last.d.split('-').reverse().join('/')+(m.last.by?' • '+m.last.by:''):'لم تُسجل مطابقة بعد'),
+    h('b',{},'✓ تسجيل مطابقة'),h('label',{},'تاريخ استلام المطابقة'),dt,h('label',{},'ملاحظة'),nt,
     h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{const v=Object.assign({},S.customers[c]);v.mt=(v.mt||[]).concat({d:dt.value||today(),by:S.me.name||'',note:nt.value.trim()}).slice(-12);S.customers[c]=v;saveCust();close();render();if(after)after();toast('تم تسجيل المطابقة ✓ — القادمة '+addDaysFrom(dt.value||today(),MT_DAYS).split('-').reverse().join('/'))}},'✓ تسجيل المطابقة')),
+    mxBox(c,()=>{close();render();if(after)after()}),
     (m.last&&(isAdmin()||m.last.by===S.me.name))?h('div',{class:'btns'},twoStep('حذف آخر مطابقة',()=>{const v=Object.assign({},S.customers[c]);v.mt=(v.mt||[]).filter(x=>x!==m.last&&!(x.d===m.last.d&&x.by===m.last.by));S.customers[c]=v;saveCust();close();render();if(after)after()})):''))}
 function collMt(el,LG){
   const cs=myCusts().filter(c=>!ui.creg||custReg(c)===ui.creg).filter(c=>(LG[c]&&Math.abs(LG[c].bal)>0.5)||(S.customers[c]||{}).mt);
-  const I=cs.filter(c=>(S.customers[c]||{}).pay!=='cash').map(c=>({c,m:mtInfo(c)})).sort((a,b)=>a.m.left-b.m.left);
+  const I=cs.map(c=>({c,m:mtInfo(c)})).filter(x=>x.m.st!=='na').sort((a,b)=>a.m.left-b.m.left);
   const n=k=>I.filter(x=>x.m.st===k).length;const F=ui.mtf||'all';
-  el.append(h('div',{class:'note'},'كل عميل عليه رصيد يحتاج مطابقة رصيد من المحاسب كل 4 أشهر. يصل تنبيه قبل الموعد بأسبوع، وبعد التأخير تنبيه أسبوعي لمندوب التحصيل ومديره والإدارة.'));
+  el.append(h('div',{class:'note'},'المطابقة تبقى سارية 4 أشهر من تاريخ تسجيلها. العميل بدون مطابقة سارية يظهر بالأحمر إلا إذا سُجّل له استثناء (كاش، مشكلة، إجراء قانوني...). يصل تنبيه قبل انتهاء المطابقة بأسبوع، وبعدها تنبيه أسبوعي لمندوب التحصيل ومديره والإدارة.'));
   el.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v neg'},n('late')),h('div',{class:'l'},'متأخرة')),h('div',{class:'kpi'},h('div',{class:'v'},n('soon')),h('div',{class:'l'},'خلال أسبوع')),h('div',{class:'kpi'},h('div',{class:'v pos'},n('ok')),h('div',{class:'l'},'سارية'))));
   el.append(h('div',{class:'chips'},[['all','الكل ('+I.length+')'],['late','🔴 متأخرة ('+n('late')+')'],['soon','🟡 خلال أسبوع ('+n('soon')+')'],['ok','🟢 سارية ('+n('ok')+')']].map(([k,l])=>h('button',{class:'chip'+(F===k?' on':''),onclick:()=>{ui.mtf=k;render()}},l))));
-  if(isAdmin())el.append(h('div',{class:'row',style:'gap:6px;margin:6px 0'},h('span',{class:'mute grow'},'بداية الدورة للعملاء بدون مطابقة سابقة'),h('input',{type:'date',style:'width:150px;flex:none',value:mtStart(),onchange:e=>{S.settings.mtStart=e.target.value;saveSettings();render()}})));
   I.filter(x=>F==='all'||x.m.st===F).slice(0,ui.more.mt||80).forEach(({c,m})=>el.append(h('div',{class:'ccard',style:'border-right-color:'+MTS[m.st].bg},h('div',{class:'row'},h('b',{class:'grow',onclick:()=>openStmt(c)},custName2(c)),mtBadge(c)),
     h('div',{class:'mute'},[(regName(custReg(c))||''),'الرصيد '+fmt((LG[c]||{}).bal||0),m.last?'آخر مطابقة '+m.last.d.split('-').reverse().join('/'):'لا توجد مطابقة سابقة',(collOf(c)||{}).name||''].filter(Boolean).join(' • ')),
     canColl(c)||isAdmin()?h('button',{class:'chip',style:'margin-top:6px',onclick:()=>mtForm(c)},'✓ تسجيل مطابقة'):'')));
@@ -898,8 +904,7 @@ function cxPage(c){
           h('div',{class:'chips'},regions().filter(r=>r.id!==custReg(c)).map(r=>h('button',{class:'chip',onclick:()=>{moveCust(c,r.id);cl2();draw();render();toast('تم نقل العميل إلى '+r.name+' ✓')}},'📍 '+r.name)))))}},'🔀 نقل لمنطقة أخرى')):''));
     {const v=S.customers[c]||{};body.append(h('div',{class:'card',style:'margin-bottom:8px'},h('div',{class:'row',style:'gap:8px'},h('b',{style:'flex:none'},'💳 خصم السداد:'),h('span',{class:'grow'},+v.pd?(+v.pd)+'% من الفاتورة '+(v.pdb==='post'?'(بعد الضريبة)':'(قبل الضريبة)'):'لا يوجد'),
       h('button',{class:'chip',style:'margin-inline-start:6px',onclick:()=>pdForm(c,draw)},'تعديل')),
-      h('div',{class:'row',style:'gap:8px;margin-top:6px'},h('b',{style:'flex:none'},'💵 نظام التعامل:'),h('span',{class:'grow'},v.pay==='cash'?'كاش':'آجل'),h('button',{class:'chip',onclick:()=>payForm2(c,draw)},'تعديل')),
-      h('div',{class:'row',style:'gap:8px;margin-top:6px'},h('div',{class:'grow'},custBadges(c)),h('button',{class:'chip',onclick:()=>custStForm(c,draw)},'تحديث الحالة'))))}
+      h('div',{class:'row',style:'gap:8px;margin-top:6px'},h('b',{class:'grow'},'📑 مطابقة الرصيد'),h('button',{class:'chip',onclick:()=>mtForm(c,draw)},'تسجيل / استثناء')),custBadges(c)))}
     body.append(h('div',{class:'grid2',style:'margin-bottom:8px'},h('button',{class:'btn pri',onclick:()=>addTypePick(c,draw)},'+ إضافة'),h('button',{class:'btn',onclick:()=>multiAdd(c,draw)},'+ عدة أسماء مرة واحدة')));
     Object.entries(ROLES).forEach(([k,o])=>{const L=C.filter(d=>roleOf(d)===k).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
       body.append(h('div',{class:'card'},h('div',{class:'row'},h('b',{class:'grow',style:'font-size:16px'},o.ic+' '+o.t+' ('+L.length+')')),
