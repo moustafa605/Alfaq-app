@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796908176';
+const APP_VER='1796910668';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1078,7 +1078,7 @@ function cxList(el){
   cs.forEach(c=>{cnt[c]={};Object.keys(ROLES).forEach(k=>{cnt[c][k]=0})});C.forEach(d=>{cs.forEach(c=>{if(docCust(d,c))cnt[c][roleOf(d)]++})});
   el.append(h('div',{class:'note'},'كل مجمع / عميل في منطقتك. اضغط عليه لعرض وإضافة الأطباء والصيادلة والمحاسبين والإدارة التابعين له.'));
   el.append(liveSearch('cxq',ui.cxq,v=>ui.cxq=v,'🔎 ابحث باسم المجمع / العميل'));
-  if(isAdmin())el.append(h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:()=>custEdit(null,ui.rtab||(docRegSet()?[...docRegSet()][0]:''))},'+ إضافة مجمع / عميل'));
+  el.append(h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:()=>custEdit(null,(!ui.rtabAll&&ui.rtab)||(docRegSet()?[...docRegSet()][0]:''))},'+ إضافة مجمع / عميل'));
   const tot=c=>Object.values(cnt[c]).reduce((a,b)=>a+b,0);
   const L=cs.filter(c=>hit(custName2(c),ui.cxq)).sort((a,b)=>tot(b)-tot(a)||custName2(a).localeCompare(custName2(b),'ar'));
   if(!L.length)el.append(h('div',{class:'empty'},cs.length?'لا توجد نتائج':'لا يوجد عملاء في منطقتك بعد'));
@@ -1108,9 +1108,9 @@ function cxPage(c){
     body.append(h('div',{class:'teamcard'},h('b',{style:'font-size:17px'},''+custName2(c)),
       h('div',{style:'margin:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap'},h('span',{},'💰 الرصيد: ',h('b',{},LX?fmt2(LX.bal):'0')),LX&&LX.bal>0.5?h('span',{class:'chip',style:'color:'+LVL[LX.lvl].c+';background:'+LVL[LX.lvl].bg},LVL[LX.lvl].t):'',LX&&LX.odAmt>0.5?h('span',{class:'mute'},'متأخر: '+fmt(LX.odAmt)):''),
       h('button',{class:'btn pri',style:'width:100%;margin:4px 0',onclick:()=>openStmt(c)},'📄 كشف الحساب'),h('div',{},hasBr(c)?'🌐 منتشر في: '+custRegs(c).map(regName).join('، '):(regName(custReg(c))||'')+' • '+C.length+' جهة اتصال'),
-      isAdmin()?h('div',{class:'grid2',style:'margin-top:8px'},h('button',{class:'btn',onclick:()=>custEdit(c,null,k=>{if(k===null){close()}else{if(k!==c)c=k;draw()}})},'✏️ تعديل / 🗑️ حذف'),
+      h('div',{class:'grid2',style:'margin-top:8px'},h('button',{class:'btn',onclick:()=>custEdit(c,null,k=>{if(k===null){close()}else{if(k!==c)c=k;draw()}})},'✏️ تعديل / 🗑️ حذف'),
         h('button',{class:'btn',onclick:()=>{const cl2=sheet(h('div',{},h('h2',{},'🔀 نقل «'+custName2(c)+'»'),h('div',{class:'note'},'ينتقل العميل بكل بياناته: الفواتير والرصيد وكشف الحساب والـForecast والمحادثات وجهات الاتصال، ويظهر لمناديب المنطقة الجديدة.'),
-          h('div',{class:'chips'},regions().filter(r=>r.id!==custReg(c)).map(r=>h('button',{class:'chip',onclick:()=>{moveCust(c,r.id);cl2();draw();render();toast('تم نقل العميل إلى '+r.name+' ✓')}},'📍 '+r.name)))))}},'🔀 نقل لمنطقة أخرى')):''));
+          h('div',{class:'chips'},regions().filter(r=>r.id!==custReg(c)).map(r=>h('button',{class:'chip',onclick:()=>{moveCust(c,r.id);cl2();draw();render();toast('تم نقل العميل إلى '+r.name+' ✓')}},'📍 '+r.name)))))}},'🔀 نقل لمنطقة أخرى'))));
     {const v=S.customers[c]||{};body.append(h('div',{class:'card',style:'margin-bottom:8px'},h('div',{class:'row',style:'gap:8px'},h('b',{style:'flex:none'},'💳 خصم السداد:'),h('span',{class:'grow'},+v.pd?(+v.pd)+'% من الفاتورة '+(v.pdb==='post'?'(بعد الضريبة)':'(قبل الضريبة)'):'لا يوجد'),
       h('button',{class:'chip',style:'margin-inline-start:6px',onclick:()=>pdForm(c,draw)},'تعديل')),
       mtBox(c,draw)))}
@@ -1987,7 +1987,7 @@ function custEdit(c,rid,after){
     h('label',{class:'fl'},'اسم العميل'),f.n,h('label',{class:'fl'},'كود العميل في النظام'),f.code,h('div',{class:'note'},'إدخال الكود يجعل الربط مع ملفات النظام أدق.'),
     h('label',{class:'fl'},'المنطقة (تحدد مندوب الدعاية ومندوب التحصيل)'),f.reg,
     h('label',{class:'fl'},'🌐 الانتشار في المناطق'),f.mr,mrNote,shBox,
-    h('label',{class:'fl'},'مندوب التحصيل'),f.col,h('div',{class:'note'},'اتركه "حسب المنطقة" ما لم يكن التحصيل من هذا العميل عبر مندوب آخر.'),
+    isAdmin()?h('div',{},h('label',{class:'fl'},'مندوب التحصيل'),f.col,h('div',{class:'note'},'اتركه "حسب المنطقة" ما لم يكن التحصيل من هذا العميل عبر مندوب آخر.')):'',
     h('label',{class:'fl'},'المجمع (لعرض أطبائه أثناء الاستكمال)'),f.cx,
     h('label',{class:'fl'},'أسماء أخرى لنفس العميل (اسم في كل سطر)'),f.al,h('div',{class:'note'},'تُستخدم لربط العميل تلقائيًا عند استيراد ملفات يكون فيها اسمه مكتوبًا بشكل مختلف.'),!isNew?h('div',{class:'btns'},h('button',{class:'chatbtn',onclick:()=>stockPage(c)},'📦 Stock')):'');
   const save=()=>{const n=f.n.value.trim();if(!n){toast('أدخل اسم العميل');return}
@@ -1999,8 +1999,8 @@ function custEdit(c,rid,after){
     if(f.mr.value){const sh={};Object.entries(shIn).forEach(([k,i])=>{if(+i.value)sh[k]=+i.value});nu.mr=Object.assign({},nu.mr,{k:f.mr.value,sh})}else delete nu.mr;
     if(!nu.num)nu.num=nextNum();if(f.reg.value){delete nu.conf;delete nu.nw}S.customers[key]=nu;
     if(nu.cx&&!S.complexes[nu.cx]&&nu.reg){S.complexes[nu.cx]=nu.reg;saveCx()}
-    const cfg=cl(collCfg());cfg.list.forEach(y=>{y.custs=(y.custs||[]).filter(k=>k!==key&&k!==c)});if(f.col.value){const y=cfg.list.find(z=>z.id===f.col.value);y.custs=(y.custs||[]).concat(key)}
-    S.coll=cfg;put('app/coll',cfg);saveCust();close();render();if(after)after(key);toast(isNew?'تمت إضافة العميل #'+nu.num+' ✓':'تم الحفظ ✓')};
+    if(isAdmin()||key!==c){const cfg=cl(collCfg());cfg.list.forEach(y=>{y.custs=(y.custs||[]).filter(k=>k!==key&&k!==c)});const cv=isAdmin()?f.col.value:(cur?cur.id:'');if(cv){const y=cfg.list.find(z=>z.id===cv);if(y)y.custs=(y.custs||[]).concat(key)}
+    S.coll=cfg;put('app/coll',cfg)}saveCust();close();render();if(after)after(key);toast(isNew?'تمت إضافة العميل #'+nu.num+' ✓':'تم الحفظ ✓')};
   const foot=h('div',{class:'btns'},h('button',{class:'btn pri',onclick:save},isNew?'إضافة العميل':'حفظ'),
     !isNew?h('button',{class:'btn',onclick:()=>{close();openStmt(c)}},'كشف الحساب'):'',
     !isNew?twoStep('🗑️ حذف العميل',()=>{delCustomers([c]);close();render();if(after)after(null);toast('تم حذف العميل')}):'');
