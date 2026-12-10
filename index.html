@@ -166,6 +166,51 @@ html,body{max-width:100%;overflow-x:hidden}
 .updbar{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--pri);color:var(--pri-ink);text-align:center;padding:12px;font-weight:700;cursor:pointer}
 .rqbar{background:#0d47a1;color:#fff;border-radius:12px;padding:12px;margin:8px 0;font-weight:700;cursor:pointer;text-align:center}.rqc.urg{border:2px solid var(--bad)}.rqc.dn{opacity:.65}nav button{position:relative}nav .ndot{position:absolute;top:2px;left:50%;margin-left:6px;background:#d32f2f;color:#fff;font-style:normal;font-size:11px;min-width:18px;height:18px;line-height:18px;border-radius:9px;padding:0 4px}
 .regtabs.wrap{flex-wrap:wrap;position:static}.regtabs.wrap button{flex:1 1 30%;font-size:15px;padding:8px 4px}
+
+/* ===== Polish layer ===== */
+:root{--pri:#0f6e6a;--pri2:#0b5754;--soft:#e7f2f1;--line:#e2e7ec;--bg:#f5f7f9;--ink:#1b2430;--mute:#6b7685;--r:12px;--sh:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06)}
+@media(prefers-color-scheme:dark){:root{--pri:#3fb7ae;--pri2:#2e9d95;--soft:#143130;--line:#26313c;--bg:#0e141a;--card:#161f28;--ink:#e6ebf1;--mute:#8e9aa8;--sh:0 1px 2px rgba(0,0,0,.35)}}
+body{letter-spacing:0;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+header h1{font-size:21px;font-weight:800;letter-spacing:-.2px}
+h2{font-weight:800}h3{font-size:15.5px;font-weight:800;color:var(--ink);margin:20px 4px 6px}
+.card,.kpi,.tw,.custrow,.teamcard,.invc,.remc,.pcard{box-shadow:var(--sh)}
+.card{border-radius:14px}
+.btn{min-height:44px;border-radius:var(--r);font-weight:700;font-size:15px;transition:background .15s,border-color .15s,transform .05s;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.btn:active{transform:scale(.985)}
+.btn.pri{background:var(--pri);border-color:var(--pri)}
+.btn.pri:hover{background:var(--pri2);border-color:var(--pri2)}
+.btn:not(.pri):not(.ok):hover{border-color:var(--pri);color:var(--pri)}
+.btn.bad{background:transparent;border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.btn.bad:hover{background:color-mix(in srgb,var(--bad) 8%,transparent);color:var(--bad)!important;border-color:var(--bad)!important}
+.chip{min-height:34px;padding:5px 14px;font-weight:600;font-size:13.5px;transition:background .15s,border-color .15s}
+.chip:hover{border-color:var(--pri)}
+.chip.on{box-shadow:0 1px 2px rgba(16,24,40,.12)}
+input,select,textarea{border-radius:10px;min-height:44px;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent)}
+button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+label.fl{font-size:14px;font-weight:700}
+.note{font-size:12.5px;line-height:1.6}
+.mute{font-size:13.5px}
+nav{box-shadow:0 -1px 0 var(--line),0 -6px 16px rgba(16,24,40,.04)}
+nav button{font-weight:600}
+nav button.on{color:var(--pri)}
+nav button.on svg{background:var(--soft);border-radius:10px;padding:2px;width:30px;height:26px}
+.fptop{background:var(--pri);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.fpt{font-weight:800}
+.back{border-radius:10px;font-weight:700;border-color:rgba(255,255,255,.55)}
+.sheet{border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.ov{backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+th{background:var(--soft);color:var(--pri);font-weight:800;font-size:12.5px}
+tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--soft) 35%,transparent)}
+td.n,th.n{font-variant-numeric:tabular-nums}
+.kpi .v{font-weight:800;font-variant-numeric:tabular-nums}
+.toast{background:#1f2933;border-radius:12px;padding:10px 18px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.badge,.lvl{font-weight:700}
+.empty{font-size:14px}
+.seg .chip{flex:0 0 auto}
+.regtabs button{box-shadow:var(--sh)}
+.calc{border:1px solid var(--line)}
+summary{font-weight:700}
 .seg.scroll{flex-wrap:wrap;overflow:visible}
 .hdr{display:flex;align-items:flex-start;gap:10px}.acct{border:1px solid var(--line);background:var(--card);border-radius:99px;width:44px;height:44px;font-size:20px;cursor:pointer;flex:none;margin-top:4px}
 </style>
@@ -174,7 +219,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796910668';
+const APP_VER='1796910785';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -547,7 +592,7 @@ function remPage(d0){const body=h('div');let close;
       h('button',{class:'chip',onclick:()=>{mut(d.id,z=>{z.log=(z.log||[]).filter(y=>y.id!==n.id)});setTimeout(draw,60)}},'✕'))));
     // متكرر (اختياري)
     const f={};const ep=everyPick(f,d);
-    body.append(h('details',{class:'card'},h('summary',{},'🔁 متابعة دورية (اختياري)'+(+d.every?' — كل '+(+d.every===1?'يوم':d.every+' يوم'):'')),h('div',{class:'mute'},'لو عايز اسمه يظهر في "قائمة المتابعة اليوم" بشكل منتظم.'),ep,
+    body.append(h('details',{class:'card'},h('summary',{},'🔁 متابعة دورية (اختياري)'+(+d.every?' — كل '+(+d.every===1?'يوم':d.every+' يوم'):'')),h('div',{class:'mute'},'لإظهار اسمه في "قائمة المتابعة اليوم" بشكل منتظم.'),ep,
       h('button',{class:'btn pri',style:'width:100%;margin-top:6px',onclick:()=>{const v=Math.max(0,+f.every.value||0);mut(d.id,z=>{z.every=v});toast(v?'تم ✓':'تم إيقاف التكرار');setTimeout(draw,50)}},'حفظ')));
     // notes
     body.append(h('div',{class:'row',style:'margin-top:8px'},h('h3',{class:'grow',style:'margin:6px 0'},'📝 ملاحظات الزيارات'),h('button',{class:'btn',style:'flex:none',onclick:()=>noteForm(d)},'+ ملاحظة')));
@@ -851,7 +896,7 @@ function invNoReg(){const g={};S.lines.forEach(l=>{if(isSample(l))return;const u
   return Object.values(g).sort((a,b)=>b.d.localeCompare(a.d))}
 function invRegPage(){const body=h('div');let close;
   const draw=()=>{body.textContent='';const A=invNoReg(),F=ui.irf||'todo',L=A.filter(x=>F==='all'||!x.reg);
-    body.append(h('div',{class:'note'},'هذه فواتير العملاء اللي بنعمل لهم فاتورة لكل منطقة (زي ليمون). اختار منطقة كل فاتورة مرة واحدة، وبعدها تظهر في Sales والتقارير عند مندوب المنطقة.'),
+    body.append(h('div',{class:'note'},'فواتير العملاء الذين تُصدر لهم فاتورة لكل منطقة (مثل ليمون). حدّد منطقة كل فاتورة مرة واحدة لتظهر في المبيعات والتقارير لدى مندوب المنطقة.'),
       h('div',{class:'chips'},[['todo','بدون منطقة ('+A.filter(x=>!x.reg).length+')'],['all','الكل ('+A.length+')']].map(([k,l])=>h('button',{class:'chip'+(F===k?' on':''),onclick:()=>{ui.irf=k;draw()}},l))));
     if(!L.length)body.append(h('div',{class:'empty'},'كل الفواتير محددة المنطقة ✓'));
     L.slice(0,150).forEach(x=>body.append(h('div',{class:'card'},h('div',{class:'row'},h('b',{class:'grow'},custName2(x.c)),h('span',{class:'mute'},'#'+x.inv)),
@@ -860,7 +905,7 @@ function invRegPage(){const body=h('div');let close;
   draw();close=page('🧾 تحديد منطقة الفواتير','العملاء متعددو المناطق',body)}
 function mrReports(c){const body=h('div');let close;const u=S.customers[c];
   const draw=()=>{body.textContent='';const m=u.mr||{};const R=(m.reps||[]).slice().sort((a,b)=>b.f.localeCompare(a.f));
-    body.append(h('div',{class:'note'},'أدخل تقرير الصرف اللي بيبعته العميل لكل منطقة. الفواتير اللي تاريخها داخل فترة التقرير تتوزع بالفعلي بدل النسب التقديرية.'),
+    body.append(h('div',{class:'note'},'أدخل تقرير الصرف الذي يرسله العميل لكل منطقة. تُوزَّع الفواتير الواقعة داخل فترة التقرير بالقيم الفعلية بدل النسب التقديرية.'),
       h('button',{class:'btn pri',style:'width:100%',onclick:()=>mrRepForm(c,draw)},'+ تقرير صرف جديد'));
     if(!R.length)body.append(h('div',{class:'empty'},'لا توجد تقارير بعد — التوزيع حاليًا بالنسب التقديرية'));
     R.forEach(x=>{const t=Object.values(x.by||{}).reduce((a,b)=>a+(+b||0),0);
@@ -1115,7 +1160,7 @@ function cxPage(c){
       h('button',{class:'chip',style:'margin-inline-start:6px',onclick:()=>pdForm(c,draw)},'تعديل')),
       mtBox(c,draw)))}
     if(hasBr(c)){brSection(body,c,draw);return}
-    body.append(h('div',{class:'card',style:'margin-bottom:8px'},h('b',{},'🏬 الفروع / المجمعات التابعة'),h('div',{class:'mute'},'لو العميل ده سلسلة صيدليات أو ليه فروع ومجمعات كتير (زي ليمون والمتحدة)، أضف الفروع الأول وبعدها سجّل جهات الاتصال داخل كل فرع.'),h('button',{class:'btn',style:'width:100%;margin-top:6px',onclick:()=>brForm(c,null,draw)},'+ إضافة فرع / مجمع تابع')));
+    body.append(h('div',{class:'card',style:'margin-bottom:8px'},h('b',{},'🏬 الفروع / المجمعات التابعة'),h('div',{class:'mute'},'إذا كان العميل سلسلة صيدليات أو له فروع ومجمعات متعددة (مثل ليمون والمتحدة)، أضف الفروع أولًا ثم سجّل جهات الاتصال داخل كل فرع.'),h('button',{class:'btn',style:'width:100%;margin-top:6px',onclick:()=>brForm(c,null,draw)},'+ إضافة فرع / مجمع تابع')));
     body.append(h('div',{class:'grid2',style:'margin-bottom:8px'},h('button',{class:'btn pri',onclick:()=>addTypePick(c,draw)},'+ إضافة'),h('button',{class:'btn',onclick:()=>multiAdd(c,draw)},'+ عدة أسماء مرة واحدة')));
     roleCards(body,C,{cust:c},draw);
   };
@@ -1181,7 +1226,7 @@ function docForm(d,preset,after){
         if(isNew)S.doctors.unshift(d);saveDoctors();close();render();if(after)after();
         if(isNew&&d.cust){const rk=d.role||'doc',o=ROLES[rk];const cl3=sheet(h('div',{},h('h2',{},'✓ تم حفظ '+d.name),h('div',{class:'note'},'تحب تضيف '+o.one+' آخر في '+custName2(d.cust)+'؟'),
           h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{cl3();docForm(null,{cust:d.cust,role:rk},after)}},'نعم، '+o.one+' آخر'),h('button',{class:'btn',onclick:()=>{cl3();addTypePick(d.cust,after)}},'نوع آخر')),
-          h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>cl3()},'لا، انتهيت'))))}}},'حفظ'),
+          h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>cl3()},'لا، تم'))))}}},'حفظ'),
       !isNew&&twoStep('حذف',()=>{S.doctors=S.doctors.filter(x=>x.id!==d.id);saveDoctors();close();render();if(after)after()}))));
 }
 
@@ -1243,7 +1288,7 @@ function secFill(el){
   {const rng=perRng(),rk=new Set(rows.map(r=>lineRegion(r.l)||''));const adminF=isAdmin()?(ui.freg||null):null;
     const okR=l=>{const g=lineRegion(l)||'';if(isAdmin())return !adminF||(adminF==='-'?!g:g===adminF);if(isRep()&&S.me.regs&&S.me.regs.size>1)return g===ui.rtab;if(isCol()&&!isRep())return colRegs().has(g);return !S.me.regs||S.me.regs.has(g)};
     let sv=0,rt=0,svT=0,rtT=0;const inv=new Set();S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1]||!okR(l))return;const t=l.n+(l.tx||0);if(l.r){rt+=l.n;rtT+=t}else{sv+=l.n;svT+=t;inv.add(l.inv)}});
-    el.append(perBox('💰 إجمالي المبيعات'+(isAdmin()?(adminF?' — '+(adminF==='-'?'بدون منطقة':regName(adminF)):' — كل المناطق'):isRep()&&S.me.regs&&S.me.regs.size>1?' — '+regName(ui.rtab):''),sv,'المبيعات قبل الضريبة',inv.size+' فاتورة • مرتجعات '+fmt(Math.abs(rt))+' • صافي '+fmt(sv+rt)+' — شامل الضريبة (زي تقرير دفترة): مبيعات '+fmt(svT)+' • مرتجعات '+fmt(Math.abs(rtT))+' • صافي '+fmt(svT+rtT)))}
+    el.append(perBox('💰 إجمالي المبيعات'+(isAdmin()?(adminF?' — '+(adminF==='-'?'بدون منطقة':regName(adminF)):' — كل المناطق'):isRep()&&S.me.regs&&S.me.regs.size>1?' — '+regName(ui.rtab):''),sv,'المبيعات قبل الضريبة',inv.size+' فاتورة • مرتجعات '+fmt(Math.abs(rt))+' • صافي '+fmt(sv+rt)+' — شامل الضريبة (كتقرير دفترة): مبيعات '+fmt(svT)+' • مرتجعات '+fmt(Math.abs(rtT))+' • صافي '+fmt(svT+rtT)))}
   const todo=rows.filter(r=>!r.done);
   el.append(h('div',{class:'kpis'},
     h('div',{class:'kpi'},h('div',{class:'v '+(todo.length?'neg':'pos')},todo.length),h('div',{class:'l'},'سطر غير مكتمل البيانات')),
@@ -1485,7 +1530,7 @@ function parseOB(rows){const T=v=>String(v==null?'':v).replace(/\s+/g,' ').trim(
   for(let i=0;i<Math.min(rows.length,40)&&hi<0;i++){const r=rows[i].map(T);const fi=re=>r.findIndex(x=>re.test(x));
     const n=r.findIndex(x=>/العميل|اسم|الاسم|client|name/i.test(x)&&!/رقم|كود|code|number|no\b/i.test(x)),a=fi(/رصيد|المبلغ|balance|amount/i),dr=fi(/^مدين|debit/i),cr=fi(/^دائن|credit/i),code=fi(/رقم العميل|كود|الكود|^رقم$|code|number/i);
     if(n>=0&&(a>=0||dr>=0)){hi=i;ci={n,a,dr,cr,code}}}
-  if(hi<0)throw new Error('مش لاقي عمود اسم العميل وعمود الرصيد في الملف');
+  if(hi<0)throw new Error('لم يُعثر على عمودي اسم العميل والرصيد في الملف');
   const num=v=>{if(typeof v==='number')return v;const t=T(v).replace(/[^\d.\-()]/g,'');const neg=/^\(.*\)$/.test(t)||/-/.test(t);const x=parseFloat(t.replace(/[()\-]/g,''));return isNaN(x)?0:neg?-x:x};
   const out=[];rows.slice(hi+1).forEach(r=>{const name=T(r[ci.n]);if(!name||/الإجمالي|المجموع|total/i.test(name))return;
     const amt=ci.a>=0?num(r[ci.a]):num(r[ci.dr])-(ci.cr>=0?num(r[ci.cr]):0);if(Math.abs(amt)<0.005)return;
@@ -1502,18 +1547,18 @@ function parseDfStmt(rows){const T=v=>String(v==null?'':v).trim(),N=v=>typeof v=
   return B.filter(b=>b.end!=null)}
 function obImport(box){const dt=h('input',{type:'date',value:'2026-01-08'}),file=h('input',{type:'file',accept:'.xls,.xlsx,.csv'}),out=h('div');
   const cur=Object.values(S.ev||{}).filter(e=>e.src==='ob'&&!e.del);
-  box.append(h('details',{},h('summary',{style:'font-weight:700;cursor:pointer'},'📥 الأرصدة الافتتاحية'+(cur.length?' ✓ ('+new Set(cur.map(e=>e.c)).size+' عميل)'+(S.settings.obChk?' • مطابقة '+S.settings.obChk.at.split('-').reverse().join('/')+': '+(S.settings.obChk.bad?S.settings.obChk.bad+' مختلف':'كله مطابق ✓'):''):' — لسه مترفعتش')),
-    h('div',{class:'note'},'دفترة مش بتطلّع الأرصدة الافتتاحية في الربط، فبترفعها هنا مرة واحدة بس. ارفع ملف "كشف حساب العميل" لكل العملاء من دفترة (Excel) — التطبيق بياخد منه الأرصدة الافتتاحية ويطابق رصيد كل عميل مع دفترة. لو رفعت ملف تاني بيستبدل اللي قبله.'),
+  box.append(h('details',{},h('summary',{style:'font-weight:700;cursor:pointer'},'📥 الأرصدة الافتتاحية'+(cur.length?' ✓ ('+new Set(cur.map(e=>e.c)).size+' عميل)'+(S.settings.obChk?' • مطابقة '+S.settings.obChk.at.split('-').reverse().join('/')+': '+(S.settings.obChk.bad?S.settings.obChk.bad+' مختلف':'كله مطابق ✓'):''):' — لم تُرفع بعد')),
+    h('div',{class:'note'},'لا يوفّر الربط مع دفترة الأرصدة الافتتاحية، لذا تُرفع هنا مرة واحدة. ارفع ملف "كشف حساب العميل" لجميع العملاء من دفترة (Excel)؛ يستخرج التطبيق الأرصدة الافتتاحية ويطابق رصيد كل عميل. رفع ملف جديد يستبدل السابق، ويمكن رفعه دوريًا للمطابقة دون تسجيل.'),
     h('label',{class:'fl'},'تاريخ الرصيد الافتتاحي'),dt,h('label',{class:'fl'},'الملف'),file,out));
   file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;out.textContent='جارٍ القراءة...';
     try{await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const RW=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null});
       if(RW.some(r=>String(r[0]||'').trim()==='الرصيد قبل'))return obStmt(RW,out,cur);const L=parseOB(RW);
-      if(!L.length)throw new Error('مفيش أرصدة في الملف');
+      if(!L.length)throw new Error('لا توجد أرصدة في الملف');
       const byName={};Object.entries(S.customers).forEach(([c,v])=>{byName[nmCust(v.n)]=c;(v.al||[]).forEach(a=>{byName[nmCust(a)]=byName[nmCust(a)]||c})});
       const find=x=>{if(x.code){const k=String(x.code).padStart(6,'0');if(S.customers[k])return k}return byName[nmCust(x.name)]};
       const ok=L.filter(find),no=L.filter(x=>!find(x)),tot=ok.reduce((a,x)=>a+x.amt,0);out.textContent='';
-      out.append(h('div',{class:'calc'},h('div',{},h('span',{},'عملاء في الملف'),h('span',{},L.length)),h('div',{},h('span',{},'اتعرفت عليهم'),h('span',{},ok.length)),h('div',{class:'t'},h('span',{},'إجمالي الأرصدة'),h('span',{},fmt(tot)))),
-        no.length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ مش لاقي '+no.length+' عميل في التطبيق: '+no.slice(0,15).map(x=>x.name).join('، ')):null,
+      out.append(h('div',{class:'calc'},h('div',{},h('span',{},'عملاء في الملف'),h('span',{},L.length)),h('div',{},h('span',{},'تم التعرف عليهم'),h('span',{},ok.length)),h('div',{class:'t'},h('span',{},'إجمالي الأرصدة'),h('span',{},fmt(tot)))),
+        no.length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ لم يُعثر على '+no.length+' عميل في التطبيق: '+no.slice(0,15).map(x=>x.name).join('، ')):null,
         h('button',{class:'btn pri',style:'width:100%',onclick:()=>{const D=dt.value||'2026-01-08';
           const evs=ok.map(x=>{const c=find(x);return{id:'ob_'+safeId(c),k:x.amt>0?'open':'adj',c,amt:x.amt,d:D,note:'رصيد افتتاحي (دفترة)',src:'ob'}});
           const old=cur.filter(e=>!evs.some(v=>v.id===e.id)).map(e=>Object.assign({},e,{del:true}));
@@ -1529,13 +1574,13 @@ function stmtDiff(c,b,AI){const key=ds=>{let m=ds.match(/^فاتورة مرتج�
   Object.values(S.ev||{}).filter(e=>!e.del&&e.c===c).forEach(e=>{if(e.k==='pay'){const m=String(e.note||'').match(/سند قبض\s*(\d+)/);if(m){const k='P'+(+m[1]);A[k]=R2((A[k]||0)-e.amt)}else AO.push({amt:-e.amt,t:'تحصيل '+(e.note||''),d:e.d})}
     else if(e.k==='disc')AO.push({amt:-e.amt,t:'خصم',d:e.d});else if(e.k==='open'||e.k==='adj')AO.push({amt:+e.amt,t:e.note||'تسوية',d:e.d})});
   const out=[];new Set(Object.keys(D).concat(Object.keys(A))).forEach(k=>{const dv=D[k]||0,av=A[k]||0;if(Math.abs(dv-av)<=0.05)return;
-    let t=lab(k)+': ';if(!(k in A)){const o=AI[k];t+='في دفترة '+fmt2(dv)+' — '+(o?'متسجلة في التطبيق على عميل تاني: '+custName2(o.c):'مش موجودة في التطبيق')}
-    else if(!(k in D))t+='في التطبيق '+fmt2(av)+' — مش في كشف دفترة للعميل ده';else t+='دفترة '+fmt2(dv)+' • التطبيق '+fmt2(av);out.push({t,v:dv-av})});
-  const ao=AO.slice();DO.forEach(x=>{const i=ao.findIndex(y=>Math.abs(y.amt-x.amt)<=0.05);if(i>=0)ao.splice(i,1);else out.push({t:x.t+' ('+fmt2(x.amt)+' — '+x.d.split('-').reverse().join('/')+'): مش في التطبيق',v:x.amt})});
-  ao.forEach(y=>out.push({t:y.t+' ('+fmt2(y.amt)+'): في التطبيق بس',v:-y.amt}));
-  const LS=(S.customers[c]||{}).ls;if(LS)out.unshift({t:'⚠️ كشف العميل ده في التطبيق بيبدأ من '+LS.split('-').reverse().join('/')+' (أي حاجة قبلها مش محسوبة)',v:0});
+    let t=lab(k)+': ';if(!(k in A)){const o=AI[k];t+='في دفترة '+fmt2(dv)+' — '+(o?'مسجلة في التطبيق على عميل آخر: '+custName2(o.c):'غير موجودة في التطبيق')}
+    else if(!(k in D))t+='في التطبيق '+fmt2(av)+' — غير موجود في كشف دفترة لهذا العميل';else t+='دفترة '+fmt2(dv)+' • التطبيق '+fmt2(av);out.push({t,v:dv-av})});
+  const ao=AO.slice();DO.forEach(x=>{const i=ao.findIndex(y=>Math.abs(y.amt-x.amt)<=0.05);if(i>=0)ao.splice(i,1);else out.push({t:x.t+' ('+fmt2(x.amt)+' — '+x.d.split('-').reverse().join('/')+'): غير موجود في التطبيق',v:x.amt})});
+  ao.forEach(y=>out.push({t:y.t+' ('+fmt2(y.amt)+'): في التطبيق فقط',v:-y.amt}));
+  const LS=(S.customers[c]||{}).ls;if(LS)out.unshift({t:'⚠️ كشف هذا العميل في التطبيق يبدأ من '+LS.split('-').reverse().join('/')+' (ما قبله غير محتسب)',v:0});
   return out}
-function obStmt(RW,out,cur){let B=parseDfStmt(RW);const nB=B.length;if(!B.length)throw new Error('مش قادر أقرا كشف الحساب');
+function obStmt(RW,out,cur){let B=parseDfStmt(RW);const nB=B.length;if(!B.length)throw new Error('تعذّرت قراءة كشف الحساب');
   const AI=appInvs(),byName={};Object.entries(S.customers).forEach(([c,v])=>{byName[nmCust(v.n)]=c;(v.al||[]).forEach(a=>{byName[nmCust(a)]=byName[nmCust(a)]||c})});
   // المطابقة: الفواتير أولًا (أقوى دليل)، بعدين رقم العميل اللي جنب الرصيد الافتتاحي، بعدين الاسم
   const PI={};Object.values(S.ev||{}).forEach(e=>{if(e.del||e.k!=='pay')return;const m=String(e.note||'').match(/سند قبض\s*(\d+)/);if(m)(PI[+m[1]]=PI[+m[1]]||[]).push(e)});
@@ -1562,13 +1607,13 @@ function obStmt(RW,out,cur){let B=parseDfStmt(RW);const nB=B.length;if(!B.length
     b.obs.forEach((o,i)=>{if(Math.abs(o.amt)<0.004)return;evs.push({id:'ob_'+safeId(c)+(i?'_'+i:''),k:o.amt>0?'open':'adj',c,amt:o.amt,d:o.d||'2026-01-01',note:'رصيد افتتاحي (دفترة)',src:'ob'});add+=o.amt});
     const mine=R2(((LG[c]||{}).bal||0)-(oldOb[c]||0)+add);if(Math.abs(mine-b.end)>1)chk.push({c,n:custName2(c),app:mine,df:b.end,b})});
   const tot=evs.reduce((a,e)=>a+e.amt,0);out.textContent='';
-  out.append(h('div',{class:'calc'},h('div',{},h('span',{},'عملاء في كشف دفترة'),h('span',{},nB)),h('div',{},h('span',{},'اتعرفت عليهم'),h('span',{},nm)),
-      h('div',{},h('span',{},'عملاء ليهم رصيد افتتاحي'),h('span',{},new Set(evs.map(e=>e.c)).size)),h('div',{class:'t'},h('span',{},'إجمالي الأرصدة الافتتاحية'),h('span',{},fmt(tot)))),
-    no.length?h('details',{class:'note',style:'color:var(--warn)'},h('summary',{style:'cursor:pointer'},'⚠️ '+no.length+' حساب في دفترة مش متربط بعميل في التطبيق (رصيدهم مش داخل في المطابقة) — دوس للتفاصيل'),h('div',{style:'font-size:12px;margin-top:4px'},'لو جنب الاسم "فواتيره عند" يبقى فواتير الحساب ده متسجلة في التطبيق على العميل المكتوب، والأفضل تدمجهم أو تظبط اسمه. ولو مفيش، يبقى العميل مش موجود في التطبيق خالص.'),...no.map(x=>h('div',{style:'font-size:12px'},'• '+x))):'',
-    Object.keys(NEWC).length?h('div',{class:'note',style:'color:#2e7d32'},'➕ '+Object.keys(NEWC).length+' عميل في دفترة مش موجودين في التطبيق (ماخدوش فواتير السنة دي) — هيتضافوا مع التسجيل عشان المندوب يتابع حساباتهم: '+Object.values(NEWC).join('، ')):'',
-    h('div',{class:'note',style:'color:'+(chk.length?'var(--warn)':'#2e7d32')},chk.length?'🔍 بعد التسجيل: '+(nm-chk.length)+' عميل رصيدهم هيطابق دفترة، و'+chk.length+' عميل لسه مختلفين (تحت):':'✓ بعد التسجيل رصيد كل العملاء ('+nm+') هيطابق دفترة بالظبط.'),
-    chk.length?h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['العميل','التطبيق','دفترة','الفرق'].map(t=>h('th',{},t)))),h('tbody',{},chk.sort((a,b)=>Math.abs(b.df-b.app)-Math.abs(a.df-a.app)).map(x=>h('tr',{},h('td',{},h('details',{},h('summary',{style:'cursor:pointer'},x.n),h('div',{class:'note',style:'font-size:12px'},(()=>{const L=stmtDiff(x.c,x.b,AI);return L.length?L.map(y=>h('div',{},'• '+y.t)):'الفرق في التقريب بس'})()))),h('td',{class:'n'},fmt2(x.app)),h('td',{class:'n'},fmt2(x.df)),h('td',{class:'n'},fmt2(x.df-x.app))))))):'',
-    chk.length?h('div',{class:'note'},'دوس على اسم أي عميل يطلعلك المستندات المختلفة بالظبط.'):'',
+  out.append(h('div',{class:'calc'},h('div',{},h('span',{},'عملاء في كشف دفترة'),h('span',{},nB)),h('div',{},h('span',{},'تم التعرف عليهم'),h('span',{},nm)),
+      h('div',{},h('span',{},'عملاء لهم رصيد افتتاحي'),h('span',{},new Set(evs.map(e=>e.c)).size)),h('div',{class:'t'},h('span',{},'إجمالي الأرصدة الافتتاحية'),h('span',{},fmt(tot)))),
+    no.length?h('details',{class:'note',style:'color:var(--warn)'},h('summary',{style:'cursor:pointer'},'⚠️ '+no.length+' حساب في دفترة غير مرتبط بعميل في التطبيق — اضغط للتفاصيل'),h('div',{style:'font-size:12px;margin-top:4px'},'عبارة "فواتيره عند" تعني أن فواتير هذا الحساب مسجلة في التطبيق على العميل المذكور، ويُفضّل دمجهما أو تصحيح الاسم. وبدونها فالعميل غير موجود في التطبيق.'),...no.map(x=>h('div',{style:'font-size:12px'},'• '+x))):'',
+    Object.keys(NEWC).length?h('div',{class:'note',style:'color:#2e7d32'},'➕ '+Object.keys(NEWC).length+' عميل في دفترة غير موجود في التطبيق (بدون فواتير هذا العام) — ستتم إضافتهم عند التسجيل: '+Object.values(NEWC).join('، ')):'',
+    h('div',{class:'note',style:'color:'+(chk.length?'var(--warn)':'#2e7d32')},chk.length?'🔍 بعد التسجيل: '+(nm-chk.length)+' عميل مطابق لدفترة، و'+chk.length+' عميل غير مطابق:':'✓ بعد التسجيل سيكون رصيد جميع العملاء ('+nm+') مطابق لدفترة.'),
+    chk.length?h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['العميل','التطبيق','دفترة','الفرق'].map(t=>h('th',{},t)))),h('tbody',{},chk.sort((a,b)=>Math.abs(b.df-b.app)-Math.abs(a.df-a.app)).map(x=>h('tr',{},h('td',{},h('details',{},h('summary',{style:'cursor:pointer'},x.n),h('div',{class:'note',style:'font-size:12px'},(()=>{const L=stmtDiff(x.c,x.b,AI);return L.length?L.map(y=>h('div',{},'• '+y.t)):'الفرق ناتج عن التقريب فقط'})()))),h('td',{class:'n'},fmt2(x.app)),h('td',{class:'n'},fmt2(x.df)),h('td',{class:'n'},fmt2(x.df-x.app))))))):'',
+    chk.length?h('div',{class:'note'},'اضغط على اسم العميل لعرض المستندات المختلفة.'):'',
     h('button',{class:'btn pri',style:'width:100%',onclick:()=>{const old=cur.filter(e=>!evs.some(v=>v.id===e.id)).map(e=>Object.assign({},e,{del:true}));
       if(Object.keys(NEWC).length){Object.entries(NEWC).forEach(([c,n])=>{S.customers[c]={n,src:'daftra',nw:1,at:Date.now()}});saveCust()}
       saveEvBatch(old.concat(evs));S.settings.obChk={at:today(),n:nm,bad:chk.length};saveSettings();render();toast('تم تسجيل الأرصدة الافتتاحية لـ '+new Set(evs.map(e=>e.c)).size+' عميل ✓')}},'تسجيل الأرصدة الافتتاحية'))}
@@ -1577,9 +1622,9 @@ function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border
   if(!M){box.append(h('div',{class:'note'},'لم تصل بيانات من دفترة بعد. المزامنة تعمل تلقائيًا كل ساعة.'));return}
   const n=M.n||{};box.append(h('div',{class:'mute'},(n.inv||0)+' فاتورة • '+((n.cn||0)+(n.rr||0))+' مرتجع • '+(n.pay||0)+' سند قبض • '+(n.cli||0)+' عميل • '+(n.prod||0)+' صنف'),
     (M.err||[]).length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ '+M.err.join(' • ')):'',
-    n.chk?h('div',{class:'note',style:'color:'+(n.chk.bad.length&&!n.chk.fixed?'var(--bad)':'#2e7d32')},n.chk.bad.length?(n.chk.fixed?'ℹ️ '+n.chk.bad.length+' فاتورة عليها خصم على الإجمالي في دفترة — اتضاف سطر "خصم على إجمالي الفاتورة" فبقت مطابقة: ':'⚠️ فحص تلقائي: '+n.chk.bad.length+' فاتورة مجموع أصنافها مش مساوي إجماليها في دفترة: ')+n.chk.bad.join('، '):'✓ فحص تلقائي: كل الـ '+n.chk.inv+' فاتورة ومرتجع أصنافها مطابقة لإجمالياتها في دفترة'):'',
-    n.chk&&n.chk.payNoClient?h('div',{class:'note'},'ℹ️ '+n.chk.payNoClient+' سند قبض في دفترة مش متسجل على حساب عميل (إيرادات تانية أو سند على حساب غلط) — مش داخلين في أرصدة العملاء.'):'',
-    h('div',{class:'note',style:'color:'+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?'#2e7d32':'var(--warn)')},S.settings.dfCmpAt?'🧮 آخر مطابقة مع تقارير المناديب: '+S.settings.dfCmpAt.split('-').reverse().join('/')+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?' ✓':' — يُفضّل تعيدها (مرة كل شهر)'):'🧮 لسه ما اتعملتش مطابقة مع تقارير المناديب'),
+    n.chk?h('div',{class:'note',style:'color:'+(n.chk.bad.length&&!n.chk.fixed?'var(--bad)':'#2e7d32')},n.chk.bad.length?(n.chk.fixed?'ℹ️ '+n.chk.bad.length+' فاتورة بخصم على الإجمالي في دفترة — أُضيف سطر "خصم على إجمالي الفاتورة" وأصبحت مطابقة: ':'⚠️ فحص تلقائي: '+n.chk.bad.length+' فاتورة لا يساوي مجموع أصنافها إجماليها في دفترة: ')+n.chk.bad.join('، '):'✓ فحص تلقائي: كل الـ '+n.chk.inv+' فاتورة ومرتجع أصنافها مطابقة لإجمالياتها في دفترة'):'',
+    n.chk&&n.chk.payNoClient?h('div',{class:'note'},'ℹ️ '+n.chk.payNoClient+' سند قبض في دفترة غير مسجل على حساب عميل (إيرادات أخرى أو حساب غير صحيح) — غير محتسب في أرصدة العملاء.'):'',
+    h('div',{class:'note',style:'color:'+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?'#2e7d32':'var(--warn)')},S.settings.dfCmpAt?'🧮 آخر مطابقة مع تقارير المناديب: '+S.settings.dfCmpAt.split('-').reverse().join('/')+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?' ✓':' — يُفضّل تعيدها (مرة كل شهر)'):'🧮 لم تتم المطابقة مع تقارير المناديب بعد'),
     n.jtypes?h('details',{},h('summary',{class:'mute',style:'font-size:12px'},'قيود دفترة على حسابات العملاء'),h('div',{class:'mute',style:'font-size:12px',dir:'ltr'},Object.entries(n.jtypes).map(([k,v])=>k+': '+v).join(' • ')+(n.jall?' | كل القيود: '+Object.entries(n.jall).map(([k,v])=>k+': '+v).join(' • '):'')+(n.jempty?' | بدون سطور: '+n.jempty:'')+(n.jaLook?' | حسابات: '+n.jaLook+' • bal '+(n.bal||0):'')+(n.cliOpen?' | cli: '+JSON.stringify(n.cliOpen):'')+(n.jaOpen?' | ja: '+JSON.stringify(n.jaOpen):''))):'');
   obImport(box);
   if(S.settings.dfLive)box.append(h('div',{class:'note',style:'color:#2e7d32'},'✅ الفواتير والمرتجعات والتحصيل وأرصدة العملاء تنزل من دفترة تلقائيًا كل ساعة.'+(n.live?'':' (في انتظار أول مزامنة بعد إعادة البناء)')));
@@ -1595,10 +1640,10 @@ function custRegsFromSales(){const g={};const from=shiftM(today().slice(0,7),-12
   S.lines.forEach(l=>{if(!l.sp||!(S.settings.dfSp||{})[l.sp]||l.d<from||isSample(l))return;const r=S.settings.dfSp[l.sp];const o=g[l.c]=g[l.c]||{};o[r]=(o[r]||0)+Math.abs(l.n)});
   const ch=[];Object.entries(g).forEach(([c,o])=>{const u=S.customers[c];if(!u||u.regs)return;const best=Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0];if(custReg(c)!==best)ch.push([c,best])});return ch}
 function custRegBtn(after){const ch=custRegsFromSales();if(!ch.length)return h('div',{class:'note',style:'color:#2e7d32'},'✅ منطقة كل العملاء مطابقة لمبيعات المناديب في دفترة.');
-  return h('div',{class:'sample'},h('b',{},'📍 '+ch.length+' عميل منطقتهم في التطبيق مختلفة عن المندوب اللي بيبيعلهم في دفترة'),h('div',{},'التحديث بيخلي كل عميل يتسجل على منطقة المندوب اللي عليه أغلب مبيعاته (للتحصيل وAccounts). المبيعات نفسها بتتحسب حسب المندوب في كل الأحوال.'),h('div',{style:'color:var(--warn)'},'⚠️ اعمله بعد ما تربط كل المناديب (ترفع ملف كل مندوب)، عشان الحسبة تبقى كاملة.'),
+  return h('div',{class:'sample'},h('b',{},'📍 '+ch.length+' عميل تختلف منطقته في التطبيق عن مندوبه في دفترة'),h('div',{},'يُسجَّل كل عميل على منطقة المندوب صاحب أغلب مبيعاته (للتحصيل والحسابات). تُحتسب المبيعات حسب المندوب في جميع الأحوال.'),h('div',{style:'color:var(--warn)'},'⚠️ نفّذه بعد رفع ملفات جميع المناديب لتكون الحسبة كاملة.'),
     twoStep('📍 حدّث منطقة '+ch.length+' عميل',()=>{ch.forEach(([c,r])=>{const v=Object.assign({},S.customers[c],{reg:r});delete v.nw;delete v.conf;S.customers[c]=v});saveCust();render();after&&after();toast('تم ✓')},'pri'))}
 async function readDfReport(f){await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
-  const hi=rows.findIndex(r=>r.some(c=>String(c).trim()==='رقم'));if(hi<0)throw new Error('مش لاقي عمود "رقم"');const hd=rows[hi].map(c=>String(c).trim());
+  const hi=rows.findIndex(r=>r.some(c=>String(c).trim()==='رقم'));if(hi<0)throw new Error('لم يُعثر على عمود "رقم"');const hd=rows[hi].map(c=>String(c).trim());
   const ci=n=>hd.findIndex(x=>x.indexOf(n)===0);const C={no:ci('رقم'),d:ci('التاريخ'),c:ci('العميل'),t:ci('الإجمالي')};const F={};let smp='';
   rows.slice(hi+1).forEach(r=>{const no=String(r[C.no]).trim();if(!/\d/.test(no))return;const d=parseDate(r[C.d]);if(!d)return;const k=invKey(no);const cn=String(r[C.c]).split(' - ')[0].trim();if(/عينات/.test(cn)&&!smp)smp=cn;F[k]={k,no,d,cn,t:R2(num(r[C.t]))}});
   if(!Object.keys(F).length)throw new Error('الملف مفيهوش فواتير');const ds=Object.values(F).map(x=>x.d).sort();
@@ -1620,24 +1665,24 @@ function dfCompare(){const body=h('div');let close;const file=h('input',{type:'f
     if(dup)out.append(h('div',{class:'sample',style:'color:var(--bad)'},'⚠️ فيه ملفين متحدد لهم نفس المنطقة — راجع الاختيار.'));
     if(good.length&&!dup&&good.some(X=>{const FL=Object.values(X.F).filter(x=>!/عينات/.test(x.cn));const tF=FL.reduce((s,x)=>s+x.t,0);const tA=AV.filter(a=>a.reg===X.reg&&a.d>=X.rng[0]&&a.d<=X.rng[1]&&!/عينات/.test(a.cn||'')).reduce((s,a)=>s+a.t,0);return Math.abs(tF-tA)>=1}))
       out.append(h('button',{class:'btn pri',style:'width:100%;font-size:17px;padding:14px;margin-top:8px',onclick:()=>{const n=dfApply(good);render();draw();toast('تم توزيع '+n+' عميل ✓')}},'✓ طبّق: وزّع الفواتير والعملاء حسب الملفات'),
-        h('div',{class:'note'},'كل عميل بيتسجل على منطقة الملف اللي فيه فواتيره. ولو العميل موجود في أكتر من ملف (زي ليمون)، كل فاتورة بتتحسب لمنطقة ملفها.'));
+        h('div',{class:'note'},'يُسجَّل كل عميل على منطقة الملف الذي يحتوي فواتيره. وإذا ظهر في أكثر من ملف (مثل ليمون) تُحتسب كل فاتورة لمنطقة ملفها.'));
     if(good.length&&!dup){const inF=new Set();good.forEach(X=>Object.values(X.F).forEach(x=>{const a=A[x.k];if(a)inF.add(a.c)}));
       const from=good.map(X=>X.rng[0]).sort()[0];
       const out1=Object.keys(S.customers).filter(c=>{const u=S.customers[c];return u&&!u.regs&&!/عينات/.test(u.n||'')&&!inF.has(c)});
       const hasInv=new Set(AV.map(a=>a.c));const byN={};Object.keys(S.customers).forEach(c=>{if(hasInv.has(c)){const u=S.customers[c];[u.n].concat(u.al||[]).forEach(n=>{const k=nmCust(n);if(k&&!byN[k])byN[k]=c})}});
       const dups=out1.filter(c=>!hasInv.has(c)).map(c=>[c,byN[nmCust(S.customers[c].n)]]).filter(([c,k])=>k&&k!==c);const dupSet=new Set(dups.map(x=>x[0]));
-      if(dups.length)out.append(h('div',{class:'card',style:'border:2px solid var(--pri)'},h('b',{},'🔁 '+dups.length+' عميل مكرر'),h('div',{class:'mute'},'نفس الاسم موجود مرتين: مرة بكود دفترة وعليه الفواتير، ومرة قديمة من غير فواتير. الدمج بينقل جهات الاتصال والفروع والملاحظات للنسخة اللي عليها الفواتير، ويمسح المكرر.'),
+      if(dups.length)out.append(h('div',{class:'card',style:'border:2px solid var(--pri)'},h('b',{},'🔁 '+dups.length+' عميل مكرر'),h('div',{class:'mute'},'الاسم مسجل مرتين: نسخة بكود دفترة عليها الفواتير، ونسخة قديمة بدون فواتير. الدمج ينقل جهات الاتصال والفروع والملاحظات إلى النسخة ذات الفواتير ويحذف المكرر.'),
         h('div',{style:'font-size:14px;margin:6px 0'},dups.slice(0,12).map(([c])=>custName2(c)).join('، ')+(dups.length>12?' …':'')),
         twoStep('🔁 ادمج الـ '+dups.length+' مكرر',()=>{dups.forEach(([c,k])=>mergeDup(c,k));saveCust();render();draw();toast('تم الدمج ✓')},'pri')));
       const out2=out1.filter(c=>!dupSet.has(c)&&custReg(c)&&!S.customers[c].rok);
-      if(out2.length){const box=h('div',{class:'card',style:'border:2px solid var(--warn)'},h('b',{},'⚠️ '+out2.length+' عميل مش موجودين في أي ملف'),
-        h('div',{class:'mute'},'دول عملاء مالهمش فواتير في الفترة اللي في الملفات (من '+from.split('-').reverse().join('/')+')، فالملفات مش بتقول هما تبع مين، ومنطقتهم الحالية ممكن تكون غلط.'),
-        h('div',{class:'note'},'الأفضل: نزّل نفس التقارير من دفترة من أول السنة أو من أول ما بدأتوا، وارفعها تاني. أو اختار منطقة كل واحد هنا، أو رجّعهم "بدون منطقة" وتحددهم بعدين من الشريط.'),
-        h('button',{class:'btn pri',style:'width:100%;margin:6px 0',onclick:()=>{out2.forEach(c=>{S.customers[c]=Object.assign({},S.customers[c],{rok:1})});saveCust();render();draw();toast('تم ✓ — اتثبتوا على المناطق دي')}},'✓ تمام، المناطق اللي تحت صح — ثبّتهم كده'),
-        twoStep('↩️ رجّع الـ '+out2.length+' "بدون منطقة"',()=>{out2.forEach(c=>{const v=Object.assign({},S.customers[c],{reg:'',nw:1});S.customers[c]=v});saveCust();render();draw();toast('تم ✓ — هتلاقيهم في شريط "عميل جديد بانتظار تحديد المنطقة"')}));
+      if(out2.length){const box=h('div',{class:'card',style:'border:2px solid var(--warn)'},h('b',{},'⚠️ '+out2.length+' عميل غير موجود في أي ملف'),
+        h('div',{class:'mute'},'عملاء بدون فواتير خلال فترة الملفات (من '+from.split('-').reverse().join('/')+')، لذا لا يمكن تحديد منطقتهم من الملفات وقد تكون منطقتهم الحالية غير دقيقة.'),
+        h('div',{class:'note'},'يُفضّل رفع تقارير دفترة من بداية العام مرة أخرى، أو تحديد منطقة كل عميل هنا، أو إعادتهم إلى "بدون منطقة" وتحديدها لاحقًا من الشريط.'),
+        h('button',{class:'btn pri',style:'width:100%;margin:6px 0',onclick:()=>{out2.forEach(c=>{S.customers[c]=Object.assign({},S.customers[c],{rok:1})});saveCust();render();draw();toast('تم ✓ — اتثبتوا على المناطق دي')}},'✓ تأكيد المناطق'),
+        twoStep('↩️ رجّع الـ '+out2.length+' "بدون منطقة"',()=>{out2.forEach(c=>{const v=Object.assign({},S.customers[c],{reg:'',nw:1});S.customers[c]=v});saveCust();render();draw();toast('تم ✓ — ستجدهم في شريط "عميل جديد بانتظار تحديد المنطقة"')}));
         out2.sort((a,b)=>custName2(a).localeCompare(custName2(b),'ar')).slice(0,150).forEach(c=>{const sel=regionSelect(custReg(c),true);sel.onchange=()=>{const v=Object.assign({},S.customers[c],{reg:sel.value});if(!sel.value)v.nw=1;else delete v.nw;S.customers[c]=v;saveCust();toast('تم ✓')};
           box.append(h('div',{class:'row',style:'gap:6px;padding:4px 0;border-bottom:1px solid var(--line)'},h('span',{class:'grow',style:'font-size:14px'},custName2(c)),h('div',{style:'width:140px'},sel)))});
-        box.insertBefore(h('div',{class:'note'},'المنطقة اللي جنب كل عميل هي منطقته المتسجلة حاليًا. غيّر الغلط بس (بيتحفظ لوحده)، وبعدين اضغط "ثبّتهم كده".'),box.children[3]);
+        box.insertBefore(h('div',{class:'note'},'المنطقة بجوار كل عميل هي منطقته الحالية. عدّل غير الصحيح فقط (يُحفظ تلقائيًا)، ثم اضغط "تأكيد".'),box.children[3]);
         out.append(box)}}};
   close=page('🧮 مقارنة بتقارير دفترة','مفصل إيرادات حسب مندوب المبيعات',body);if(ui.cmps)draw()}
 function mergeDup(o,k){const a=S.customers[o],b=S.customers[k];if(!a||!b||o===k)return;
@@ -1717,10 +1762,10 @@ async function dfReviewPage(){const body=h('div');let close;const cli=(await dfG
       h('div',{class:'chips'},[['bad','⚠️ تحتاج مراجعة ('+(cnt('miss')+cnt('none')+cnt('diff'))+')'],['ok','✓ مظبوط ('+cnt('ok')+')'],['all','الكل ('+rows.length+')'],['extra','في التطبيق فقط ('+extra.length+')']].map(([k,l])=>h('button',{class:'chip'+(F===k?' on':''),onclick:()=>{ui.rvf=k;draw()}},l))));
     const fixable=rows.filter(r=>r.st!=='ok'&&r.sug);
     if(F==='bad'&&fixable.length)body.append(twoStep('✓ تطبيق المنطقة المقترحة على '+fixable.length+' عميل',()=>{fixable.forEach(r=>apply(r.c,r.x,r.sug));saveCust();draw();render();toast('تم ✓')},'pri'));
-    if(F==='extra'){body.append(h('div',{class:'note'},'عملاء موجودين في التطبيق وكودهم مش موجود في دفترة (غالبًا اتسجلوا بالاسم أو بكود قديم).'));
+    if(F==='extra'){body.append(h('div',{class:'note'},'عملاء في التطبيق لا يوجد كودهم في دفترة (غالبًا مسجلون بالاسم أو بكود قديم).'));
       extra.slice(0,200).forEach(c=>body.append(h('div',{class:'custrow',onclick:()=>custEdit(c,null,()=>draw())},h('div',{class:'grow'},h('b',{},custName2(c)),h('div',{class:'mute'},'#'+c+' • '+(regName(custReg(c))||'بدون منطقة'))))));return}
     const L=rows.filter(r=>F==='all'||(F==='ok'?r.st==='ok':r.st!=='ok')).sort((a,b)=>a.st.localeCompare(b.st)||a.x.n.localeCompare(b.x.n,'ar'));
-    const ST={miss:['❌ مش موجود في التطبيق','#b71c1c'],none:['⚪ بدون منطقة','#e65100'],diff:['⚠️ منطقة مختلفة','#e65100'],ok:['✓ مظبوط','#2e7d32']};
+    const ST={miss:['❌ غير موجود في التطبيق','#b71c1c'],none:['⚪ بدون منطقة','#e65100'],diff:['⚠️ منطقة مختلفة','#e65100'],ok:['✓ مظبوط','#2e7d32']};
     L.slice(0,250).forEach(r=>{const sel=regionSelect(r.sug||r.cur,true);
       body.append(h('div',{class:'card'},h('div',{class:'row'},h('b',{class:'grow'},r.x.n),h('span',{class:'lvl',style:'color:#fff;background:'+ST[r.st][1]},ST[r.st][0])),
         h('div',{class:'mute'},'#'+r.c+(r.x.cat?' • دفترة: '+r.x.cat:' • بدون تصنيف في دفترة')+(r.x.sp?' • '+spName(r.x.sp):'')),
@@ -1737,7 +1782,7 @@ async function dfCatPage(){const body=h('div');const close=page('🗺️ منا�
     body.append(h('div',{class:'row',style:'gap:8px;margin:6px 0'},h('div',{class:'grow'},h('b',{},k),h('div',{class:'mute'},n+' عميل')),h('div',{style:'width:160px'},sel)))});
   if(cats[''])body.append(h('div',{class:'mute'},'⚪ بدون تصنيف في دفترة: '+cats['']+' عميل'));
   const sps={};Object.values(cli).forEach(c=>{if(c.sp)sps[c.sp]=(sps[c.sp]||0)+1});const spm=Object.assign({},S.settings.dfSp||{});
-  if(Object.keys(sps).length){body.append(h('h3',{},'مندوب المبيعات في دفترة ← منطقة'),h('div',{class:'note'},'يُستخدم للعملاء اللي مالهمش تصنيف في دفترة: العميل يروح لمنطقة المندوب اللي عليه أغلب فواتيره.'));
+  if(Object.keys(sps).length){body.append(h('h3',{},'مندوب المبيعات في دفترة ← منطقة'),h('div',{class:'note'},'للعملاء غير المصنفين في دفترة: يُنسب العميل لمنطقة المندوب صاحب أغلب فواتيره.'));
     Object.entries(sps).sort((a,b)=>b[1]-a[1]).forEach(([k,n])=>{const sel=regionSelect(spm[k]||'',true);sel.onchange=()=>{spm[k]=sel.value};
       body.append(h('div',{class:'row',style:'gap:8px;margin:6px 0'},h('div',{class:'grow'},h('b',{},spName(k)),h('div',{class:'mute'},n+' عميل')),h('div',{style:'width:160px'},sel)))})}
   const fix=Object.keys(S.customers).filter(c=>!custReg(c)&&!(S.customers[c]||{}).regs&&cli[c]);
@@ -1975,7 +2020,7 @@ function custEdit(c,rid,after){
     col:h('select',{},h('option',{value:''},'حسب المنطقة'),collCfg().list.map(x=>h('option',{value:x.id,selected:cur&&cur.id===x.id},x.name))),
     cx:h('input',{list:'cxall2',value:v.cx||'',placeholder:'اختياري'}),al:h('textarea',{rows:3,placeholder:'مثال: صيدلية الدواء الطبية',value:(v.al||[]).join('\n')})};
   if(cur)f.col.value=cur.id;
-  const mr0=v.mr||{};f.mr=h('select',{},[['','عادي — منطقة واحدة'],['inv','فاتورة لكل منطقة (زي ليمون)'],['split','فاتورة مركزية تتوزع على المناطق (زي المتحدة)']].map(([k,l])=>h('option',{value:k,selected:(mr0.k||'')===k},l)));
+  const mr0=v.mr||{};f.mr=h('select',{},[['','عادي — منطقة واحدة'],['inv','فاتورة لكل منطقة (مثل ليمون)'],['split','فاتورة مركزية تُوزَّع على المناطق (مثل المتحدة)']].map(([k,l])=>h('option',{value:k,selected:(mr0.k||'')===k},l)));
   const shIn={};regions().forEach(r=>{shIn[r.id]=h('input',{type:'number',inputmode:'decimal',value:(mr0.sh||{})[r.id]||'',placeholder:'%'})});
   const shBox=h('div',{},h('label',{class:'fl'},'نسب التوزيع التقديرية %'),h('div',{class:'grid2'},regions().map(r=>h('div',{},h('div',{class:'mute'},r.name),shIn[r.id]))),
     !isNew&&mr0.k==='split'?h('button',{class:'btn',style:'width:100%;margin-top:8px',onclick:()=>mrReports(c)},'📊 تقارير الصرف الفعلي ('+((mr0.reps||[]).length)+')'):h('div',{class:'note'},'بعد الحفظ يظهر زرار "تقارير الصرف الفعلي".'));
