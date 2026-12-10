@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796901968';
+const APP_VER='1796902462';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -685,15 +685,15 @@ function mxBox(c,done){const cur=mxOf(c)||{};let k=cur.k||'';const note=h('input
   const save=v=>{const x=Object.assign({},S.customers[c]);delete x.pay;if(v)x.mx=v;else delete x.mx;S.customers[c]=x;saveCust();done();toast(v?'تم تسجيل الاستثناء ✓':'تم إلغاء الاستثناء')};
   return h('div',{class:'card',style:'margin-top:12px'},h('b',{},'🚫 استثناء من المطابقة'),h('div',{class:'note'},'عند وجود سبب يمنع المطابقة يظهر بدلًا من "لا توجد مطابقة رصيد".'),chips,note,
     h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>{if(!k){toast('اختر السبب');return}if(k==='other'&&!note.value.trim()){toast('اكتب الملاحظة');return}save({k,note:note.value.trim().slice(0,40),d:today(),by:S.me.name||''})}},'حفظ الاستثناء'),cur.k?twoStep('إلغاء الاستثناء',()=>save(null)):''))}
-function mtForm(c,after){const m=mtInfo(c);const dt=h('input',{type:'date',value:today(),max:today()}),nt=h('input',{placeholder:'ملاحظة (مثال: اسم المحاسب، فرق إن وجد)'});
-  const close=sheet(h('div',{},h('h2',{},'📑 مطابقة رصيد'),h('div',{class:'mute'},custName2(c)),
+function mtForm(c,after,mode){const m=mtInfo(c);const A=!mode,MD=k=>A||mode===k;const dt=h('input',{type:'date',value:today(),max:today()}),nt=h('input',{placeholder:'ملاحظة (مثال: اسم المحاسب، فرق إن وجد)'});
+  const close=sheet(h('div',{},h('h2',{},mode==='del'?'🗑️ حذف مطابقة':mode==='mx'?'🚫 سبب عدم وجود مطابقة':'📑 مطابقة رصيد'),h('div',{class:'mute'},custName2(c)),
     h('div',{style:'margin:6px 0'},mtBadge(c)),h('div',{class:'note'},m.last?'آخر مطابقة: '+m.last.d.split('-').reverse().join('/')+(m.last.by?' • '+m.last.by:''):'لم تُسجل مطابقة بعد'),
-    ((S.customers[c]||{}).mt||[]).length?h('div',{class:'card',style:'margin:6px 0;padding:8px 10px'},h('b',{style:'font-size:13px'},'المطابقات المسجلة'),((S.customers[c]||{}).mt||[]).slice().sort((a,b)=>b.d.localeCompare(a.d)).map(x=>h('div',{class:'row',style:'gap:8px;align-items:center;margin-top:6px'},
+    !MD('del')?'':((S.customers[c]||{}).mt||[]).length?h('div',{class:'card',style:'margin:6px 0;padding:8px 10px'},h('b',{style:'font-size:13px'},'المطابقات المسجلة'),((S.customers[c]||{}).mt||[]).slice().sort((a,b)=>b.d.localeCompare(a.d)).map(x=>h('div',{class:'row',style:'gap:8px;align-items:center;margin-top:6px'},
       h('span',{class:'grow',style:'font-size:13px'},'📑 '+x.d.split('-').reverse().join('/')+(x.by?' • '+x.by:'')+(x.note?' • '+x.note:'')),
-      (isAdmin()||x.by===S.me.name)?twoStep('🗑️ حذف',()=>{const v=Object.assign({},S.customers[c]);v.mt=(v.mt||[]).filter(y=>y!==x);S.customers[c]=v;saveCust();close();render();if(after)after();toast('تم حذف المطابقة')},'bad'):''))):'',
-    h('b',{},'✓ تسجيل مطابقة'),h('label',{},'تاريخ استلام المطابقة'),dt,h('label',{},'ملاحظة'),nt,
-    h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{const v=Object.assign({},S.customers[c]);v.mt=(v.mt||[]).concat({d:dt.value||today(),by:S.me.name||'',note:nt.value.trim()}).slice(-12);S.customers[c]=v;saveCust();close();render();if(after)after();toast('تم تسجيل المطابقة ✓ — القادمة '+addDaysFrom(dt.value||today(),MT_DAYS).split('-').reverse().join('/'))}},'✓ تسجيل المطابقة')),
-    mxBox(c,()=>{close();render();if(after)after()}),
+      (isAdmin()||x.by===S.me.name)?twoStep('🗑️ حذف',()=>{const v=Object.assign({},S.customers[c]);v.mt=(v.mt||[]).filter(y=>y!==x);S.customers[c]=v;saveCust();close();render();if(after)after();toast('تم حذف المطابقة')},'bad'):''))):(mode==='del'?h('div',{class:'empty'},'لا توجد مطابقة مسجلة'):''),
+    MD('reg')?h('div',{},h('b',{},'✓ تسجيل مطابقة'),h('label',{},'تاريخ استلام المطابقة'),dt,h('label',{},'ملاحظة'),nt):'',
+    !MD('reg')?'':h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{const v=Object.assign({},S.customers[c]);v.mt=(v.mt||[]).concat({d:dt.value||today(),by:S.me.name||'',note:nt.value.trim()}).slice(-12);S.customers[c]=v;saveCust();close();render();if(after)after();toast('تم تسجيل المطابقة ✓ — القادمة '+addDaysFrom(dt.value||today(),MT_DAYS).split('-').reverse().join('/'))}},'✓ تسجيل المطابقة')),
+    MD('mx')?mxBox(c,()=>{close();render();if(after)after()}):'',
     ''))}
 function collMt(el,LG){
   const cs=myCusts().filter(c=>!ui.creg||custReg(c)===ui.creg).filter(c=>(LG[c]&&Math.abs(LG[c].bal)>0.5)||(S.customers[c]||{}).mt);
@@ -1110,7 +1110,11 @@ function cxPage(c){
           h('div',{class:'chips'},regions().filter(r=>r.id!==custReg(c)).map(r=>h('button',{class:'chip',onclick:()=>{moveCust(c,r.id);cl2();draw();render();toast('تم نقل العميل إلى '+r.name+' ✓')}},'📍 '+r.name)))))}},'🔀 نقل لمنطقة أخرى')):''));
     {const v=S.customers[c]||{};body.append(h('div',{class:'card',style:'margin-bottom:8px'},h('div',{class:'row',style:'gap:8px'},h('b',{style:'flex:none'},'💳 خصم السداد:'),h('span',{class:'grow'},+v.pd?(+v.pd)+'% من الفاتورة '+(v.pdb==='post'?'(بعد الضريبة)':'(قبل الضريبة)'):'لا يوجد'),
       h('button',{class:'chip',style:'margin-inline-start:6px',onclick:()=>pdForm(c,draw)},'تعديل')),
-      h('div',{class:'row',style:'gap:8px;margin-top:6px'},h('b',{class:'grow'},'📑 مطابقة الرصيد'),h('button',{class:'chip',onclick:()=>mtForm(c,draw)},'تسجيل / استثناء')),custBadges(c)))}
+      h('div',{style:'margin-top:10px;border:1.5px solid var(--line,#ccc);border-radius:14px;padding:10px'},h('div',{class:'row',style:'gap:8px;align-items:center;flex-wrap:wrap'},h('b',{class:'grow'},'📑 مطابقة الرصيد'),custBadges(c)),
+        h('div',{style:'display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px'},
+          h('button',{class:'btn pri',style:'padding:10px 4px;font-size:13px',onclick:()=>mtForm(c,draw,'reg')},'✓ تسجيل مطابقة'),
+          h('button',{class:'btn',style:'padding:10px 4px;font-size:13px',onclick:()=>mtForm(c,draw,'mx')},'🚫 سبب عدم المطابقة'),
+          h('button',{class:'btn',style:'padding:10px 4px;font-size:13px;color:var(--bad)',onclick:()=>mtForm(c,draw,'del')},'🗑️ حذف مطابقة')))))}
     if(hasBr(c)){brSection(body,c,draw);return}
     body.append(h('div',{class:'card',style:'margin-bottom:8px'},h('b',{},'🏬 الفروع / المجمعات التابعة'),h('div',{class:'mute'},'لو العميل ده سلسلة صيدليات أو ليه فروع ومجمعات كتير (زي ليمون والمتحدة)، أضف الفروع الأول وبعدها سجّل جهات الاتصال داخل كل فرع.'),h('button',{class:'btn',style:'width:100%;margin-top:6px',onclick:()=>brForm(c,null,draw)},'+ إضافة فرع / مجمع تابع')));
     body.append(h('div',{class:'grid2',style:'margin-bottom:8px'},h('button',{class:'btn pri',onclick:()=>addTypePick(c,draw)},'+ إضافة'),h('button',{class:'btn',onclick:()=>multiAdd(c,draw)},'+ عدة أسماء مرة واحدة')));
