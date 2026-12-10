@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796899515';
+const APP_VER='1796900327';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -301,7 +301,7 @@ const docReg=d=>d.cust?((hasBr(d.cust)&&cxRegion(d.complex))||custReg(d.cust)):c
 const hasBr=c=>{const u=S.customers[c]||{};return !!(u.mr||(u.br||[]).length)};
 const docCust=(d,c)=>d.cust?d.cust===c:!!(d.complex&&(d.complex===custName2(c)||d.complex===(S.customers[c]||{}).cx));
 const adminRegs=()=>{const v=(S.settings||{}).myRegs;if(Array.isArray(v))return v;const r=regions().find(x=>/جنوب/.test(x.name));return r?[r.id]:[]};
-const docRegSet=()=>{if(isAdmin()&&!ui.docAll){const a=adminRegs();return a.length?new Set(a):null}return S.me.regs};
+const docRegSet=()=>{const v=ui.docAll;if(typeof v==='string'&&v&&(isAdmin()||!S.me.regs||S.me.regs.has(v)))return new Set([v]);if(isAdmin()&&!v){const a=adminRegs();return a.length?new Set(a):null}if(isAdmin())return null;return S.me.regs};
 const myContacts=()=>{const R=docRegSet();return R?S.doctors.filter(d=>R.has(docReg(d))):S.doctors};
 const myDoctors=()=>myContacts().filter(d=>roleOf(d)==='doc');
 const complexes=()=>[...new Set(S.doctors.map(d=>d.complex).concat(Object.values(S.customers).map(c=>c.cx)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
@@ -1048,10 +1048,24 @@ function card(x){
 
 /* ================= الدكاترة ================= */
 function viewDocs(el){
-  if(isAdmin()){const a=adminRegs();el.append(h('div',{class:'seg scroll'},h('button',{class:'chip'+(!ui.docAll?' on':''),onclick:()=>{ui.docAll=false;render()}},'📍 منطقتي'+(a.length?' ('+a.map(regName).join('، ')+')':'')),h('button',{class:'chip'+(ui.docAll?' on':''),onclick:()=>{ui.docAll=true;render()}},'🌐 جميع المناطق')))}
+  {const a=isAdmin()?adminRegs():[],mine=isAdmin()?null:S.me.regs;const RG=isAdmin()?regions():regions().filter(r=>!mine||mine.has(r.id));
+    if(isAdmin()||RG.length>1){const b=(v,l)=>h('button',{class:'chip'+(ui.docAll===v||(!ui.docAll&&v===false)?' on':''),onclick:()=>{ui.docAll=v;render()}},l);
+      el.append(h('div',{class:'seg scroll'},isAdmin()?b(false,'📍 منطقتي'+(a.length?' ('+a.map(regName).join('، ')+')':'')):b(false,'📍 كل مناطقي'),...RG.filter(r=>!isAdmin()||!(a.length===1&&a[0]===r.id)).map(r=>b(r.id,r.name)),isAdmin()?b(true,'🌐 جميع المناطق'):''))}}
+  el.append(liveSearch('accq',ui.accq,v=>ui.accq=v,'🔎 بحث في كل الحسابات: عميل / مجمع / دكتور / صيدلي / رقم'));
+  if((ui.accq||'').trim()){accSearch(el,ui.accq.trim());return}
   el.append(h('div',{class:'seg scroll'},[['cx','🏥 المجمعات'],['all','👥 كل جهات الاتصال']].map(([k,l])=>h('button',{class:'chip'+((ui.dv||'cx')===k?' on':''),onclick:()=>{ui.dv=k;render()}},l))));
   if((ui.dv||'cx')==='cx'){cxList(el);return}
   allDocsList(el);
+}
+function accSearch(el,q){const DR=docRegSet();
+  const cs=Object.keys(S.customers).filter(c=>(!DR||custRegs(c).some(r=>DR.has(r))||!custRegs(c).length&&isAdmin())&&hit(custName2(c)+' '+c,q)).slice(0,40);
+  const ds=myContacts().filter(d=>hit(d.name+' '+(d.complex||'')+' '+(d.specialty||'')+' '+(d.phone||''),q)).slice(0,60);
+  const LG=ledger();
+  if(!cs.length&&!ds.length){el.append(h('div',{class:'empty'},'لا توجد نتائج'));return}
+  if(cs.length){el.append(h('h3',{},'🏥 العملاء والمجمعات ('+cs.length+')'));cs.forEach(c=>{const x=LG[c];
+    el.append(h('div',{class:'custrow',onclick:()=>cxPage(c)},h('div',{class:'grow'},h('b',{},custName2(c)),h('div',{class:'mute'},(custRegs(c).map(regName).join('، ')||'بدون منطقة')+(x&&Math.abs(x.bal)>0.5?' • الرصيد: '+fmt(x.bal):''))),x&&x.lvl?h('span',{class:'chip',style:'color:'+LVL[x.lvl].c+';background:'+LVL[x.lvl].bg},LVL_S[x.lvl]):h('span',{class:'chip'},'🏥')))})}
+  if(ds.length){el.append(h('h3',{},'👥 جهات الاتصال ('+ds.length+')'));ds.forEach(d=>{const o=ROLES[roleOf(d)]||{ic:'👤',t:''};
+    el.append(h('div',{class:'custrow',onclick:()=>docForm(d)},h('div',{class:'grow'},h('b',{},o.ic+' '+d.name),h('div',{class:'mute'},(d.complex||'')+(d.phone?' • '+d.phone:''))),h('span',{class:'chip'},o.t||'')))})}
 }
 function cxList(el){
   const DR=docRegSet();const base=Object.keys(S.customers).filter(c=>!/عينات/.test(custName2(c))&&!(S.customers[c]||{}).regs&&(!S.me.regs||custRegs(c).some(r=>S.me.regs.has(r))));const cs=repTabs(el,base.filter(c=>!DR||custRegs(c).some(r=>DR.has(r)))),C=myContacts();const cnt={};
@@ -1084,7 +1098,10 @@ function cxPage(c){
   const body=h('div');let close;
   const draw=()=>{body.textContent='';const C=S.doctors.filter(d=>docCust(d,c));
     if(!S.customers[c]){body.append(h('div',{class:'empty'},'تم حذف هذا المجمع'));return}
-    body.append(h('div',{class:'teamcard'},h('b',{style:'font-size:17px'},'🏥 '+custName2(c)),h('div',{},hasBr(c)?'🌐 منتشر في: '+custRegs(c).map(regName).join('، '):(regName(custReg(c))||'')+' • '+C.length+' جهة اتصال'),
+    const LX=ledger()[c];
+    body.append(h('div',{class:'teamcard'},h('b',{style:'font-size:17px'},'🏥 '+custName2(c)),
+      h('div',{style:'margin:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap'},h('span',{},'💰 الرصيد: ',h('b',{},LX?fmt2(LX.bal):'0')),LX&&LX.bal>0.5?h('span',{class:'chip',style:'color:'+LVL[LX.lvl].c+';background:'+LVL[LX.lvl].bg},LVL[LX.lvl].t):'',LX&&LX.odAmt>0.5?h('span',{class:'mute'},'متأخر: '+fmt(LX.odAmt)):''),
+      h('button',{class:'btn pri',style:'width:100%;margin:4px 0',onclick:()=>openStmt(c)},'📄 كشف الحساب'),h('div',{},hasBr(c)?'🌐 منتشر في: '+custRegs(c).map(regName).join('، '):(regName(custReg(c))||'')+' • '+C.length+' جهة اتصال'),
       isAdmin()?h('div',{class:'grid2',style:'margin-top:8px'},h('button',{class:'btn',onclick:()=>custEdit(c,null,k=>{if(k===null){close()}else{if(k!==c)c=k;draw()}})},'✏️ تعديل / 🗑️ حذف'),
         h('button',{class:'btn',onclick:()=>{const cl2=sheet(h('div',{},h('h2',{},'🔀 نقل «'+custName2(c)+'»'),h('div',{class:'note'},'ينتقل العميل بكل بياناته: الفواتير والرصيد وكشف الحساب والـForecast والمحادثات وجهات الاتصال، ويظهر لمناديب المنطقة الجديدة.'),
           h('div',{class:'chips'},regions().filter(r=>r.id!==custReg(c)).map(r=>h('button',{class:'chip',onclick:()=>{moveCust(c,r.id);cl2();draw();render();toast('تم نقل العميل إلى '+r.name+' ✓')}},'📍 '+r.name)))))}},'🔀 نقل لمنطقة أخرى')):''));
