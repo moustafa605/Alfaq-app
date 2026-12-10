@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796895098';
+const APP_VER='1796898263';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1518,7 +1518,7 @@ function obStmt(RW,out,cur){let B=parseDfStmt(RW);const nB=B.length;if(!B.length
   const viaInv=b=>{const cnt={};b.invs.forEach(v=>{const x=AI[v.k];if(x&&Math.abs(Math.abs(x.t)-Math.abs(v.amt))<=0.06)cnt[x.c]=(cnt[x.c]||0)+1});const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];return best?{c:best[0],n:best[1]}:null};
   const viaOb=b=>{for(const o of b.obs){const k=String(o.num).padStart(6,'0');if(o.num&&S.customers[k])return k}return null};
   let obAgree=0,obDis=0;
-  B.forEach(b=>{const vi=viaInv(b),vo=viaOb(b);if(vi&&vo){if(vi.c===vo)obAgree++;else obDis++}b._c=vi?vi.c:vo||byName[nmCust(b.name)]||null;b._w=vi?vi.n+1000:vo?500:1});
+  B.forEach(b=>{const vi=viaInv(b),vo=viaOb(b);if(vi&&vo){if(vi.c===vo)obAgree++;else obDis++}b._c=vi?vi.c:byName[nmCust(b.name)]||null;b._w=vi?vi.n+1000:1});
   const START=B.map(b=>b.first).filter(Boolean).sort()[0]||'2025-12-10';
   // لو أكتر من حساب في دفترة فواتيرهم كلها متسجلة على نفس العميل في التطبيق (عملاء اتدمجوا) — نجمعهم
   const owner={};B.forEach(b=>{if(!b._c)return;const o=owner[b._c];if(!o){owner[b._c]=b;return}
@@ -1529,7 +1529,7 @@ function obStmt(RW,out,cur){let B=parseDfStmt(RW);const nB=B.length;if(!B.length
   const find=b=>b._c;
   const LG=ledger(),oldOb={};cur.forEach(e=>{oldOb[e.c]=(oldOb[e.c]||0)+(e.k==='open'?+e.amt:+e.amt)});
   const evs=[],chk=[];let nm=0;const no=[];
-  B.forEach(b=>{const c=find(b);if(!c){if(b._dup)no.push(b.name+' (اتلخبط مع '+b._dup+')');else if(Math.abs(b.end)>0.5||b.obs.length)no.push(b.name);return}nm++;let add=0;
+  B.forEach(b=>{const c=find(b);if(!c){if(b._dup)no.push(b.name+' ← فواتيره عند: '+b._dup);else if(Math.abs(b.end)>0.5||b.obs.length)no.push(b.name);return}nm++;let add=0;
     if(Math.abs(b.before)>0.004){const pre=R2(Object.values(AI).filter(o=>o.c===c&&o.d<START).reduce((x,o)=>x+o.t,0)-Object.values(S.ev||{}).filter(e=>!e.del&&e.c===c&&e.src!=='ob'&&e.d<START&&(e.k==='pay'||e.k==='disc')).reduce((x,e)=>x+(+e.amt),0)+Object.values(S.ev||{}).filter(e=>!e.del&&e.c===c&&e.src!=='ob'&&e.d<START&&(e.k==='open'||e.k==='adj')).reduce((x,e)=>x+(+e.amt),0));
       b.before=R2(b.before-pre)}
     if(Math.abs(b.before)>0.004){const d=new Date((b.first||'2025-12-10')+'T12:00:00');d.setDate(d.getDate()-1);evs.push({id:'ob_'+safeId(c)+'_b',k:b.before>0?'open':'adj',c,amt:b.before,d:ymd(d),note:'رصيد سابق (دفترة)',src:'ob'});add+=b.before}
@@ -1538,8 +1538,7 @@ function obStmt(RW,out,cur){let B=parseDfStmt(RW);const nB=B.length;if(!B.length
   const tot=evs.reduce((a,e)=>a+e.amt,0);out.textContent='';
   out.append(h('div',{class:'calc'},h('div',{},h('span',{},'عملاء في كشف دفترة'),h('span',{},nB)),h('div',{},h('span',{},'اتعرفت عليهم'),h('span',{},nm)),
       h('div',{},h('span',{},'عملاء ليهم رصيد افتتاحي'),h('span',{},new Set(evs.map(e=>e.c)).size)),h('div',{class:'t'},h('span',{},'إجمالي الأرصدة الافتتاحية'),h('span',{},fmt(tot)))),
-    no.length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ مش لاقي '+no.length+' عميل في التطبيق: '+no.slice(0,25).join('، ')):'',
-    (obAgree+obDis)?h('div',{class:'note'},'رقم العميل اللي جنب الرصيد الافتتاحي طابق فواتيره في '+obAgree+' من '+(obAgree+obDis)+' عميل'+(obDis?' — والمختلفين اتربطوا بالفواتير مش بالرقم.':' ✓')):'',
+    no.length?h('details',{class:'note',style:'color:var(--warn)'},h('summary',{style:'cursor:pointer'},'⚠️ '+no.length+' حساب في دفترة مش متربط بعميل في التطبيق (رصيدهم مش داخل في المطابقة) — دوس للتفاصيل'),h('div',{style:'font-size:12px;margin-top:4px'},'لو جنب الاسم "فواتيره عند" يبقى فواتير الحساب ده متسجلة في التطبيق على العميل المكتوب، والأفضل تدمجهم أو تظبط اسمه. ولو مفيش، يبقى العميل مش موجود في التطبيق خالص.'),...no.map(x=>h('div',{style:'font-size:12px'},'• '+x))):'',
     h('div',{class:'note',style:'color:'+(chk.length?'var(--warn)':'#2e7d32')},chk.length?'🔍 بعد التسجيل: '+(nm-chk.length)+' عميل رصيدهم هيطابق دفترة، و'+chk.length+' عميل لسه مختلفين (تحت):':'✓ بعد التسجيل رصيد كل العملاء ('+nm+') هيطابق دفترة بالظبط.'),
     chk.length?h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['العميل','التطبيق','دفترة','الفرق'].map(t=>h('th',{},t)))),h('tbody',{},chk.sort((a,b)=>Math.abs(b.df-b.app)-Math.abs(a.df-a.app)).map(x=>h('tr',{},h('td',{},h('details',{},h('summary',{style:'cursor:pointer'},x.n),h('div',{class:'note',style:'font-size:12px'},(()=>{const L=stmtDiff(x.c,x.b,AI);return L.length?L.map(y=>h('div',{},'• '+y.t)):'الفرق في التقريب بس'})()))),h('td',{class:'n'},fmt2(x.app)),h('td',{class:'n'},fmt2(x.df)),h('td',{class:'n'},fmt2(x.df-x.app))))))):'',
     chk.length?h('div',{class:'note'},'دوس على اسم أي عميل يطلعلك المستندات المختلفة بالظبط.'):'',
