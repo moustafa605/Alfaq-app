@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796901522';
+const APP_VER='1796901968';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -688,10 +688,13 @@ function mxBox(c,done){const cur=mxOf(c)||{};let k=cur.k||'';const note=h('input
 function mtForm(c,after){const m=mtInfo(c);const dt=h('input',{type:'date',value:today(),max:today()}),nt=h('input',{placeholder:'ملاحظة (مثال: اسم المحاسب، فرق إن وجد)'});
   const close=sheet(h('div',{},h('h2',{},'📑 مطابقة رصيد'),h('div',{class:'mute'},custName2(c)),
     h('div',{style:'margin:6px 0'},mtBadge(c)),h('div',{class:'note'},m.last?'آخر مطابقة: '+m.last.d.split('-').reverse().join('/')+(m.last.by?' • '+m.last.by:''):'لم تُسجل مطابقة بعد'),
+    ((S.customers[c]||{}).mt||[]).length?h('div',{class:'card',style:'margin:6px 0;padding:8px 10px'},h('b',{style:'font-size:13px'},'المطابقات المسجلة'),((S.customers[c]||{}).mt||[]).slice().sort((a,b)=>b.d.localeCompare(a.d)).map(x=>h('div',{class:'row',style:'gap:8px;align-items:center;margin-top:6px'},
+      h('span',{class:'grow',style:'font-size:13px'},'📑 '+x.d.split('-').reverse().join('/')+(x.by?' • '+x.by:'')+(x.note?' • '+x.note:'')),
+      (isAdmin()||x.by===S.me.name)?twoStep('🗑️ حذف',()=>{const v=Object.assign({},S.customers[c]);v.mt=(v.mt||[]).filter(y=>y!==x);S.customers[c]=v;saveCust();close();render();if(after)after();toast('تم حذف المطابقة')},'bad'):''))):'',
     h('b',{},'✓ تسجيل مطابقة'),h('label',{},'تاريخ استلام المطابقة'),dt,h('label',{},'ملاحظة'),nt,
     h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{const v=Object.assign({},S.customers[c]);v.mt=(v.mt||[]).concat({d:dt.value||today(),by:S.me.name||'',note:nt.value.trim()}).slice(-12);S.customers[c]=v;saveCust();close();render();if(after)after();toast('تم تسجيل المطابقة ✓ — القادمة '+addDaysFrom(dt.value||today(),MT_DAYS).split('-').reverse().join('/'))}},'✓ تسجيل المطابقة')),
     mxBox(c,()=>{close();render();if(after)after()}),
-    (m.last&&(isAdmin()||m.last.by===S.me.name))?h('div',{class:'btns'},twoStep('حذف آخر مطابقة',()=>{const v=Object.assign({},S.customers[c]);v.mt=(v.mt||[]).filter(x=>x!==m.last&&!(x.d===m.last.d&&x.by===m.last.by));S.customers[c]=v;saveCust();close();render();if(after)after()})):''))}
+    ''))}
 function collMt(el,LG){
   const cs=myCusts().filter(c=>!ui.creg||custReg(c)===ui.creg).filter(c=>(LG[c]&&Math.abs(LG[c].bal)>0.5)||(S.customers[c]||{}).mt);
   const I=cs.map(c=>({c,m:mtInfo(c)})).filter(x=>x.m.st!=='na').sort((a,b)=>a.m.left-b.m.left);
