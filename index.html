@@ -219,7 +219,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796911166';
+const APP_VER='1796913454';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -796,6 +796,7 @@ function secRepCust(el){
 function secStock(el){
   const cs=repTabs(el,stkScope());const R=compute().rows;const buy={};R.forEach(r=>{if(!r.ret)buy[r.cc]=(buy[r.cc]||0)+r.q});
   const info=c=>{const st=(S.customers[c]||{}).stk||{};let last='';Object.values(st).forEach(L=>L.forEach(e=>{if(e.d>last)last=e.d}));return{last,n:Object.keys(st).length}};
+  if(canCoStock())el.append(h('button',{class:'btn pri',style:'width:100%;margin:6px 0 10px',onclick:()=>dfStockPage()},'🏢 مخزون الشركة من دفترة (إجمالي + كل منطقة)'));
   el.append(h('div',{class:'note'},'📦 سجل الـStock لدى العملاء: اختر العميل وأدخل الكمية الموجودة من كل صنف بتاريخ اليوم، وتظهر الجرود السابقة في نفس الصفحة.'));
   el.append(liveSearch('stq',ui.stq,v=>ui.stq=v,'🔎 ابحث باسم العميل'));
   if(isAdmin()||S.me.role==='view')el.append(exportBar(()=>exportXlsx([{title:'Stock',R:stkReport(cs)}],null),()=>exportPdf('Stock',()=>tableEl(stkReport(cs),true))));
@@ -1632,7 +1633,7 @@ function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border
   else box.append(h('div',{class:'sample'},h('b',{},'♻️ إعادة بناء البيانات من دفترة'),h('div',{},'يمسح الفواتير والأرصدة والتحصيل القديم وينزلها كلها من دفترة بدلًا منها، وكشف حساب كل عميل يطابق رصيده في دفترة. الأطباء والعمولات والمناطق والفروع وبيانات الاستكمال تبقى كما هي. يتم تنزيل نسخة احتياطية على جهازك أولًا.'),
     twoStep('♻️ ابدأ إعادة البناء',()=>dfRebuild(),'pri')));
   box.append(h('div',{class:'grid2',style:'margin-top:8px'},
-    h('button',{class:'btn',onclick:()=>dfPayPage()},'💰 التحصيل'),h('button',{class:'btn',onclick:()=>dfStockPage()},'📦 المخزون'),
+    h('button',{class:'btn',onclick:()=>dfPayPage()},'💰 التحصيل'),canCoStock()?h('button',{class:'btn',onclick:()=>dfStockPage()},'📦 المخزون'):'',
     h('button',{class:'btn pri',onclick:()=>dfCompare()},'🧮 مقارنة بتقرير دفترة')))}
 /* مقارنة بتقرير دفترة (مفصل إيرادات حسب مندوب المبيعات) */
 const invKey=s=>{s=String(s==null?'':s).trim();const n=(s.match(/\d+/)||[''])[0].replace(/^0+/,'');return(/إشعار دائن/.test(s)?'C':/مرتجع/.test(s)?'R':'I')+n};
@@ -1802,14 +1803,33 @@ async function dfPayPage(){const body=h('div');let close;const draw=()=>{body.te
         h('button',{class:'chip',onclick:()=>{saveEvBatch([Object.assign({},e,{del:true})]);draw();render()}},'حذف')))})}
   if(unk.length){body.append(h('h3',{},'عملاء في دفترة غير موجودين في التطبيق'));[...new Set(unk.map(e=>e.c))].slice(0,40).forEach(c=>body.append(h('div',{class:'mute'},'#'+c+' — '+fmt(unk.filter(e=>e.c===c).reduce((a,e)=>a+(+e.amt||0),0)))))}};
   close=page('💰 التحصيل من دفترة','سندات القبض المربوطة بحساب العميل',body);draw()}
-async function dfStockPage(){const body=h('div');const close=page('📦 مخزون دفترة','الرصيد الحالي لكل صنف في كل مخزن',body);body.textContent='جارٍ التحميل...';
+/* مخزون الشركة من دفترة: إجمالي الشركة + مخزون كل منطقة (كل مخزن مربوط بمنطقة) */
+const canCoStock=()=>isAdmin()&&!S.me.lim;
+function stGuess(name){const n=String(name||'');const R=regions();const t=[[/طائف/,'الطائف'],[/مك|جد/,'مكة'],[/رياض/,'الرياض'],[/جنوب|ابها|أبها|خميس|جاز|نجران|بيش/,'جنوب']];
+  for(const [re,key] of t)if(re.test(n)){const r=R.find(x=>x.name.includes(key));if(r)return r.id}return''}
+async function dfStockPage(){const body=h('div');page('📦 مخزون الشركة','من دفترة — إجمالي الشركة ومخزون كل منطقة',body);body.textContent='جارٍ التحميل...';
   const d=await dfGet('dftr_prod');body.textContent='';if(!d){body.append(h('div',{class:'empty'},'لا توجد بيانات بعد'));return}
-  const st=Object.entries(d.stores||{});let q='';const tb=h('div');
-  const draw=()=>{tb.textContent='';const L=(d.list||[]).filter(p=>p.track!==false&&hit(p.n+' '+(p.code||''),q)).sort((a,b)=>b.bal-a.bal);
-    if(!L.length){tb.append(h('div',{class:'empty'},'لا توجد نتائج'));return}
-    tb.append(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'الإجمالي'),st.map(([k,n])=>h('th',{},n.replace(/^مخزن\s*/,''))))),
-      h('tbody',{},L.map(p=>h('tr',{style:p.bal<=0?'color:var(--bad)':''},h('td',{},p.n),h('td',{},h('b',{},fmt(p.bal))),st.map(([k])=>h('td',{},p.s&&p.s[k]?fmt(p.s[k]):'—'))))))))};
-  body.append(h('div',{class:'note'},'آخر تحديث: '+dfAgo((S.dftr||{}).at)),h('input',{type:'search',placeholder:'🔎 ابحث باسم الصنف',oninput:e=>{q=e.target.value;draw()}}),tb);draw()}
+  const st=Object.entries(d.stores||{});const map=()=>{const m=Object.assign({},(S.settings||{}).stReg||{});st.forEach(([k,n])=>{if(m[k]===undefined)m[k]=stGuess(n)});return m};
+  let view='all',q='';const top=h('div'),tb=h('div');
+  const P=()=>(d.list||[]).filter(p=>p.track!==false);
+  const regQ=(p,rid,M)=>st.reduce((a,[k])=>a+(M[k]===rid&&p.s?+(p.s[k]||0):0),0);
+  const cell=v=>h('td',{class:'n',style:v<=0?'color:var(--bad)':''},v?fmt(v):'—');
+  const draw=()=>{const M=map();const RG=regions().filter(r=>st.some(([k])=>M[k]===r.id));top.textContent='';tb.textContent='';
+    const b=(v,l)=>h('button',{class:'chip'+(view===v?' on':''),onclick:()=>{view=v;draw()}},l);
+    top.append(h('div',{class:'seg scroll'},b('all','🏢 إجمالي الشركة'),...RG.map(r=>b(r.id,'📍 '+r.name)),b('map','⚙️ ربط المخازن بالمناطق')));
+    if(view==='map'){tb.append(h('div',{class:'note'},'حدّد منطقة كل مخزن في دفترة. المخزن غير المربوط يُحتسب في إجمالي الشركة فقط.'));
+      st.forEach(([k,n])=>{const sel=h('select',{onchange:e=>{S.settings.stReg=Object.assign({},map(),{[k]:e.target.value});saveSettings();toast('تم الحفظ ✓')}},h('option',{value:''},'— بدون منطقة —'),regions().map(r=>h('option',{value:r.id,selected:M[k]===r.id},r.name)));
+        tb.append(h('div',{class:'card row',style:'gap:10px'},h('b',{class:'grow'},n),h('div',{style:'width:160px;flex:none'},sel)))});return}
+    let L=P().filter(p=>hit(p.n+' '+(p.code||''),q));
+    if(view==='all'){L.sort((a,b)=>b.bal-a.bal);const tot=L.reduce((a,p)=>a+(+p.bal||0),0);
+      tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في الشركة')),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.bal<=0).length),h('div',{class:'l'},'صنف نفد مخزونه'))),
+        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'إجمالي الشركة'),RG.map(r=>h('th',{},r.name)))),
+          h('tbody',{},L.map(p=>h('tr',{},h('td',{},p.n),h('td',{class:'n'},h('b',{style:p.bal<=0?'color:var(--bad)':''},fmt(p.bal))),RG.map(r=>cell(regQ(p,r.id,M)))))))))}
+    else{const SS=st.filter(([k])=>M[k]===view);L=L.map(p=>Object.assign({},p,{rq:regQ(p,view,M)})).sort((a,b)=>b.rq-a.rq);const tot=L.reduce((a,p)=>a+p.rq,0);
+      tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في '+regName(view))),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.rq<=0).length),h('div',{class:'l'},'صنف غير متوفر في المنطقة'))),
+        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'رصيد المنطقة'),SS.length>1?SS.map(([k,n])=>h('th',{},n.replace(/^مخزن\s*/,''))):'',h('th',{},'إجمالي الشركة'))),
+          h('tbody',{},L.map(p=>h('tr',{},h('td',{},p.n),h('td',{class:'n'},h('b',{style:p.rq<=0?'color:var(--bad)':''},fmt(p.rq))),SS.length>1?SS.map(([k])=>cell(p.s?+(p.s[k]||0):0)):'',h('td',{class:'n mute'},fmt(p.bal))))))))}};
+  body.append(top,h('div',{class:'note'},'آخر تحديث: '+dfAgo((S.dftr||{}).at)+' • يتحدّث تلقائيًا مع مزامنة دفترة'),h('input',{type:'search',placeholder:'🔎 ابحث باسم الصنف',oninput:e=>{q=e.target.value;draw()}}),tb);draw()}
 function salesPreview(parsed,out,freg,opt){
       if(!parsed.length)throw new Error('لا توجد سطور مبيعات في الملف');
   const have=new Set(S.lines.map(l=>l.k));const lz=opt&&opt.loose?new Set(S.lines.map(looseK)):null;const fresh=parsed.filter(l=>!have.has(l.k)&&!(lz&&lz.has(looseK(l))));
