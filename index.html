@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796903048';
+const APP_VER='1796908176';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -248,7 +248,7 @@ const regions=()=>S.regions||DEFAULT_REGIONS;
 const isAdmin=()=>S.me.role==='admin';
 const isRep=()=>S.me.role==='rep';
 
-function rebuildLines(){S.lines=[];S.where={};Object.keys(S.chunks).sort().forEach(k=>S.chunks[k].forEach(l=>{S.lines.push(l);S.where[l.id]=k}));
+function rebuildLines(){S.lines=[];S.where={};const PA=(S.settings||{}).palias||{};Object.keys(S.chunks).sort().forEach(k=>S.chunks[k].forEach(l=>{if(PA[l.p]&&PA[l.p]!==l.p)l.p=PA[l.p];S.lines.push(l);S.where[l.id]=k}));
   if(!ui.month){const ms=S.lines.map(l=>l.d.slice(0,7)).sort();ui.month=ms.length?ms[ms.length-1]:today().slice(0,7)}
   if(!ui.per.m)ui.per.m=ui.month;}
 function mergeFills(){const F={};Object.values(S.fillDocs).forEach(m=>{for(const id in m){const e=m[id];if(!F[id]||(e.at||0)>(F[id].at||0))F[id]=e}});S.fill=F;}
@@ -1668,17 +1668,44 @@ function dfRebuild(){
   Object.keys(S.customers).forEach(c=>{if(S.customers[c].ls){S.customers[c]=Object.assign({},S.customers[c]);delete S.customers[c].ls}});saveCust();
   S.settings.ledgerStart='';S.settings.dfLive=true;saveSettings();ui._dfE=null;render();
   toast('تم ✓ — نُزّلت نسخة احتياطية على جهازك. شغّل المزامنة الآن (Run workflow) لتنزل البيانات من دفترة'+(nm?' — وسيتم نقل '+nm+' استكمال تلقائيًا':''))}
+/* توحيد الأصناف المكررة: نفس الصنف بأكتر من اسم (اسم السطر في الفاتورة اتكتب بأشكال مختلفة) */
+const nkP=s=>normP(s).replace(/[إأآا]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^\p{L}\p{N}]+/gu,'');
+async function prodDedup(){if(!isAdmin())return 0;
+  const pm=((await dfGet('dftr_prod'))||{}).pmap||{};const used=new Set(S.lines.filter(l=>l.src==='daftra').map(l=>l.p));
+  const byK={};S.products.forEach(p=>byK[p.k]=p);const map={};
+  Object.entries(pm).forEach(([a,b])=>{if(a!==b&&byK[a])map[a]=b});
+  const G={};S.products.forEach(p=>{if(map[p.k])return;const g=nkP(p.n||p.k);(G[g]=G[g]||[]).push(p)});
+  Object.values(G).forEach(L=>{if(L.length<2)return;const t=L.find(p=>used.has(p.k))||L.find(p=>(p.costs||[]).length)||L[0];L.forEach(p=>{if(p!==t)map[p.k]=t.k})});
+  const junk=S.products.filter(p=>/^خصم على إجمالي الفاتورة/.test(p.n||''));
+  if(!Object.keys(map).length&&!junk.length)return 0;
+  const fin=k=>{let x=k,i=0;while(map[x]&&map[x]!==x&&i++<6)x=map[x];return x};
+  const nameOf=k=>{const l=S.lines.find(l=>l.p===k);return l?l.pn:(byK[k]||{}).n||k};
+  const out={};S.products.forEach(p=>{if(junk.includes(p))return;const t=fin(p.k);const cur=out[t]||byK[t];
+    if(!out[t])out[t]=Object.assign({},cur||p,{k:t,n:cur?cur.n:nameOf(t)});
+    if(t!==p.k&&!(out[t].costs||[]).length&&(p.costs||[]).length)out[t].costs=p.costs});
+  S.products=Object.values(out);
+  let chD=false;S.doctors.forEach(d=>{if(!d.deal)return;const x=normDeal(d.deal);let ch=false;
+    const prods=[...new Set((x.prods||[]).map(k=>{const t=fin(k);if(t!==k)ch=true;return t}))];const pp={};
+    Object.entries(x.pp||{}).forEach(([k,v])=>{const t=fin(k);if(t!==k)ch=true;if(!pp[t]||(!(pp[t]||{}).k&&v&&v.k))pp[t]=v});
+    if(ch){d.deal=Object.assign({},x,{prods,pp});chD=true}});
+  let chC=false;Object.keys(S.customers).forEach(c=>{const st=(S.customers[c]||{}).stk;if(!st)return;let ch=false;const n={};
+    Object.entries(st).forEach(([k,L])=>{const t=fin(k);if(t!==k)ch=true;n[t]=(n[t]||[]).concat(L).sort((a,b)=>a.d.localeCompare(b.d)).slice(-24)});
+    if(ch){S.customers[c]=Object.assign({},S.customers[c],{stk:n});chC=true}});
+  const PA=Object.assign({},S.settings.palias||{});Object.keys(map).forEach(k=>PA[k]=fin(k));Object.keys(PA).forEach(k=>PA[k]=fin(PA[k]));S.settings.palias=PA;
+  const o=(S.settings||{}).prodOrder;if(Array.isArray(o))S.settings.prodOrder=[...new Set(o.map(fin))];saveSettings();rebuildLines();
+  saveProducts();if(chD)saveDoctors();if(chC)saveCust();
+  const n=Object.keys(map).length+junk.length;toast('تم توحيد '+n+' صنف مكرر ✓');render();return n}
 let _dfBusy=false;
 async function dfEnsure(){if(_dfBusy||!S.settings.dfLive)return;const L=S.lines.filter(l=>l.src==='daftra');const key=L.length+'|'+((S.dftr||{}).at||0);if(!L.length||ui._dfE===key)return;ui._dfE=key;_dfBusy=true;
   try{let ch=false,chP=false;
     const cli=(await dfGet('dftr_cli')||{}).m||{};
-    const seenP=new Set(S.products.map(x=>x.k));L.forEach(l=>{if(!seenP.has(l.p)&&!isSample(l)){seenP.add(l.p);S.products.push({k:l.p,n:l.pn,vat:l.tx!==0,costs:[]});chP=true}});
+    const seenP=new Set(S.products.map(x=>x.k));L.forEach(l=>{if(!seenP.has(l.p)&&!isSample(l)&&!/^خصم على إجمالي الفاتورة/.test(l.pn||'')){seenP.add(l.p);S.products.push({k:l.p,n:l.pn,vat:l.tx!==0,costs:[]});chP=true}});
     L.forEach(l=>{if(S.customers[l.c])return;const rg=dfSugReg(cli[l.c]);S.customers[l.c]=isSample(l)?{n:l.cn,regs:guessSampleRegs(l.cn)}:rg?{n:l.cn,cx:'',reg:rg}:{n:l.cn,cx:'',reg:'',nw:1};ch=true});
     if(chP)saveProducts();if(ch)saveCust();
     const mig=(await dfGet('dftr_mig')||{}).m||{};if(Object.keys(mig).length){const byK={},first={};L.forEach(l=>{const k=looseK(l);(byK[k]=byK[k]||[]).push(l);if(!first[k])first[k]=l.id});
       const ent={};let n=0;Object.entries(mig).forEach(([k,arr])=>arr.forEach(x=>{const l=(byK[k]||[]).shift();if(!l||S.fill[l.id])return;const e=Object.assign({},x.e);if(x.toK&&first[x.toK])e.to=first[x.toK];ent[l.id]=e;n++}));
       if(n)saveFill(ent);put('app/dftr_mig',{m:{}});dfCache['dftr_mig']=null;if(n)toast('تم نقل '+n+' استكمال للفواتير الجديدة ✓')}
-    if(ch||chP)render()}finally{_dfBusy=false}}
+    if(ch||chP)render();try{await prodDedup()}catch(e){console.warn(e)}}finally{_dfBusy=false}}
 function dfSugReg(x){return ''}
 const spName=id=>(((S.dftr||{}).staff||{})[id])||('مندوب #'+id);
 async function dfReviewPage(){const body=h('div');let close;const cli=(await dfGet('dftr_cli')||{}).m||{};

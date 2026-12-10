@@ -16,7 +16,7 @@ const errs=[];const N={};
 const cli=await all('/clients.json','Client');const C={},byId={};
 cli.forEach(c=>{const num=String(c.client_number||'').padStart(6,'0');byId[String(c.id)]=num;C[num]={n:(c.business_name||((c.first_name||'')+' '+(c.last_name||''))).trim(),cat:c.category||''}});N.cli=cli.length;{const K={};cli.forEach(c=>Object.keys(c).forEach(k=>{if(/start|open|balance/i.test(k)&&f(c[k]))K[k]=(K[k]||0)+1}));N.cliOpen=K}
 // الفواتير
-const items=x=>(x.InvoiceItem||[]).map(i=>{const q=f(i.quantity),u=f(i.unit_price),disc=f(i.calculated_discount),tx=f(i.summary_tax1)+f(i.summary_tax2);return[i.item||'',q,u,R2(q*u-disc),R2(tx)]});
+const items=x=>(x.InvoiceItem||[]).map(i=>{const q=f(i.quantity),u=f(i.unit_price),disc=f(i.calculated_discount),tx=f(i.summary_tax1)+f(i.summary_tax2);return[i.item||'',q,u,R2(q*u-disc),R2(tx),String(i.product_id||'')]});
 const IDS={inv:new Set(),cn:new Set(),rr:new Set(),inc:new Set()};
 const sum={},first={};
 const docs={};const push=(m,k,v)=>{(docs[m]=docs[m]||{inv:[],pay:[]})[k].push(v)};
@@ -27,7 +27,7 @@ inv.forEach(x=>IDS.inv.add(String(x.id)));
 inv.filter(x=>x.draft!=='1'&&x.date>=FROM).forEach(x=>push(ym(x.date),'inv',{id:'df'+x.id,sp:String(x.sales_person_id||''),no:x.no,d:x.date,num:byId[String(x.client_id)]||'',cn:x.client_business_name||'',it:items(x),t:f(x.summary_total)}));N.inv=inv.length;
 async function returns(path,key,label){let L=[];try{L=await all(path+'?recursive=1','')}catch(e){errs.push(label+':'+e.message);return 0}
   let n=0;for(const w of L){const x=w[key]||w;if(x)IDS[label==='إشعار دائن'?'cn':'rr'].add(String(x.id));if(!x||x.date<FROM||x.draft==='1')continue;let it=items(x);if(!it.length){const j=await get(path.replace('.json','')+'/'+x.id+'.json');const y=j&&j.data&&(j.data[key]||j.data);if(y)it=items(y)}
-    push(ym(x.date),'inv',{id:(label==='إشعار دائن'?'dfc':'dfr')+x.id,sp:String(x.sales_person_id||''),no:x.no,d:x.date,num:byId[String(x.client_id)]||'',cn:x.client_business_name||'',it:it.map(([p,q,u,nn,tx])=>[p,-q,u,-nn,-tx]),t:-f(x.summary_total),r:label});n++}return n}
+    push(ym(x.date),'inv',{id:(label==='إشعار دائن'?'dfc':'dfr')+x.id,sp:String(x.sales_person_id||''),no:x.no,d:x.date,num:byId[String(x.client_id)]||'',cn:x.client_business_name||'',it:it.map(([p,q,u,nn,tx,pid])=>[p,-q,u,-nn,-tx,pid]),t:-f(x.summary_total),r:label});n++}return n}
 N.cn=await returns('/credit_notes.json','CreditNote','إشعار دائن');
 N.rr=await returns('/refund_receipts.json','RefundReceipt','فاتورة مرتجعة');
 // السندات (التحصيل) — مربوطة بحساب العميل في شجرة الحسابات
@@ -40,8 +40,9 @@ let np=0,nNo=0;for(const i of incs){if(!i.date||i.date<FROM||i.status!=='issued'
   push(ym(i.date),'pay',{id:String(i.id),d:i.date,num,amt:f(i.amount),by:i.category||'',no:i.expense_number||'',at:Date.parse(String(i.modified||i.created||i.date).replace(' ','T'))||Date.parse(i.date)});np++}
 N.pay=np;N.payNoClient=nNo;if(jaNew)await jaRef.set({m:JA});
 // المخزون
+const PNAME={};
 let st={};try{(await all('/stores.json','Store')).forEach(s=>{st[String(s.id)]=s.name})}catch(e){errs.push('stores:'+e.message)}
-let prod=[];try{prod=(await all('/products.json','Product')).filter(p=>p.deactivate!=='1'&&p.type!=='2').map(p=>{const s={};(Array.isArray(p.ProductStock)?p.ProductStock:Object.values(p.ProductStock||{})).forEach(x=>{if(f(x.balance))s[String(x.store_id)]=f(x.balance)});return{n:p.name,code:p.product_code||'',bal:f(p.stock_balance),s,track:p.track_stock==='1'}})}catch(e){errs.push('products:'+e.message)}
+let prod=[];try{const PR=await all('/products.json','Product');PR.forEach(p=>{if(p.id&&p.name)PNAME[String(p.id)]=String(p.name).trim()});prod=PR.filter(p=>p.deactivate!=='1'&&p.type!=='2').map(p=>{const s={};(Array.isArray(p.ProductStock)?p.ProductStock:Object.values(p.ProductStock||{})).forEach(x=>{if(f(x.balance))s[String(x.store_id)]=f(x.balance)});return{n:p.name,code:p.product_code||'',bal:f(p.stock_balance),s,track:p.track_stock==='1'}})}catch(e){errs.push('products:'+e.message)}
 N.prod=prod.length;
 // رصيد كل عميل في دفترة (حساب العميل في شجرة الحسابات) لضبط كشف الحساب
 const BAL={},JAC={};if(!QUICK)try{const ja=await all('/journal_accounts.json','JournalAccount');const JK={};ja.forEach(a=>{Object.keys(a).forEach(k=>{if(/open|start/i.test(k)&&f(a[k]))JK[k]=(JK[k]||0)+1});N.jaOpen=JK;const num=a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)];if(num)JAC[String(a.id)]=num;if(num)BAL[num]=(BAL[num]||0)+f(a.total_debit)-f(a.total_credit)})}catch(e){errs.push('balances:'+e.message)}
@@ -77,11 +78,13 @@ if(!QUICK)try{const D={};const nz=s=>String(s||'').replace(/[إأآا]/g,'ا').r
 const STAFF={};
 // سطور المبيعات بنفس شكل التطبيق
 const normP=s=>String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();
-const lines={};
+const lines={},PMAP={};
 Object.entries(docs).forEach(([m,x])=>{x.inv.forEach(v=>{const inv=(v.r?v.r+' #':'فاتورة #')+v.no;const c=v.num||normP(v.cn);const seen={};
   sum[c]=(sum[c]||0)+v.t;if(!first[c]||v.d<first[c])first[c]=v.d;
-  v.it.forEach(([name,q,u,n,tx],i)=>{const t=R2(n+tx);const base=[inv,normP(name),u,q,t].join('|');seen[base]=(seen[base]||0)+1;
-    (lines[m]=lines[m]||[]).push({id:v.id+'_'+i,k:base+'#'+seen[base],inv,d:v.d,c,cn:v.cn||(C[c]||{}).n||'',p:normP(name),pn:name,q,u,n:R2(n),tx:R2(tx),r:v.r?1:0,src:'daftra',sp:v.sp&&v.sp!=='0'?v.sp:''})})});
+  v.it.forEach(([name,q,u,n,tx,pid],i)=>{const t=R2(n+tx);const base=[inv,normP(name),u,q,t].join('|');seen[base]=(seen[base]||0)+1;
+    // اسم الصنف الموحد من دفترة (اسم السطر في الفاتورة ممكن يتكتب بأشكال مختلفة)
+    const cn=(pid&&PNAME[pid])||name;if(normP(cn)!==normP(name))PMAP[normP(name)]=normP(cn);
+    (lines[m]=lines[m]||[]).push({id:v.id+'_'+i,k:base+'#'+seen[base],inv,d:v.d,c,cn:v.cn||(C[c]||{}).n||'',p:normP(cn),pn:cn,q,u,n:R2(n),tx:R2(tx),r:v.r?1:0,src:'daftra',sp:v.sp&&v.sp!=='0'?v.sp:''})})});
   x.pay.forEach(p=>{sum[p.num]=(sum[p.num]||0)-p.amt;if(!first[p.num]||p.d<first[p.num])first[p.num]=p.d})});
 const bal={};let nb=0;if(false)Object.entries(BAL).forEach(([num,b])=>{const diff=R2(b-(sum[num]||0));if(Math.abs(diff)<0.01)return;nb++;
   const d0=first[num]?new Date(Date.parse(first[num])-864e5).toISOString().slice(0,10):'2026-01-01';
@@ -101,6 +104,6 @@ if(!QUICK&&N.bal&&LIVE){Object.entries(JE).forEach(([m,v])=>ops.push(['ev/daftra
 {const cs=(await db.doc('app/customers').get()).data();const have=(cs&&cs.m)||{};const add={};
   Object.values(lines).flat().forEach(l=>{if(/^\d+$/.test(l.c)&&!have[l.c]&&!add['m.'+l.c]&&!/عينات/.test(l.cn))add['m.'+l.c]={n:l.cn,cx:'',reg:'',nw:1,src:'daftra',at:Date.now()}});
   N.newCust=Object.keys(add).length;if(N.newCust&&LIVE&&cs)await db.doc('app/customers').update(add)}
-ops.push(['app/dftr_cli',{m:C}],['app/dftr_prod',{list:prod,stores:st}],['app/dftr_meta',{at:Date.now(),from:QUICK?(meta.from||FROM):FROM,months:QUICK?[...new Set((meta.months||[]).concat(months))].sort():months,jmonths:QUICK?(meta.jmonths||[]):Object.keys(JE).sort(),n:QUICK?Object.assign({},meta.n||{},{newCust:N.newCust}):N,err:errs,staff:STAFF,quick:QUICK}]);
+ops.push(['app/dftr_cli',{m:C}],['app/dftr_prod',{list:prod,stores:st,pmap:PMAP}],['app/dftr_meta',{at:Date.now(),from:QUICK?(meta.from||FROM):FROM,months:QUICK?[...new Set((meta.months||[]).concat(months))].sort():months,jmonths:QUICK?(meta.jmonths||[]):Object.keys(JE).sort(),n:QUICK?Object.assign({},meta.n||{},{newCust:N.newCust}):N,err:errs,staff:STAFF,quick:QUICK}]);
 for(let i=0;i<ops.length;i+=400){const B=db.batch();ops.slice(i,i+400).forEach(([p,v])=>B.set(db.doc(p),v));await B.commit()}
 console.log('ok',JSON.stringify(N),'months',months.length,'errors',errs.length?errs.join(' | '):'none');
