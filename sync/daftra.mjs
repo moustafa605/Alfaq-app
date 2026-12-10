@@ -47,7 +47,7 @@ N.prod=prod.length;
 const BAL={},JAC={};if(!QUICK)try{const ja=await all('/journal_accounts.json','JournalAccount');const JK={};ja.forEach(a=>{Object.keys(a).forEach(k=>{if(/open|start/i.test(k)&&f(a[k]))JK[k]=(JK[k]||0)+1});N.jaOpen=JK;const num=a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)];if(num)JAC[String(a.id)]=num;if(num)BAL[num]=(BAL[num]||0)+f(a.total_debit)-f(a.total_credit)})}catch(e){errs.push('balances:'+e.message)}
 N.bal=Object.keys(BAL).length;
 // فحص تلقائي: مجموع أصناف كل فاتورة لازم يساوي إجماليها في دفترة
-const CHK={inv:0,bad:[]};Object.values(docs).forEach(x=>x.inv.forEach(v=>{CHK.inv++;const s2=R2(v.it.reduce((a,[p,q,u,n,tx])=>a+n+tx,0));if(Math.abs(s2-v.t)>0.05){CHK.bad.push((v.r?v.r+' ':'')+v.no+' ('+s2+' ≠ '+v.t+')');if(v.t>0||v.t===0)v.it.push(['خصم على إجمالي الفاتورة',0,0,R2(v.t-s2),0])}}));CHK.fixed=CHK.bad.length;CHK.bad=CHK.bad.slice(0,30);CHK.payNoClient=nNo;N.chk=CHK;
+const CHK={inv:0,bad:[]};Object.values(docs).forEach(x=>x.inv.forEach(v=>{CHK.inv++;const s2=R2(v.it.reduce((a,[p,q,u,n,tx])=>a+n+tx,0));if(Math.abs(s2-v.t)>0.05){CHK.bad.push((v.r?v.r+' ':'')+v.no+' ('+s2+' ≠ '+v.t+')');v.it.push(['خصم على إجمالي الفاتورة',0,0,R2(v.t-s2),0])}}));CHK.fixed=CHK.bad.length;CHK.bad=CHK.bad.slice(0,30);CHK.payNoClient=nNo;N.chk=CHK;
 // قيود دفترة على حسابات العملاء (أرصدة افتتاحية، تسويات، سداد بقيد...) بتواريخها الحقيقية
 const JE={},JT={},JALL={};let jEmpty=0,jFetched=0,jaLook=0,jaHit=0;const OPJ={n:0,et:{},tr:0,hit:0,num:[]};if(!QUICK&&N.bal)try{const js=await all('/journals.json','Journal');N.jr=js.length;
   for(const j of js){if(j.draft==='1')continue;const et=String(j.entity_type||''),eid=String(j.entity_id||'');
