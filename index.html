@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796858404';
+const APP_VER='1796893453';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1473,6 +1473,7 @@ function parseDfStmt(rows){const T=v=>String(v==null?'':v).trim(),N=v=>typeof v=
     if(a&&!/^\d+$/.test(a)&&!['الرصيد قبل','المجموع','رقم'].includes(a)&&T(r[6])===''&&T(r[8])===''){cur={name:a.replace(/\s+\d{6,}$/,''),before:0,obs:[],invs:[],end:null,first:''};B.push(cur);return}
     if(!cur)return;if(a==='الرصيد قبل'){cur.before=R2(N(r[8])-N(r[9]));return}if(a==='المجموع'){cur.end=R2(N(r[8])-N(r[9]));return}
     if(!/^\d+$/.test(a))return;const d=dd(r[3]),ds=T(r[5]).split('\n')[0];if(d&&(!cur.first||d<cur.first))cur.first=d;
+    (cur.rows=cur.rows||[]).push({d,ds,amt:R2(N(r[6])-N(r[7]))});
     if(/الرصيد الافتتاحي|أرصدة افتتاحية|رصيد افتتاحي/.test(ds)){const m=ds.match(/#\s*(\d+)/);cur.obs.push({d,amt:R2(N(r[6])-N(r[7])),num:m?m[1]:''})}
     else{const m=ds.match(/^(فاتورة مرتجعة|فاتورة|إشعار دائن)\s*#\s*(\d+)/);if(m)cur.invs.push(invKey(m[1]+' '+m[2]))}});
   return B.filter(b=>b.end!=null)}
@@ -1495,6 +1496,22 @@ function obImport(box){const dt=h('input',{type:'date',value:'2026-01-08'}),file
           const old=cur.filter(e=>!evs.some(v=>v.id===e.id)).map(e=>Object.assign({},e,{del:true}));
           saveEvBatch(old.concat(evs));render();toast('تم تسجيل الأرصدة الافتتاحية لـ '+evs.length+' عميل ✓')}},'تسجيل الأرصدة الافتتاحية'))
     }catch(e){out.textContent='';out.append(h('div',{class:'sample',style:'color:var(--bad)'},'تعذر قراءة الملف: '+e.message))}})}
+/* فرق كشف دفترة عن كشف التطبيق لعميل: مستند مستند */
+function stmtDiff(c,b,AI){const key=ds=>{let m=ds.match(/^فاتورة مرتجعة\s*#\s*(\d+)/);if(m)return'R'+(+m[1]);m=ds.match(/^إشعار دائن\s*#\s*(\d+)/);if(m)return'C'+(+m[1]);m=ds.match(/^فاتورة\s*#\s*(\d+)/);if(m)return'I'+(+m[1]);
+    m=ds.match(/^سندات القبض\s*#\s*(\d+)/);if(m)return'P'+(+m[1]);return''};
+  const lab=k=>({I:'فاتورة #',R:'مرتجع #',C:'إشعار دائن #',P:'سند قبض #'})[k[0]]+k.slice(1);
+  const D={},DO=[];(b.rows||[]).forEach(r=>{const k=key(r.ds);if(k)D[k]=R2((D[k]||0)+r.amt);else DO.push({amt:r.amt,t:r.ds.replace(/\s+/g,' ').slice(0,40),d:r.d})});
+  const A={},AO=[];const LSof=(S.customers[c]||{}).ls||S.settings.ledgerStart||'';
+  Object.values(AI).filter(o=>o.c===c).forEach(o=>{A[invKey(o.inv)]=R2((A[invKey(o.inv)]||0)+o.t)});
+  Object.values(S.ev||{}).filter(e=>!e.del&&e.c===c).forEach(e=>{if(e.k==='pay'){const m=String(e.note||'').match(/سند قبض\s*(\d+)/);if(m){const k='P'+(+m[1]);A[k]=R2((A[k]||0)-e.amt)}else AO.push({amt:-e.amt,t:'تحصيل '+(e.note||''),d:e.d})}
+    else if(e.k==='disc')AO.push({amt:-e.amt,t:'خصم',d:e.d});else if(e.k==='open'||e.k==='adj')AO.push({amt:+e.amt,t:e.note||'تسوية',d:e.d})});
+  const out=[];new Set(Object.keys(D).concat(Object.keys(A))).forEach(k=>{const dv=D[k]||0,av=A[k]||0;if(Math.abs(dv-av)<=0.05)return;
+    let t=lab(k)+': ';if(!(k in A)){const o=AI[k];t+='في دفترة '+fmt2(dv)+' — '+(o?'متسجلة في التطبيق على عميل تاني: '+custName2(o.c):'مش موجودة في التطبيق')}
+    else if(!(k in D))t+='في التطبيق '+fmt2(av)+' — مش في كشف دفترة للعميل ده';else t+='دفترة '+fmt2(dv)+' • التطبيق '+fmt2(av);out.push({t,v:dv-av})});
+  const ao=AO.slice();DO.forEach(x=>{const i=ao.findIndex(y=>Math.abs(y.amt-x.amt)<=0.05);if(i>=0)ao.splice(i,1);else out.push({t:x.t+' ('+fmt2(x.amt)+' — '+x.d.split('-').reverse().join('/')+'): مش في التطبيق',v:x.amt})});
+  ao.forEach(y=>out.push({t:y.t+' ('+fmt2(y.amt)+'): في التطبيق بس',v:-y.amt}));
+  const LS=(S.customers[c]||{}).ls;if(LS)out.unshift({t:'⚠️ كشف العميل ده في التطبيق بيبدأ من '+LS.split('-').reverse().join('/')+' (أي حاجة قبلها مش محسوبة)',v:0});
+  return out}
 function obStmt(RW,out,cur){const B=parseDfStmt(RW);if(!B.length)throw new Error('مش قادر أقرا كشف الحساب');
   const AI=appInvs(),byName={};Object.entries(S.customers).forEach(([c,v])=>{byName[nmCust(v.n)]=c;(v.al||[]).forEach(a=>{byName[nmCust(a)]=byName[nmCust(a)]||c})});
   const find=b=>{for(const o of b.obs){const k=String(o.num).padStart(6,'0');if(o.num&&S.customers[k])return k}
@@ -1504,13 +1521,14 @@ function obStmt(RW,out,cur){const B=parseDfStmt(RW);if(!B.length)throw new Error
   B.forEach(b=>{const c=find(b);if(!c){if(Math.abs(b.end)>0.5||b.obs.length)no.push(b.name);return}nm++;let add=0;
     if(Math.abs(b.before)>0.004){const d=new Date((b.first||'2025-12-10')+'T12:00:00');d.setDate(d.getDate()-1);evs.push({id:'ob_'+safeId(c)+'_b',k:b.before>0?'open':'adj',c,amt:b.before,d:ymd(d),note:'رصيد سابق (دفترة)',src:'ob'});add+=b.before}
     b.obs.forEach((o,i)=>{if(Math.abs(o.amt)<0.004)return;evs.push({id:'ob_'+safeId(c)+(i?'_'+i:''),k:o.amt>0?'open':'adj',c,amt:o.amt,d:o.d||'2026-01-01',note:'رصيد افتتاحي (دفترة)',src:'ob'});add+=o.amt});
-    const mine=R2(((LG[c]||{}).bal||0)-(oldOb[c]||0)+add);if(Math.abs(mine-b.end)>1)chk.push({c,n:custName2(c),app:mine,df:b.end})});
+    const mine=R2(((LG[c]||{}).bal||0)-(oldOb[c]||0)+add);if(Math.abs(mine-b.end)>1)chk.push({c,n:custName2(c),app:mine,df:b.end,b})});
   const tot=evs.reduce((a,e)=>a+e.amt,0);out.textContent='';
   out.append(h('div',{class:'calc'},h('div',{},h('span',{},'عملاء في كشف دفترة'),h('span',{},B.length)),h('div',{},h('span',{},'اتعرفت عليهم'),h('span',{},nm)),
       h('div',{},h('span',{},'عملاء ليهم رصيد افتتاحي'),h('span',{},new Set(evs.map(e=>e.c)).size)),h('div',{class:'t'},h('span',{},'إجمالي الأرصدة الافتتاحية'),h('span',{},fmt(tot)))),
     no.length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ مش لاقي '+no.length+' عميل في التطبيق: '+no.slice(0,15).join('، ')):null,
     h('div',{class:'note',style:'color:'+(chk.length?'var(--warn)':'#2e7d32')},chk.length?'🔍 بعد التسجيل: '+(nm-chk.length)+' عميل رصيدهم هيطابق دفترة، و'+chk.length+' عميل لسه مختلفين (تحت):':'✓ بعد التسجيل رصيد كل العملاء ('+nm+') هيطابق دفترة بالظبط.'),
-    chk.length?h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['العميل','التطبيق','دفترة','الفرق'].map(t=>h('th',{},t)))),h('tbody',{},chk.sort((a,b)=>Math.abs(b.df-b.app)-Math.abs(a.df-a.app)).slice(0,60).map(x=>h('tr',{},h('td',{},x.n),h('td',{class:'n'},fmt2(x.app)),h('td',{class:'n'},fmt2(x.df)),h('td',{class:'n'},fmt2(x.df-x.app))))))):null,
+    chk.length?h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['العميل','التطبيق','دفترة','الفرق'].map(t=>h('th',{},t)))),h('tbody',{},chk.sort((a,b)=>Math.abs(b.df-b.app)-Math.abs(a.df-a.app)).map(x=>h('tr',{},h('td',{},h('details',{},h('summary',{style:'cursor:pointer'},x.n),h('div',{class:'note',style:'font-size:12px'},(()=>{const L=stmtDiff(x.c,x.b,AI);return L.length?L.map(y=>h('div',{},'• '+y.t)):'الفرق في التقريب بس'})()))),h('td',{class:'n'},fmt2(x.app)),h('td',{class:'n'},fmt2(x.df)),h('td',{class:'n'},fmt2(x.df-x.app))))))):null,
+    chk.length?h('div',{class:'note'},'دوس على اسم أي عميل يطلعلك المستندات المختلفة بالظبط.'):null,
     h('button',{class:'btn pri',style:'width:100%',onclick:()=>{const old=cur.filter(e=>!evs.some(v=>v.id===e.id)).map(e=>Object.assign({},e,{del:true}));
       saveEvBatch(old.concat(evs));S.settings.obChk={at:today(),n:nm,bad:chk.length};saveSettings();render();toast('تم تسجيل الأرصدة الافتتاحية لـ '+new Set(evs.map(e=>e.c)).size+' عميل ✓')}},'تسجيل الأرصدة الافتتاحية'))}
 function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border:2px solid #2e7d32'});el.append(box);
