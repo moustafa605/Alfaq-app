@@ -219,7 +219,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796910785';
+const APP_VER='1796911166';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -581,7 +581,8 @@ function remPage(d0){const body=h('div');let close;
     const i=dueInfo(d),tp=tpls(),msg=buildMsg(d,tp[(d.sent||0)%tp.length]);
     body.append(h('div',{class:'teamcard'},h('b',{style:'font-size:17px'},(ROLES[roleOf(d)]||{}).ic+' '+d.name),h('div',{},[d.specialty,custName2(d.cust)||d.complex].filter(Boolean).join(' • ')),
       h('div',{},d.phone?'📱 '+d.phone:'⚠️ لا يوجد رقم واتساب — أضفه من Accounts'),
-      h('div',{class:'btns'},d.phone?h('a',{class:'btn pri',href:waLink(d,msg),target:'_blank',rel:'noopener'},'💬 فتح واتساب'):'',h('button',{class:'btn ok',onclick:()=>{mut(d.id,z=>{z.last=today();z.sent=(z.sent||0)+1;delete z.snz});toast('تم تسجيل التواصل اليوم ✓');setTimeout(draw,50)}},'✓ تم التواصل اليوم'))));
+      h('div',{class:'btns'},d.phone?h('a',{class:'btn pri',href:waLink(d,msg),target:'_blank',rel:'noopener'},'💬 فتح واتساب'):'',h('button',{class:'btn ok',onclick:()=>{mut(d.id,z=>{z.last=today();z.sent=(z.sent||0)+1;delete z.snz});toast('تم تسجيل التواصل اليوم ✓');setTimeout(draw,50)}},'✓ تم التواصل اليوم')),
+      h('button',{class:'btn',style:'width:100%;margin-top:8px',onclick:()=>docForm(d,null,()=>setTimeout(draw,50))},'✏️ تعديل / 🗑️ حذف جهة الاتصال')));
     // نبّهني
     const nt=h('input',{placeholder:'سبب التذكير (اختياري) — مثال: اسأله عن الطلبية'});
     body.append(h('div',{class:'card'},h('b',{},'⏰ نبّهني بخصوصه'),nt,h('div',{class:'mute',style:'margin:6px 0'},'متى؟'),
