@@ -174,7 +174,7 @@ html,body{max-width:100%;overflow-x:hidden}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796894645';
+const APP_VER='1796894653';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1531,11 +1531,11 @@ function obStmt(RW,out,cur){const B=parseDfStmt(RW);if(!B.length)throw new Error
   const tot=evs.reduce((a,e)=>a+e.amt,0);out.textContent='';
   out.append(h('div',{class:'calc'},h('div',{},h('span',{},'عملاء في كشف دفترة'),h('span',{},B.length)),h('div',{},h('span',{},'اتعرفت عليهم'),h('span',{},nm)),
       h('div',{},h('span',{},'عملاء ليهم رصيد افتتاحي'),h('span',{},new Set(evs.map(e=>e.c)).size)),h('div',{class:'t'},h('span',{},'إجمالي الأرصدة الافتتاحية'),h('span',{},fmt(tot)))),
-    no.length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ مش لاقي '+no.length+' عميل في التطبيق: '+no.slice(0,25).join('، ')):null,
+    no.length?h('div',{class:'note',style:'color:var(--warn)'},'⚠️ مش لاقي '+no.length+' عميل في التطبيق: '+no.slice(0,25).join('، ')):'',
     (obAgree+obDis)?h('div',{class:'note'},'رقم العميل اللي جنب الرصيد الافتتاحي طابق فواتيره في '+obAgree+' من '+(obAgree+obDis)+' عميل'+(obDis?' — والمختلفين اتربطوا بالفواتير مش بالرقم.':' ✓')):'',
     h('div',{class:'note',style:'color:'+(chk.length?'var(--warn)':'#2e7d32')},chk.length?'🔍 بعد التسجيل: '+(nm-chk.length)+' عميل رصيدهم هيطابق دفترة، و'+chk.length+' عميل لسه مختلفين (تحت):':'✓ بعد التسجيل رصيد كل العملاء ('+nm+') هيطابق دفترة بالظبط.'),
-    chk.length?h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['العميل','التطبيق','دفترة','الفرق'].map(t=>h('th',{},t)))),h('tbody',{},chk.sort((a,b)=>Math.abs(b.df-b.app)-Math.abs(a.df-a.app)).map(x=>h('tr',{},h('td',{},h('details',{},h('summary',{style:'cursor:pointer'},x.n),h('div',{class:'note',style:'font-size:12px'},(()=>{const L=stmtDiff(x.c,x.b,AI);return L.length?L.map(y=>h('div',{},'• '+y.t)):'الفرق في التقريب بس'})()))),h('td',{class:'n'},fmt2(x.app)),h('td',{class:'n'},fmt2(x.df)),h('td',{class:'n'},fmt2(x.df-x.app))))))):null,
-    chk.length?h('div',{class:'note'},'دوس على اسم أي عميل يطلعلك المستندات المختلفة بالظبط.'):null,
+    chk.length?h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['العميل','التطبيق','دفترة','الفرق'].map(t=>h('th',{},t)))),h('tbody',{},chk.sort((a,b)=>Math.abs(b.df-b.app)-Math.abs(a.df-a.app)).map(x=>h('tr',{},h('td',{},h('details',{},h('summary',{style:'cursor:pointer'},x.n),h('div',{class:'note',style:'font-size:12px'},(()=>{const L=stmtDiff(x.c,x.b,AI);return L.length?L.map(y=>h('div',{},'• '+y.t)):'الفرق في التقريب بس'})()))),h('td',{class:'n'},fmt2(x.app)),h('td',{class:'n'},fmt2(x.df)),h('td',{class:'n'},fmt2(x.df-x.app))))))):'',
+    chk.length?h('div',{class:'note'},'دوس على اسم أي عميل يطلعلك المستندات المختلفة بالظبط.'):'',
     h('button',{class:'btn pri',style:'width:100%',onclick:()=>{const old=cur.filter(e=>!evs.some(v=>v.id===e.id)).map(e=>Object.assign({},e,{del:true}));
       saveEvBatch(old.concat(evs));S.settings.obChk={at:today(),n:nm,bad:chk.length};saveSettings();render();toast('تم تسجيل الأرصدة الافتتاحية لـ '+new Set(evs.map(e=>e.c)).size+' عميل ✓')}},'تسجيل الأرصدة الافتتاحية'))}
 function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border:2px solid #2e7d32'});el.append(box);
