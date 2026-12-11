@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797022352';
+const APP_VER='1797022694';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1865,7 +1865,9 @@ async function dfStockPage(){const body=h('div');page('📦 مخزون الشر�
       const pc=(k,l)=>h('button',{class:'chip'+(cp.p===k?' on':''),onclick:()=>{cp.p=k;draw()}},l);
       const sh=x=>x.split('-').reverse().slice(0,2).join('/')+(x.slice(0,4)!==today().slice(0,4)?'/'+x.slice(2,4):'');const HD=['الصنف','إجمالي الشركة','استهلاك آخر 3 شهور','الاستهلاك من '+sh(CF)+' إلى '+sh(CT),'صرف شهري','يكفي','ينفد تقريبًا','القيمة (ر.س)'].concat(GL.map(g=>g.name),SHIP.length?['في الطريق']:[],NONE.length?['غير محدد']:[]);
       const ROW=p=>{const c=cv(p),u=unit(p);return[p.n,+p.bal||0,Math.round(c90(p).used||0),Math.round(c.used||0),Math.round(c.rate||0),moTxt(c.mo),outDate(c.mo),u&&p.bal>0?R2(u*p.bal):'—'].concat(GL.map(g=>qOf(p,g.keys)),SHIP.length?[qOf(p,SHIP)]:[],NONE.length?[qOf(p,NONE)]:[])};
-      curT={title:'مخزون الشركة'+(F?' — '+F[1]:''),sub:'رصيد دفترة • الاستهلاك من '+CF.split('-').reverse().join('/')+' إلى '+CT.split('-').reverse().join('/'),headers:HD,rows:L.map(ROW)};
+      const OK=F&&F[0]==='run'?all.filter(p=>!F[2](p)).sort((a,b)=>(cv(a).mo==null?1e9:cv(a).mo)-(cv(b).mo==null?1e9:cv(b).mo)):null;
+      curT={title:'مخزون الشركة'+(F?' — '+F[1]:''),sub:'رصيد دفترة • الاستهلاك من '+CF.split('-').reverse().join('/')+' إلى '+CT.split('-').reverse().join('/'),headers:HD,
+        rows:OK?{sections:[{title:'⏳ أصناف لا يكفي مخزونها 3 شهور ('+L.length+')',bg:'#fde4d0',c:'#9a3d00',rows:L.map(ROW)},{title:'✅ أصناف مخزونها كافٍ لأكثر من 3 شهور أو بدون حركة ('+OK.length+')',bg:'#dcf1e3',c:'#17643a',rows:OK.map(ROW)}]}:L.map(ROW)};
       tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في الشركة')),
           h('div',{class:'kpi'},h('div',{class:'v'},fmt(val)),h('div',{class:'l'},'قيمة المخزون بسعر الشراء (ر.س)'+(noC?' — '+noC+' صنف بدون تكلفة':'')))),
         h('div',{class:'card',style:'margin-top:8px;padding:10px;border:1.5px solid var(--pri)'},h('b',{style:'font-size:14px'},'📅 استهلاك فترة تحددها'),
@@ -1881,7 +1883,10 @@ async function dfStockPage(){const body=h('div');page('📦 مخزون الشر�
           h('tbody',{},L.map(p=>{const c=cv(p),u=unit(p);return h('tr',{},nm(p),h('td',{class:'n'},h('b',{style:p.bal<=0?'color:var(--bad)':''},fmt(p.bal))),
             h('td',{class:'n'},fmt(c90(p).used||0)),h('td',{class:'n'},fmt(c.used||0)),h('td',{class:'n mute'},c.rate?fmt(c.rate):'—'),
             h('td',{style:'font-weight:700;white-space:nowrap;direction:rtl;color:'+moCol(c.mo)},moTxt(c.mo)),h('td',{style:'white-space:nowrap;color:'+moCol(c.mo)},outDate(c.mo)),
-            h('td',{class:'n mute'},u&&p.bal>0?fmt(u*p.bal):'—'),GL.map(g=>cell(qOf(p,g.keys))),SHIP.length?cell(qOf(p,SHIP)):'',NONE.length?cell(qOf(p,NONE)):'')})))));return}
+            h('td',{class:'n mute'},u&&p.bal>0?fmt(u*p.bal):'—'),GL.map(g=>cell(qOf(p,g.keys))),SHIP.length?cell(qOf(p,SHIP)):'',NONE.length?cell(qOf(p,NONE)):'')})))));
+      if(OK){const sec=curT.rows.sections[1];tb.append(h('div',{style:'margin-top:16px;font-weight:800;padding:8px 12px;border-radius:10px;background:'+sec.bg+';color:'+sec.c},sec.title),
+        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},HD.map(x=>h('th',{},x)))),h('tbody',{},sec.rows.map(r=>h('tr',{},r.map((c,i)=>h('td',{class:typeof c==='number'?'n':'',style:i===5||i===6?'color:#2e7d32;font-weight:700;white-space:nowrap':''},typeof c==='number'?fmt(c):c))))))))}
+      return}
     const g=view==='ship'?{name:'🚚 بضاعة في الطريق',keys:SHIP}:G[view];if(!g){view='all';draw();return}
     const SS=st.filter(([k])=>g.keys.includes(k));L=L.map(p=>Object.assign({},p,{rq:qOf(p,g.keys)})).sort((a,b)=>b.rq-a.rq);const tot=L.reduce((a,p)=>a+p.rq,0);
     tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات — '+g.name)),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.rq<=0).length),h('div',{class:'l'},view==='ship'?'صنف غير موجود في الطريق':'صنف غير متوفر'))),
@@ -2376,9 +2381,11 @@ async function exportPdf(title,contentFn,sub){
   }catch(e){toast('تعذر إنشاء ملف PDF')}finally{box.remove()}
 }
 async function tableXlsx(title,sub,headers,rows){try{toast('جارٍ تجهيز ملف Excel...');await loadXlsx();const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
-  const ws=XLSX.utils.aoa_to_sheet([[title],[sub],[],headers].concat(rows));ws['!cols']=headers.map((x,i)=>({wch:i===0?32:Math.max(12,String(x).length+2)}));
+  const body=rows.sections?rows.sections.reduce((a,sec,i)=>a.concat(i?[[],[sec.title]]:[[sec.title]],[headers],sec.rows),[]):[headers].concat(rows);
+  const ws=XLSX.utils.aoa_to_sheet([[title],[sub],[]].concat(body));ws['!cols']=headers.map((x,i)=>({wch:i===0?32:Math.max(12,String(x).length+2)}));
   XLSX.utils.book_append_sheet(wb,ws,title.replace(/[\[\]:*?\/\\]/g,'').slice(0,31));await saveFile(title+' - '+today()+'.xlsx',new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})))}catch(e){toast('تعذر إنشاء ملف Excel')}}
-function tablePdf(title,sub,headers,rows){return exportPdf(title,()=>h('table',{},h('thead',{},h('tr',{},headers.map(x=>h('th',{},x)))),h('tbody',{},rows.map(r=>h('tr',{},r.map((c,i)=>h('td',{class:typeof c==='number'?'n':''},typeof c==='number'?fmt(c):c)))))),sub)}
+function tablePdf(title,sub,headers,rows){const T=(rs,col)=>h('table',{},h('thead',{},h('tr',{},headers.map(x=>h('th',{style:col?'background:'+col.bg+';color:'+col.c:''},x)))),h('tbody',{},rs.map(r=>h('tr',{},r.map((c,i)=>h('td',{class:typeof c==='number'?'n':''},typeof c==='number'?fmt(c):c))))));
+  return exportPdf(title,()=>rows.sections?h('div',{},rows.sections.map((sec,i)=>h('div',{style:i?'margin-top:22px':''},h('div',{style:'font-weight:800;font-size:16px;padding:8px 12px;border-radius:8px;margin-bottom:6px;background:'+sec.bg+';color:'+sec.c},sec.title),T(sec.rows,sec)))):T(rows),sub)}
 function exportBar(onX,onP,tsv){
   return h('div',{class:'expbar'},h('button',{class:'btn',onclick:onX},'⬇️ Excel'),h('button',{class:'btn',onclick:onP},'⬇️ PDF'),
     tsv&&h('button',{class:'btn',onclick:async()=>{try{await navigator.clipboard.writeText(tsv());toast('تم النسخ')}catch(e){toast('النسخ غير متاح')}}},'نسخ'));
