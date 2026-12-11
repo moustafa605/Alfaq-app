@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797030761';
+const APP_VER='1797031569';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2422,7 +2422,7 @@ async function mgmtPdf(mo){const F=mo+'-01',T=mEnd(mo),CR=corrInfo().ids,LG=ledg
   xs.forEach(x=>{const r=custReg(x.c)||'';(R[r]||R['']).c+=paidIn(x.c,F,T)});
   const sum=k=>RG.reduce((a,r)=>a+(R[r][k]||0),0);const tot=xs.reduce((a,x)=>a+Math.max(0,x.bal),0),od=xs.reduce((a,x)=>a+x.odAmt,0);
   const BD=ageBands(collCfg().terms),bk=BD.map((_,i)=>xs.reduce((a,x)=>a+(x.ag?x.ag[i]:0),0));
-  const OV=xs.filter(x=>{const l=clOf(x.c);return l!=null&&x.bal>l+0.5}),ST=stoppedCusts(xs,60);
+  const OV=xs.filter(x=>{const l=clOf(x.c);return l!=null&&x.bal>l+0.5}),ST=stoppedCusts(xs,90);
   let stk=null;try{if(canCoStock()){const d=await dfGet('dftr_prod');if(d){const PM=prodMap(),C=stockCover(d.list);let val=0,out=0;const run=[];
     (d.list||[]).forEach(p=>{if(p.track===false||pHid().has(normP(p.n)))return;const x=PM[normP(p.n)];if(p.bal>0&&x)val+=curCost(x)*p.bal;if(p.bal<=0)out++});
     Object.entries(C).forEach(([k,c])=>{if(c.rate>0&&c.mo<3)run.push({n:(PM[k]||{}).n||k,bal:c.bal,mo:c.mo})});stk={val,out,run:run.sort((a,b)=>a.mo-b.mo)}}}}catch(e){}
@@ -2435,7 +2435,7 @@ async function mgmtPdf(mo){const F=mo+'-01',T=mEnd(mo),CR=corrInfo().ids,LG=ledg
   await exportPdf('تقرير الإدارة — '+mlabel(mo),()=>h('div',{},
     H('1) المبيعات والتحصيل'),KP([[fmt(sum('sT')+sum('rtT')),'صافي المبيعات بعد الضريبة'],[fmt(sum('s')+sum('rt')),'صافي قبل الضريبة'],[fmt(sum('c')),'المحصَّل في الشهر'],[sum('sT')+sum('rtT')?Math.round(sum('c')/(sum('sT')+sum('rtT'))*100)+'%':'—','التحصيل ÷ المبيعات']]),
     tb(['المنطقة','صافي بعد الضريبة','صافي قبل الضريبة','فواتير','مرتجعات','التحصيل'],regRows,['الإجمالي',sum('sT')+sum('rtT'),sum('s')+sum('rt'),regRows.reduce((a,r)=>a+r[3],0),Math.abs(sum('rtT')),sum('c')]),
-    H('2) المديونية (حتى اليوم)'),KP([[fmt(tot),'إجمالي المديونية'],[fmt(od)+' ('+pct(od,tot)+')','المتأخر'],[OV.length+'','عميل متجاوز حد الائتمان'],[ST.length+' • '+fmt(ST.reduce((a,x)=>a+x.bal,0)),'متوقفون عن الشراء وعليهم رصيد']]),
+    H('2) المديونية (حتى اليوم)'),KP([[fmt(tot),'إجمالي المديونية'],[fmt(od)+' ('+pct(od,tot)+')','المتأخر'],[OV.length+'','عميل متجاوز حد الائتمان'],[fmt(ST.reduce((a,x)=>a+x.bal,0)),'مستحق على '+ST.length+' عميل متوقف عن الشراء (+90 يوم)']]),
     tb(['عمر الدين','المبلغ','النسبة'],BD.map((b,i)=>[b.l,bk[i],pct(bk[i],tot)]).filter(r=>r[1]>0.5)),
     H('3) أكبر 10 مدينين'),tb(['العميل','الرصيد','المتأخر','الحالة'],topD),
     ST.length?h('div',{},H('4) متوقفون عن الشراء وعليهم رصيد'),tb(['العميل','الرصيد','آخر فاتورة'],ST.slice(0,12).map(x=>[x.name,x.bal,x.lastInv?x.lastInv.split('-').reverse().join('/'):'—']))):'',
@@ -2941,14 +2941,14 @@ function stoppedCusts(xs,days){const lastD={};S.lines.forEach(l=>{if(!isSample(l
   const d0=new Date();d0.setDate(d0.getDate()-days);const F=ymd(d0);
   return xs.filter(x=>x.bal>100&&(!lastD[x.c]||lastD[x.c]<F)).map(x=>Object.assign({},x,{lastInv:lastD[x.c]||''})).sort((a,b)=>b.bal-a.bal)}
 function riskSections(el,xs){
-  const ST=stoppedCusts(xs,60),OV=xs.filter(x=>{const l=clOf(x.c);return l!=null&&x.bal>l+0.5}).sort((a,b)=>(b.bal-clOf(b.c))-(a.bal-clOf(a.c))),BR=clBreaches(xs);
+  const ST=stoppedCusts(xs,90),OV=xs.filter(x=>{const l=clOf(x.c);return l!=null&&x.bal>l+0.5}).sort((a,b)=>(b.bal-clOf(b.c))-(a.bal-clOf(a.c))),BR=clBreaches(xs);
   if(BR.length){el.append(h('h3',{},'🚨 فواتير صدرت لعميل متجاوز حد الائتمان ('+BR.length+')'));
     BR.forEach(b=>el.append(h('div',{class:'card'},h('div',{class:'row',style:'gap:8px'},h('b',{class:'grow',style:'cursor:pointer',onclick:()=>openStmt(b.c)},b.name),h('span',{class:'mute'},b.d.split('-').reverse().join('/'))),
       h('div',{class:'mute',style:'font-size:12.5px'},'فاتورة '+String(b.inv).replace(/^.*#/,'#')+' بـ '+fmt(b.amt)+' — رصيده قبلها '+fmt(b.before)+' والحد '+fmt(b.lim)),
       isAdmin()?h('div',{class:'btns'},h('button',{class:'chip',onclick:()=>{S.settings.clAck=Object.assign({},S.settings.clAck||{},{[b.key]:1});saveSettings();render()}},'✓ تم الاطلاع')):'')))}
   if(OV.length){el.append(h('h3',{},'💳 عملاء متجاوزين حد الائتمان ('+OV.length+')'));
     OV.slice(0,15).forEach(x=>{const l=clOf(x.c);el.append(h('div',{class:'custrow',onclick:()=>openStmt(x.c)},h('div',{class:'grow'},h('b',{},x.name),h('div',{class:'mute'},'الرصيد '+fmt(x.bal)+' • الحد '+fmt(l))),h('b',{style:'color:var(--bad)'},'+'+fmt(x.bal-l))))})}
-  if(ST.length){el.append(h('h3',{},'🛑 عملاء توقفوا عن الشراء وعليهم رصيد ('+ST.length+' • '+fmt(ST.reduce((a,x)=>a+x.bal,0))+')'),h('div',{class:'note'},'لا فواتير منذ أكثر من 60 يومًا. العميل الذي يتوقف عن الشراء غالبًا يتوقف عن السداد — الأولوية للتحصيل منهم.'));
+  if(ST.length){el.append(h('h3',{},'🛑 عملاء توقفوا عن الشراء وعليهم رصيد'),h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},ST.length),h('div',{class:'l'},'عميل')),h('div',{class:'kpi'},h('div',{class:'v neg'},fmt(ST.reduce((a,x)=>a+x.bal,0))),h('div',{class:'l'},'إجمالي المستحق عليهم (ر.س)'))),h('div',{class:'note'},'لا فواتير منذ أكثر من 90 يومًا. العميل الذي يتوقف عن الشراء غالبًا يتوقف عن السداد — الأولوية للتحصيل منهم.'));
     ST.slice(0,20).forEach(x=>el.append(h('div',{class:'custrow',onclick:()=>openStmt(x.c)},h('div',{class:'grow'},h('b',{},x.name),h('div',{class:'mute'},'آخر فاتورة: '+(x.lastInv?x.lastInv.split('-').reverse().join('/'):'قبل بداية السنة'))),h('b',{},fmt(x.bal)))))}}
 function collOverview(el,LG){
   const xs=Object.values(LG).filter(x=>!/عينات/.test(x.name)&&inScope(x.c));
