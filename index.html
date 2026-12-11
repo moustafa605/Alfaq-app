@@ -219,7 +219,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797017683';
+const APP_VER='1797017958';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1750,7 +1750,7 @@ let _dfBusy=false;
 async function dfEnsure(){if(_dfBusy||!S.settings.dfLive)return;const L=S.lines.filter(l=>l.src==='daftra');const key=L.length+'|'+((S.dftr||{}).at||0);if(!L.length||ui._dfE===key)return;ui._dfE=key;_dfBusy=true;
   try{let ch=false,chP=false;
     const cli=(await dfGet('dftr_cli')||{}).m||{};
-    const seenP=new Set(S.products.map(x=>x.k));L.forEach(l=>{if(!seenP.has(l.p)&&!isSample(l)&&!/^خصم على إجمالي الفاتورة/.test(l.pn||'')){seenP.add(l.p);S.products.push({k:l.p,n:l.pn,vat:l.tx!==0,costs:[]});chP=true}});
+    const seenP=new Set(S.products.map(x=>x.k).concat([...pHid()]));L.forEach(l=>{if(!seenP.has(l.p)&&!isSample(l)&&!/^خصم على إجمالي الفاتورة/.test(l.pn||'')){seenP.add(l.p);S.products.push({k:l.p,n:l.pn,vat:l.tx!==0,costs:[]});chP=true}});
     L.forEach(l=>{if(S.customers[l.c])return;const rg=dfSugReg(cli[l.c]);S.customers[l.c]=isSample(l)?{n:l.cn,regs:guessSampleRegs(l.cn)}:rg?{n:l.cn,cx:'',reg:rg}:{n:l.cn,cx:'',reg:'',nw:1};ch=true});
     if(chP)saveProducts();if(ch)saveCust();
     const mig=(await dfGet('dftr_mig')||{}).m||{};if(Object.keys(mig).length){const byK={},first={};L.forEach(l=>{const k=looseK(l);(byK[k]=byK[k]||[]).push(l);if(!first[k])first[k]=l.id});
@@ -1821,7 +1821,7 @@ async function dfStockPage(){const body=h('div');page('📦 مخزون الشر�
   const st=Object.entries(d.stores||{});
   const map=()=>{const m={},sv=(S.settings||{}).stReg||{};st.forEach(([k,n])=>{m[k]=(sv[k]===undefined||sv[k]==='')?stGuess(n):stNorm(sv[k])});return m};
   let view='all',q='';const top=h('div'),tb=h('div');
-  const P=()=>{const L=(d.list||[]).filter(p=>p.track!==false);const cnt={};L.forEach(p=>{cnt[p.n]=(cnt[p.n]||0)+1});
+  const P=()=>{const HD=pHid();const L=(d.list||[]).filter(p=>p.track!==false&&!HD.has(normP(p.n)));const cnt={};L.forEach(p=>{cnt[p.n]=(cnt[p.n]||0)+1});
     const seen={};return L.map(p=>{if(cnt[p.n]<2)return p;seen[p.n]=(seen[p.n]||0)+1;return Object.assign({},p,{n:p.n+' ('+(p.code?'كود '+p.code:'نوع '+seen[p.n])+')'})})};
   const qOf=(p,keys)=>keys.reduce((a,k)=>a+(p.s?+(p.s[k]||0):0),0);
   const cell=v=>h('td',{class:'n',style:v<=0?'color:var(--bad)':''},v?fmt(v):'—');
@@ -1840,10 +1840,11 @@ async function dfStockPage(){const body=h('div');page('📦 مخزون الشر�
     if(view==='wh'){L.sort((a,b)=>b.bal-a.bal);
       tb.append(h('div',{class:'note'},'رصيد كل صنف في كل مستودع كما هو في دفترة.'),h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),st.map(([k,n])=>h('th',{},n)),h('th',{},'الإجمالي'))),
         h('tbody',{},L.map(p=>h('tr',{},h('td',{},p.n),st.map(([k])=>cell(p.s?+(p.s[k]||0):0)),h('td',{class:'n'},h('b',{},fmt(p.bal)))))))));return}
+    const nm=p=>h('td',{style:'cursor:pointer',onclick:()=>{const cl=sheet(h('div',{},h('h2',{},p.n),h('div',{class:'note'},'حذف الصنف يخفيه من المخزون وقائمة الأصناف وأصناف الدكاترة في كل الحسابات، ولا يعود مع مزامنة دفترة. المبيعات القديمة تبقى في التقارير، ويمكن استعادته من صفحة الأصناف.'),h('div',{class:'btns'},twoStep('🗑️ حذف الصنف من كل الحسابات',()=>{cl();const base=String(p.n).replace(/ \((كود|نوع) [^)]*\)$/,'');prodHide(normP(base),base);draw()},'bad'))))}},p.n);
     if(view==='all'){L.sort((a,b)=>b.bal-a.bal);const tot=L.reduce((a,p)=>a+(+p.bal||0),0);
-      tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في الشركة')),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.bal<=0).length),h('div',{class:'l'},'صنف نفد مخزونه'))),
+      tb.append(h('div',{class:'note'},'اضغط على اسم الصنف لحذفه (للأصناف المتوقفة).'),h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في الشركة')),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.bal<=0).length),h('div',{class:'l'},'صنف نفد مخزونه'))),
         h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'إجمالي الشركة'),GL.map(g=>h('th',{},g.name)),SHIP.length?h('th',{},'🚚 في الطريق'):'',NONE.length?h('th',{},'غير محدد'):'')),
-          h('tbody',{},L.map(p=>h('tr',{},h('td',{},p.n),h('td',{class:'n'},h('b',{style:p.bal<=0?'color:var(--bad)':''},fmt(p.bal))),GL.map(g=>cell(qOf(p,g.keys))),SHIP.length?cell(qOf(p,SHIP)):'',NONE.length?cell(qOf(p,NONE)):''))))));return}
+          h('tbody',{},L.map(p=>h('tr',{},nm(p),h('td',{class:'n'},h('b',{style:p.bal<=0?'color:var(--bad)':''},fmt(p.bal))),GL.map(g=>cell(qOf(p,g.keys))),SHIP.length?cell(qOf(p,SHIP)):'',NONE.length?cell(qOf(p,NONE)):''))))));return}
     const g=view==='ship'?{name:'🚚 بضاعة في الطريق',keys:SHIP}:G[view];if(!g){view='all';draw();return}
     const SS=st.filter(([k])=>g.keys.includes(k));L=L.map(p=>Object.assign({},p,{rq:qOf(p,g.keys)})).sort((a,b)=>b.rq-a.rq);const tot=L.reduce((a,p)=>a+p.rq,0);
     tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات — '+g.name)),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.rq<=0).length),h('div',{class:'l'},view==='ship'?'صنف غير موجود في الطريق':'صنف غير متوفر'))),
@@ -3053,10 +3054,15 @@ function secProd(el){
   el.append(h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>prodForm()},'+ صنف جديد')));
   if(!S.products.length)el.append(h('div',{class:'empty'},'تُضاف الأصناف تلقائيًا عند أول استيراد، أو يمكن إضافتها يدويًا.'));
   el.append(h('button',{class:'chip'+(ui.pord?' on':''),style:'margin:4px 0 8px',onclick:()=>{ui.pord=!ui.pord;render()}},ui.pord?'✓ انتهيت من الترتيب':'↕️ ترتيب الأصناف'),ui.pord?h('div',{class:'note'},'حرّك الصنف لأعلى أو لأسفل بالأسهم. يُطبَّق هذا الترتيب على قوائم الأصناف في التطبيق كله (الـStock، أصناف الطبيب...).'):'');
+  {const H=[...pHid()].filter(k=>!/\s/.test(k)||true);const names=[...new Set(H)];if(names.length&&isAdmin())el.append(h('details',{class:'note'},h('summary',{style:'cursor:pointer'},'🗑️ أصناف محذوفة ('+names.length+')'),...names.map(k=>h('div',{class:'row',style:'gap:8px;margin-top:4px'},h('span',{class:'grow'},k),h('button',{class:'chip',onclick:()=>prodUnhide(k)},'↩️ استعادة')))))}
   prodSorted().forEach(p=>{const c=curCost(p);el.append(h('div',{class:'card',onclick:()=>prodForm(p)},h('div',{class:'row',style:'gap:8px'},!ui.pord?'':h('div',{style:'display:flex;flex-direction:column;gap:2px;flex:none'},h('button',{class:'chip',style:'padding:2px 10px',onclick:e=>{e.stopPropagation();prodMove(p.k,-1)}},'▲'),h('button',{class:'chip',style:'padding:2px 10px',onclick:e=>{e.stopPropagation();prodMove(p.k,1)}},'▼')),
     h('div',{class:'grow'},h('b',{},p.n),h('div',{class:'mute'},p.vat?'عليه ضريبة 15%':'بدون ضريبة')),
     c==null?h('span',{class:'badge late'},'⚠️ بدون تكلفة'):h('b',{},fmt2(c)+' ر.س'))))});
 }
+/* حذف صنف من كل الحسابات: يتشال من الأصناف ويتخفى من المخزون ومايرجعش مع مزامنة دفترة */
+const pHid=()=>new Set((S.settings||{}).pHide||[]);
+function prodHide(k,name){const H=pHid();H.add(k);if(name)H.add(normP(name));S.settings.pHide=[...H];saveSettings();S.products=S.products.filter(x=>x.k!==k&&normP(x.n||'')!==normP(name||''));saveProducts();toast('تم حذف الصنف من كل الحسابات');render()}
+function prodUnhide(k){S.settings.pHide=[...pHid()].filter(x=>x!==k);saveSettings();if(window.dfEnsure)try{dfEnsure()}catch(e){}toast('تمت استعادة الصنف');render()}
 function prodForm(p){
   const isNew=!p;p=p||{k:'',n:'',vat:true,costs:[]};
   const costs=cl(p.costs||[]);
@@ -3078,7 +3084,7 @@ function prodForm(p){
       if(isNew){const k=normP(n);if(S.products.some(x=>x.k===k)){toast('الصنف موجود');return}S.products.push({k,n,vat:f.vat.checked,costs})}
       else Object.assign(p,{n,vat:f.vat.checked,costs});
       saveProducts();close();render();}},'حفظ'),
-      !isNew&&twoStep('حذف الصنف',()=>{S.products=S.products.filter(x=>x.k!==p.k);saveProducts();close();render()}))));
+      !isNew&&twoStep('🗑️ حذف الصنف من كل الحسابات',()=>{close();prodHide(p.k,p.n)}))));
 }
 function secReg(el){
   const rs=regions();
