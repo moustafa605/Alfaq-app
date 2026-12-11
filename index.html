@@ -219,7 +219,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797017322';
+const APP_VER='1797017683';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1809,34 +1809,47 @@ async function dfPayPage(){const body=h('div');let close;const draw=()=>{body.te
   close=page('💰 التحصيل من دفترة','سندات القبض المربوطة بحساب العميل',body);draw()}
 /* مخزون الشركة من دفترة: إجمالي الشركة + مخزون كل منطقة (كل مخزن مربوط بمنطقة) */
 const canCoStock=()=>isAdmin()&&!S.me.lim;
-function stGuess(name){const n=String(name||'');const R=regions();const t=[[/طائف/,'الطائف'],[/مك|جد/,'مكة'],[/رياض/,'الرياض'],[/جنوب|ابها|أبها|خميس|جاز|نجران|بيش/,'جنوب']];
-  for(const [re,key] of t)if(re.test(n)){const r=R.find(x=>x.name.includes(key));if(r)return r.id}return''}
+function stGuess(name){const n=String(name||'');const R=regions();const id=key=>{const r=R.find(x=>x.name.includes(key));return r?r.id:null};
+  if(/شحن|طريق|ترانزيت/.test(n))return'ship';
+  if(/غرب/.test(n))return[id('الطائف'),id('مكة')].filter(Boolean);
+  const t=[[/طائف/,'الطائف'],[/مك|جد/,'مكة'],[/رياض/,'الرياض'],[/جنوب|ابها|أبها|خميس|جاز|نجران|بيش/,'جنوب']];
+  for(const [re,key] of t)if(re.test(n)){const r=id(key);if(r)return[r]}return[]}
+/* قيمة ربط المستودع: [] بدون منطقة • 'ship' بضاعة في الطريق • [مناطق] */
+const stNorm=v=>v==='ship'?'ship':Array.isArray(v)?v:v?[v]:[];
 async function dfStockPage(){const body=h('div');page('📦 مخزون الشركة','من دفترة — إجمالي الشركة ومخزون كل منطقة',body);body.textContent='جارٍ التحميل...';
   const d=await dfGet('dftr_prod');body.textContent='';if(!d){body.append(h('div',{class:'empty'},'لا توجد بيانات بعد'));return}
-  const st=Object.entries(d.stores||{});const map=()=>{const m=Object.assign({},(S.settings||{}).stReg||{});st.forEach(([k,n])=>{if(m[k]===undefined)m[k]=stGuess(n)});return m};
+  const st=Object.entries(d.stores||{});
+  const map=()=>{const m={},sv=(S.settings||{}).stReg||{};st.forEach(([k,n])=>{m[k]=(sv[k]===undefined||sv[k]==='')?stGuess(n):stNorm(sv[k])});return m};
   let view='all',q='';const top=h('div'),tb=h('div');
   const P=()=>{const L=(d.list||[]).filter(p=>p.track!==false);const cnt={};L.forEach(p=>{cnt[p.n]=(cnt[p.n]||0)+1});
     const seen={};return L.map(p=>{if(cnt[p.n]<2)return p;seen[p.n]=(seen[p.n]||0)+1;return Object.assign({},p,{n:p.n+' ('+(p.code?'كود '+p.code:'نوع '+seen[p.n])+')'})})};
-  const regQ=(p,rid,M)=>st.reduce((a,[k])=>a+(M[k]===rid&&p.s?+(p.s[k]||0):0),0);
+  const qOf=(p,keys)=>keys.reduce((a,k)=>a+(p.s?+(p.s[k]||0):0),0);
   const cell=v=>h('td',{class:'n',style:v<=0?'color:var(--bad)':''},v?fmt(v):'—');
-  const draw=()=>{const M=map();const RG=regions().filter(r=>st.some(([k])=>M[k]===r.id));top.textContent='';tb.textContent='';
+  const draw=()=>{const M=map();top.textContent='';tb.textContent='';
+    // المجموعات: كل مجموعة مناطق يخدمها مستودع (أو أكتر)
+    const G={};st.forEach(([k,n])=>{const v=M[k];if(v==='ship'||!v.length)return;const gk=v.slice().sort().join(',');(G[gk]=G[gk]||{k:gk,name:v.map(regName).join(' + '),keys:[],stores:[]}).keys.push(k);G[gk].stores.push(n)});
+    const GL=Object.values(G).sort((a,b)=>a.name.localeCompare(b.name,'ar'));const SHIP=st.filter(([k])=>M[k]==='ship').map(([k])=>k),NONE=st.filter(([k])=>Array.isArray(M[k])&&!M[k].length).map(([k])=>k);
     const b=(v,l)=>h('button',{class:'chip'+(view===v?' on':''),onclick:()=>{view=v;draw()}},l);
-    top.append(h('div',{class:'seg scroll'},b('all','🏢 إجمالي الشركة'),b('wh','🏬 كل مستودع'),...RG.map(r=>b(r.id,'📍 '+r.name)),b('map','⚙️ منطقة كل مستودع')));
-    if(view==='wh'){const L=P().filter(p=>hit(p.n+' '+(p.code||''),q)).sort((a,b)=>b.bal-a.bal);
-      tb.append(h('div',{class:'note'},'رصيد كل صنف في كل مستودع في دفترة كما هو.'),h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),st.map(([k,n])=>h('th',{},n)),h('th',{},'الإجمالي'))),
-        h('tbody',{},L.map(p=>h('tr',{},h('td',{},p.n),st.map(([k])=>cell(p.s?+(p.s[k]||0):0)),h('td',{class:'n'},h('b',{},fmt(p.bal)))))))));return}
-    if(view==='map'){tb.append(h('div',{class:'note'},'حدّد المنطقة التي يخدمها كل مستودع ليظهر مخزونه في صفحتها. المستودع الذي يخدم أكثر من منطقة (مثل الغربية أو الشحن) اتركه «بدون منطقة»، ويظهر رصيده في «إجمالي الشركة» و«كل مستودع».'));
-      st.forEach(([k,n])=>{const sel=h('select',{onchange:e=>{S.settings.stReg=Object.assign({},map(),{[k]:e.target.value});saveSettings();toast('تم الحفظ ✓')}},h('option',{value:''},'— بدون منطقة —'),regions().map(r=>h('option',{value:r.id,selected:M[k]===r.id},r.name)));
-        tb.append(h('div',{class:'card row',style:'gap:10px'},h('b',{class:'grow'},n),h('div',{style:'width:160px;flex:none'},sel)))});return}
+    top.append(h('div',{class:'seg scroll'},b('all','🏢 إجمالي الشركة'),...GL.map(g=>b(g.k,'📍 '+g.name)),SHIP.length?b('ship','🚚 في الطريق'):'',b('wh','🏬 كل مستودع'),b('map','⚙️ منطقة كل مستودع')));
+    if(view==='map'){tb.append(h('div',{class:'note'},'اختر المنطقة (أو المناطق) التي يخدمها كل مستودع. المستودع الذي يخدم أكثر من منطقة (مثل الغربية: الطائف + مكة وجدة) يظهر مخزونه في صفحة مشتركة لهما. و«🚚 في الطريق» للبضاعة المشحونة بين المناطق.'));
+      st.forEach(([k,n])=>{const v=M[k];const set=nv=>{S.settings.stReg=Object.assign({},(S.settings||{}).stReg||{},{[k]:nv});saveSettings();draw()};
+        const rb=r=>{const on=Array.isArray(v)&&v.includes(r.id);return h('button',{class:'chip'+(on?' on':''),onclick:()=>set(on?v.filter(x=>x!==r.id):(Array.isArray(v)?v:[]).concat(r.id))},r.name)};
+        tb.append(h('div',{class:'card'},h('b',{},'🏬 '+n),h('div',{class:'chips',style:'margin-top:6px'},...regions().map(rb),h('button',{class:'chip'+(v==='ship'?' on':''),onclick:()=>set(v==='ship'?[]:'ship')},'🚚 في الطريق')),
+          h('div',{class:'mute',style:'font-size:12px;margin-top:4px'},v==='ship'?'بضاعة في الطريق — لا تُحتسب لأي منطقة':v.length?'يخدم: '+v.map(regName).join(' + '):'بدون منطقة — يظهر في الإجمالي فقط')))});return}
     let L=P().filter(p=>hit(p.n+' '+(p.code||''),q));
+    if(view==='wh'){L.sort((a,b)=>b.bal-a.bal);
+      tb.append(h('div',{class:'note'},'رصيد كل صنف في كل مستودع كما هو في دفترة.'),h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),st.map(([k,n])=>h('th',{},n)),h('th',{},'الإجمالي'))),
+        h('tbody',{},L.map(p=>h('tr',{},h('td',{},p.n),st.map(([k])=>cell(p.s?+(p.s[k]||0):0)),h('td',{class:'n'},h('b',{},fmt(p.bal)))))))));return}
     if(view==='all'){L.sort((a,b)=>b.bal-a.bal);const tot=L.reduce((a,p)=>a+(+p.bal||0),0);
       tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في الشركة')),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.bal<=0).length),h('div',{class:'l'},'صنف نفد مخزونه'))),
-        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'إجمالي الشركة'),RG.map(r=>h('th',{},r.name)))),
-          h('tbody',{},L.map(p=>h('tr',{},h('td',{},p.n),h('td',{class:'n'},h('b',{style:p.bal<=0?'color:var(--bad)':''},fmt(p.bal))),RG.map(r=>cell(regQ(p,r.id,M)))))))))}
-    else{const SS=st.filter(([k])=>M[k]===view);L=L.map(p=>Object.assign({},p,{rq:regQ(p,view,M)})).sort((a,b)=>b.rq-a.rq);const tot=L.reduce((a,p)=>a+p.rq,0);
-      tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في '+regName(view))),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.rq<=0).length),h('div',{class:'l'},'صنف غير متوفر في المنطقة'))),
-        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'رصيد المنطقة'),SS.length>1?SS.map(([k,n])=>h('th',{},n.replace(/^مخزن\s*/,''))):'',h('th',{},'إجمالي الشركة'))),
-          h('tbody',{},L.map(p=>h('tr',{},h('td',{},p.n),h('td',{class:'n'},h('b',{style:p.rq<=0?'color:var(--bad)':''},fmt(p.rq))),SS.length>1?SS.map(([k])=>cell(p.s?+(p.s[k]||0):0)):'',h('td',{class:'n mute'},fmt(p.bal))))))))}};
+        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'إجمالي الشركة'),GL.map(g=>h('th',{},g.name)),SHIP.length?h('th',{},'🚚 في الطريق'):'',NONE.length?h('th',{},'غير محدد'):'')),
+          h('tbody',{},L.map(p=>h('tr',{},h('td',{},p.n),h('td',{class:'n'},h('b',{style:p.bal<=0?'color:var(--bad)':''},fmt(p.bal))),GL.map(g=>cell(qOf(p,g.keys))),SHIP.length?cell(qOf(p,SHIP)):'',NONE.length?cell(qOf(p,NONE)):''))))));return}
+    const g=view==='ship'?{name:'🚚 بضاعة في الطريق',keys:SHIP}:G[view];if(!g){view='all';draw();return}
+    const SS=st.filter(([k])=>g.keys.includes(k));L=L.map(p=>Object.assign({},p,{rq:qOf(p,g.keys)})).sort((a,b)=>b.rq-a.rq);const tot=L.reduce((a,p)=>a+p.rq,0);
+    tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات — '+g.name)),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.rq<=0).length),h('div',{class:'l'},view==='ship'?'صنف غير موجود في الطريق':'صنف غير متوفر'))),
+      h('div',{class:'note'},'المستودعات: '+SS.map(([k,n])=>n).join('، ')),
+      h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'الرصيد'),SS.length>1?SS.map(([k,n])=>h('th',{},n)):'',h('th',{},'إجمالي الشركة'))),
+        h('tbody',{},L.map(p=>h('tr',{},h('td',{},p.n),h('td',{class:'n'},h('b',{style:p.rq<=0?'color:var(--bad)':''},fmt(p.rq))),SS.length>1?SS.map(([k])=>cell(p.s?+(p.s[k]||0):0)):'',h('td',{class:'n mute'},fmt(p.bal))))))))};
   body.append(top,h('div',{class:'note'},'آخر تحديث: '+dfAgo((S.dftr||{}).at)+' • يتحدّث تلقائيًا مع مزامنة دفترة'),h('input',{type:'search',placeholder:'🔎 ابحث باسم الصنف',oninput:e=>{q=e.target.value;draw()}}),tb);draw()}
 function salesPreview(parsed,out,freg,opt){
       if(!parsed.length)throw new Error('لا توجد سطور مبيعات في الملف');
