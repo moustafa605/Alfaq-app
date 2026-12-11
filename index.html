@@ -219,7 +219,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1796913454';
+const APP_VER='1797011413';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1243,7 +1243,13 @@ function perBox(title,main,mainLbl,sub,color){const P=ui.ssp||(ui.ssp={p:'m'});c
     h('div',{class:'chips',style:'margin:6px 0'},[['m','هذا الشهر'],['pm','الشهر الماضي'],['mo','📆 شهر'],['y','من أول السنة'],['c','📅 مدة']].map(([k,l])=>h('button',{class:'chip'+(P.p===k?' on':''),onclick:()=>{P.p=k;render()}},l))));
   if(P.p==='mo')box.append(moNav());
   if(P.p==='c')box.append(h('div',{class:'grid2'},h('input',{type:'date',value:rng[0],onchange:e=>{P.f=e.target.value;render()}}),h('input',{type:'date',value:rng[1],onchange:e=>{P.t=e.target.value;render()}})));
-  box.append(h('div',{style:'margin-top:6px'},h('div',{class:'mute'},mainLbl),h('b',{style:'font-size:24px;color:'+(color||'inherit')},fmt(main))),sub?h('div',{class:'mute',style:'margin-top:4px'},sub):'');return box}
+  box.append(main instanceof Node?main:h('div',{style:'margin-top:6px'},h('div',{class:'mute'},mainLbl),h('b',{style:'font-size:24px;color:'+(color||'inherit')},fmt(main))),sub?h('div',{class:'mute',style:'margin-top:4px'},sub):'');return box}
+/* أرقام المبيعات: الرئيسي صافي بعد الضريبة، وجنبه صافي قبل الضريبة، وتحت تفاصيل صغيرة */
+function salesFig(g,extra){const net=(g.svT||0)+(g.rtT||0),pre=(g.sv||0)+(g.rt||0);
+  return h('div',{style:'margin-top:8px'},h('div',{style:'display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap'},
+      h('div',{style:'flex:1 1 55%'},h('div',{class:'mute',style:'font-size:12.5px'},'صافي المبيعات بعد الضريبة'),h('b',{style:'font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums'},fmt(net))),
+      h('div',{style:'flex:1 1 35%'},h('div',{class:'mute',style:'font-size:12.5px'},'صافي قبل الضريبة'),h('b',{style:'font-size:19px;font-variant-numeric:tabular-nums'},fmt(pre))),extra||''),
+    h('div',{class:'mute',style:'font-size:12px;margin-top:6px;line-height:1.7'},'🧾 '+(g.ninv||0)+' فاتورة بيع • إجمالي البيع '+fmt(g.svT||0)+' • مرتجعات '+fmt(Math.abs(g.rtT||0))+' (بعد الضريبة)'))}
 const colRegs=()=>new Set([...(S.me.cregs||[])].concat([...(S.me.custs||[])].map(custReg).filter(Boolean)));
 function secSum(el){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(0,7);
   const rng=perRng();
@@ -1251,17 +1257,15 @@ function secSum(el){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(
   if(P.p==='mo')el.append(moNav());
   if(P.p==='c'){const f=h('input',{type:'date',value:rng[0],onchange:e=>{P.f=e.target.value;render()}}),t=h('input',{type:'date',value:rng[1],onchange:e=>{P.t=e.target.value;render()}});
     el.append(h('div',{class:'grid2'},h('div',{},h('label',{class:'fl'},'من'),f),h('div',{},h('label',{class:'fl'},'إلى'),t)))}
-  const regs=isAdmin()?regions().map(r=>r.id).concat(['']):isCol()&&!isRep()?[...colRegs()]:[...(S.me.regs||[])];const G={};regs.forEach(r=>{G[r]={s:0,rt:0,c:0,inv:new Set(),cu:new Set()}});
-  S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1])return;const g=G[lineRegion(l)||''];if(!g)return;if(l.r)g.rt+=l.n;else{g.s+=l.n;g.inv.add(l.inv);g.cu.add(l.c)}});
+  const regs=isAdmin()?regions().map(r=>r.id).concat(['']):isCol()&&!isRep()?[...colRegs()]:[...(S.me.regs||[])];const G={};regs.forEach(r=>{G[r]={s:0,rt:0,sT:0,rtT:0,c:0,inv:new Set(),cu:new Set()}});
+  S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1])return;const g=G[lineRegion(l)||''];if(!g)return;const t=l.n+(l.tx||0);if(l.r){g.rt+=l.n;g.rtT+=t}else{g.s+=l.n;g.sT+=t;g.inv.add(l.inv);g.cu.add(l.c)}});
   Object.values(S.ev||{}).forEach(e=>{if(e.del||e.k!=='pay'||e.d<rng[0]||e.d>rng[1])return;const g=G[custReg(e.c)||''];if(g)g.c+=+e.amt||0});
-  const tot={s:0,rt:0,c:0,inv:0,cu:0};regs.forEach(r=>{const g=G[r];tot.s+=g.s;tot.rt+=g.rt;tot.c+=g.c;tot.inv+=g.inv.size;tot.cu+=g.cu.size});
+  const tot={s:0,rt:0,sT:0,rtT:0,c:0,inv:0,cu:0};regs.forEach(r=>{const g=G[r];tot.s+=g.s;tot.rt+=g.rt;tot.sT+=g.sT;tot.rtT+=g.rtT;tot.c+=g.c;tot.inv+=g.inv.size;tot.cu+=g.cu.size});
   const card=(title,g,hl,own)=>h('div',{class:'card',style:hl?'border:2px solid var(--pri)':''},h('div',{class:'row'},h('b',{class:'grow',style:'font-size:17px'},title),own===false?h('span',{},'👔'):''),
-    h('div',{class:'grid2',style:'margin-top:6px'},
-      h('div',{},h('div',{class:'mute'},'💰 المبيعات'),h('b',{style:'font-size:20px'},fmt(g.s))),
-      h('div',{},h('div',{class:'mute'},'💵 التحصيل'),h('b',{style:'font-size:20px;color:#2e7d32'},fmt(g.c)))),
-    h('div',{class:'mute',style:'margin-top:6px'},'↩️ مرتجعات '+fmt(Math.abs(g.rt))+' • صافي '+fmt(g.s+g.rt)+' • '+(g.inv.size!=null?g.inv.size:g.inv)+' فاتورة • '+(g.cu.size!=null?g.cu.size:g.cu)+' عميل'));
+    salesFig({sv:g.s,rt:g.rt,svT:g.sT,rtT:g.rtT,ninv:g.inv.size!=null?g.inv.size:g.inv}),
+    h('div',{class:'row',style:'margin-top:8px;padding-top:8px;border-top:1px solid var(--line);gap:8px'},h('span',{class:'mute grow'},'💵 التحصيل'),h('b',{style:'font-size:18px;color:#2e7d32'},fmt(g.c)),h('span',{class:'mute',style:'font-size:12px'},'• '+(g.cu.size!=null?g.cu.size:g.cu)+' عميل')));
   if(isAdmin())el.append(h('button',{class:'btn',style:'width:100%;margin-bottom:8px',onclick:()=>dfCompare()},'🧮 مقارنة بتقارير دفترة للمناديب'));
-  el.append(h('div',{class:'note'},'من '+rng[0].split('-').reverse().join('/')+' إلى '+rng[1].split('-').reverse().join('/')+' • المبيعات قبل الضريبة'));
+  el.append(h('div',{class:'note'},'من '+rng[0].split('-').reverse().join('/')+' إلى '+rng[1].split('-').reverse().join('/')));
   if(regs.length>1)el.append(card('📊 الإجمالي',tot,true));
   regs.forEach(r=>{const g=G[r];if(r===''&&!g.s&&!g.c)return;el.append(card(r?'📍 '+regName(r):'⚪ بدون منطقة',g,false,!S.me.own||S.me.own.has(r)))})}
 function viewSales(el){
@@ -1290,7 +1294,7 @@ function secFill(el){
   {const rng=perRng(),rk=new Set(rows.map(r=>lineRegion(r.l)||''));const adminF=isAdmin()?(ui.freg||null):null;
     const okR=l=>{const g=lineRegion(l)||'';if(isAdmin())return !adminF||(adminF==='-'?!g:g===adminF);if(isRep()&&S.me.regs&&S.me.regs.size>1)return g===ui.rtab;if(isCol()&&!isRep())return colRegs().has(g);return !S.me.regs||S.me.regs.has(g)};
     let sv=0,rt=0,svT=0,rtT=0;const inv=new Set();S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1]||!okR(l))return;const t=l.n+(l.tx||0);if(l.r){rt+=l.n;rtT+=t}else{sv+=l.n;svT+=t;inv.add(l.inv)}});
-    el.append(perBox('💰 إجمالي المبيعات'+(isAdmin()?(adminF?' — '+(adminF==='-'?'بدون منطقة':regName(adminF)):' — كل المناطق'):isRep()&&S.me.regs&&S.me.regs.size>1?' — '+regName(ui.rtab):''),sv,'المبيعات قبل الضريبة',inv.size+' فاتورة • مرتجعات '+fmt(Math.abs(rt))+' • صافي '+fmt(sv+rt)+' — شامل الضريبة (كتقرير دفترة): مبيعات '+fmt(svT)+' • مرتجعات '+fmt(Math.abs(rtT))+' • صافي '+fmt(svT+rtT)))}
+    el.append(perBox('💰 إجمالي المبيعات'+(isAdmin()?(adminF?' — '+(adminF==='-'?'بدون منطقة':regName(adminF)):' — كل المناطق'):isRep()&&S.me.regs&&S.me.regs.size>1?' — '+regName(ui.rtab):''),salesFig({sv,rt,svT,rtT,ninv:inv.size})))}
   const todo=rows.filter(r=>!r.done);
   el.append(h('div',{class:'kpis'},
     h('div',{class:'kpi'},h('div',{class:'v '+(todo.length?'neg':'pos')},todo.length),h('div',{class:'l'},'سطر غير مكتمل البيانات')),
@@ -1298,9 +1302,9 @@ function secFill(el){
   const ctrls=h('div',{class:'grid2'},
     h('select',{value:ui.fst,onchange:e=>{ui.fst=e.target.value;render()}},h('option',{value:'todo'},'غير المكتمل فقط'),h('option',{value:'all'},'جميع الفواتير')),
     h('div'));
-  if(isAdmin()){const mr=C.rows.filter(r=>r.m===ui.month);
-    const tab=(k,label,f)=>{const a=mr.filter(f),t=a.filter(r=>!r.done).length,amt=a.filter(r=>!r.ret).reduce((x,r)=>x+r.n,0);
-      return h('button',{class:ui.freg===k?'on':'',onclick:()=>{ui.freg=k;ui.inv=null;window.scrollTo(0,0);render()}},label,h('small',{},new Set(a.map(r=>r.inv)).size+' فاتورة'+(t?' • '+t+' ناقص':' ✓')),h('small',{style:'font-weight:700'},'💰 '+fmt(amt)))};
+  if(isAdmin()){const rg=perRng();const mr=C.rows.filter(r=>r.l&&r.l.d>=rg[0]&&r.l.d<=rg[1]);
+    const tab=(k,label,f)=>{const a=mr.filter(f),t=a.filter(r=>!r.done).length,amt=a.reduce((x,r)=>x+r.n+(r.l.tx||0),0),ni=new Set(a.filter(r=>!r.ret).map(r=>r.inv)).size;
+      return h('button',{class:ui.freg===k?'on':'',onclick:()=>{ui.freg=k;ui.inv=null;window.scrollTo(0,0);render()}},label,h('small',{style:'font-weight:800;font-size:14px'},fmt(amt)),h('small',{},'🧾 '+ni+' فاتورة'),h('small',{style:t?'color:var(--warn)':'color:#2e7d32'},t?'✏️ '+t+' سطر يحتاج استكمال':'✓ مكتمل'))};
     el.append(h('div',{class:'regtabs wrap'},tab('','📊 الكل',()=>true),regions().map(r=>tab(r.id,'📍 '+r.name,x=>x.reg===r.id)),mr.some(r=>!r.reg)?tab('-','⚠️ بدون منطقة',x=>!x.reg):''))}
   el.append(ctrls,liveSearch('fq',ui.fq,v=>ui.fq=v,'ابحث بالعميل أو رقم الفاتورة أو الصنف...','margin-top:8px'));
   if(isAdmin()){const nc=Object.values(S.customers).filter(v=>(v.conf||[]).length>1).length;if(nc)el.append(h('div',{class:'sample',style:'color:var(--warn)'},'⚠️ '+nc+' عميل مسجل في أكثر من منطقة — حدد منطقته من صفحة "العملاء".'));
