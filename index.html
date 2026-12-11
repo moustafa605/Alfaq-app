@@ -219,7 +219,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797018428';
+const APP_VER='1797019047';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -767,7 +767,7 @@ const CITY=[[/جنوب/,['ابها','خميس','جازان','جيزان','نجر
 function guessReg(name){const n=nmCust(name);for(const r of regions()){const nm=nmCust(r.name);const g=CITY.find(([re])=>re.test(nm));const kws=(g?g[1]:[]).concat(nm.split(' ').filter(w=>w.length>2&&w!=='المنطقه'));const T=' '+n.replace(/[^\u0621-\u064Aa-z0-9 ]/gi,' ').replace(/\s+/g,' ')+' ';if(kws.some(k=>{const q=nmCust(k);return T.includes(' '+q+' ')||T.includes(' ال'+q.replace(/^ال/,'')+' ')||T.includes(' '+q.replace(/^ال/,'')+' ')}))return r.id}
   const pool=Object.entries(S.customers).filter(([c,v])=>v.reg&&!v.nw);const b=bestMatch(name,pool);return b&&b.sc>=.85?custReg(b.c):''}
 const pendingCusts=()=>Object.keys(S.customers).filter(c=>{const v=S.customers[c];return v&&v.nw&&!custReg(c)&&!v.regs});
-function pendBanner(el){if(!isAdmin())return;{const n=invNoReg().filter(x=>!x.reg).length;if(n)el.append(h('button',{class:'fqbanner',style:'background:#6a1b9a',onclick:invRegPage},'🧾 '+n+' فاتورة لعملاء متعددي المناطق بدون منطقة — اضغط لتحديدها'))}const P=pendingCusts();if(P.length)el.append(h('button',{class:'fqbanner',style:'background:#b25b00',onclick:assignNew},'🆕 '+P.length+' عميل جديد بانتظار تحديد المنطقة — اضغط هنا'))}
+function pendBanner(el){if(!isAdmin())return;if(canCoStock()){if(_stkWarn&&_stkWarn.run)el.append(h('button',{class:'fqbanner',style:'background:#b45309',onclick:()=>{ui.stF='run';dfStockPage()}},'⏳ '+_stkWarn.run+' صنف مخزونه لا يكفي 3 شهور — اضغط للتفاصيل'));else if(!_stkWarn)stockWarn().then(w=>{if(w&&w.run)render()}).catch(()=>{})}{const n=invNoReg().filter(x=>!x.reg).length;if(n)el.append(h('button',{class:'fqbanner',style:'background:#6a1b9a',onclick:invRegPage},'🧾 '+n+' فاتورة لعملاء متعددي المناطق بدون منطقة — اضغط لتحديدها'))}const P=pendingCusts();if(P.length)el.append(h('button',{class:'fqbanner',style:'background:#b25b00',onclick:assignNew},'🆕 '+P.length+' عميل جديد بانتظار تحديد المنطقة — اضغط هنا'))}
 function assignNew(){
   const body=h('div');let close;
   const draw=()=>{body.textContent='';const P=pendingCusts();
@@ -1816,6 +1816,18 @@ function stGuess(name){const n=String(name||'');const R=regions();const id=key=>
   for(const [re,key] of t)if(re.test(n)){const r=id(key);if(r)return[r]}return[]}
 /* قيمة ربط المستودع: [] بدون منطقة • 'ship' بضاعة في الطريق • [مناطق] */
 const stNorm=v=>v==='ship'?'ship':Array.isArray(v)?v:v?[v]:[];
+/* كفاية المخزون: معدل الاستهلاك الشهري من آخر 3 شهور (مبيعات + بونص + عينات − مرتجعات) */
+function stockRate(){const T=today(),d0=new Date(T+'T12:00:00');d0.setDate(d0.getDate()-90);const F=ymd(d0);const R={};
+  S.lines.forEach(l=>{if(l.d<F||l.d>T)return;const q=Math.abs(+l.q||0)+Math.abs(+l.fq||0);R[l.p]=(R[l.p]||0)+(l.r?-q:q)});
+  Object.keys(R).forEach(k=>R[k]=Math.max(0,R[k])/3);return R}
+function stockCover(list){const R=stockRate(),HD=pHid(),bal={};(list||[]).forEach(p=>{if(p.track===false||HD.has(normP(p.n)))return;const k=normP(p.n);bal[k]=(bal[k]||0)+(+p.bal||0)});
+  const o={};Object.keys(bal).forEach(k=>{const r=R[k]||0;o[k]={bal:bal[k],rate:r,mo:r>0?bal[k]/r:null}});return o}
+const moTxt=m=>m==null?'بدون حركة':m<0.05?'نفد':m<1?Math.max(1,Math.round(m*30))+' يوم':m>=24?'+سنتين':(Math.round(m*10)/10)+' شهر';
+const moCol=m=>m==null?'var(--mute)':m<1?'var(--bad)':m<3?'#c25e00':'#2e7d32';
+let _stkWarn=null;
+async function stockWarn(){if(!canCoStock())return null;if(_stkWarn&&_stkWarn.at===(S.dftr||{}).at&&_stkWarn.n===S.lines.length)return _stkWarn;
+  const d=await dfGet('dftr_prod');if(!d)return null;const C=stockCover(d.list);const run=Object.values(C).filter(x=>x.rate>0&&x.mo<3).length;
+  _stkWarn={at:(S.dftr||{}).at,n:S.lines.length,run};return _stkWarn}
 async function dfStockPage(){const body=h('div');page('📦 مخزون الشركة','من دفترة — إجمالي الشركة ومخزون كل منطقة',body);body.textContent='جارٍ التحميل...';
   const d=await dfGet('dftr_prod');body.textContent='';if(!d){body.append(h('div',{class:'empty'},'لا توجد بيانات بعد'));return}
   const st=Object.entries(d.stores||{});
@@ -1843,16 +1855,17 @@ async function dfStockPage(){const body=h('div');page('📦 مخزون الشر�
     const nm=p=>h('td',{style:'cursor:pointer',onclick:()=>{const cl=sheet(h('div',{},h('h2',{},p.n),h('div',{class:'note'},'حذف الصنف يخفيه من المخزون وقائمة الأصناف وأصناف الدكاترة في كل الحسابات، ولا يعود مع مزامنة دفترة. المبيعات القديمة تبقى في التقارير، ويمكن استعادته من صفحة الأصناف.'),h('div',{class:'btns'},twoStep('🗑️ حذف الصنف من كل الحسابات',()=>{cl();const base=String(p.n).replace(/ \((كود|نوع) [^)]*\)$/,'');prodHide(normP(base),base);draw()},'bad'))))}},p.n);
     if(view==='all'){const PM=prodMap();const unit=p=>{const base=String(p.n).replace(/ \((كود|نوع) [^)]*\)$/,'');const x=PM[normP(base)];return x?curCost(x):0};
       const all=L,tot=all.reduce((a,p)=>a+(+p.bal||0),0);let val=0,noC=0;all.forEach(p=>{if(p.bal>0){const u=unit(p);if(u)val+=u*p.bal;else noC++}});
-      const TH=[['out','نفد مخزونه',p=>p.bal<=0],['100','أقل من 100',p=>p.bal>0&&p.bal<100],['200','أقل من 200',p=>p.bal>0&&p.bal<200],['300','أقل من 300',p=>p.bal>0&&p.bal<300],['400','أقل من 400',p=>p.bal>0&&p.bal<400],['500','أقل من 500',p=>p.bal>0&&p.bal<500]];
-      const F=TH.find(t=>t[0]===ui.stF);if(F)L=L.filter(F[2]);L.sort((a,b)=>F?a.bal-b.bal:b.bal-a.bal);
+      const CV=stockCover(d.list);const cv=p=>CV[normP(String(p.n).replace(/ \((كود|نوع) [^)]*\)$/,''))]||{};
+      const TH=[['run','⏳ لا يكفي 3 شهور',p=>{const c=cv(p);return c.rate>0&&c.mo<3}],['out','نفد مخزونه',p=>p.bal<=0],['100','أقل من 100',p=>p.bal>0&&p.bal<100],['200','أقل من 200',p=>p.bal>0&&p.bal<200],['300','أقل من 300',p=>p.bal>0&&p.bal<300],['400','أقل من 400',p=>p.bal>0&&p.bal<400],['500','أقل من 500',p=>p.bal>0&&p.bal<500]];
+      const F=TH.find(t=>t[0]===ui.stF);if(F)L=L.filter(F[2]);L.sort((a,b)=>F&&F[0]==='run'?(cv(a).mo||0)-(cv(b).mo||0):F?a.bal-b.bal:b.bal-a.bal);
       tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في الشركة')),
           h('div',{class:'kpi'},h('div',{class:'v'},fmt(val)),h('div',{class:'l'},'قيمة المخزون بسعر الشراء (ر.س)'+(noC?' — '+noC+' صنف بدون تكلفة':'')))),
-        h('div',{class:'note',style:'margin-top:8px'},'عدد الأصناف حسب الكمية المتبقية — اضغط لعرضها:'),
+        h('div',{class:'note',style:'margin-top:8px'},'عدد الأصناف حسب الكمية المتبقية — اضغط لعرضها. «يكفي» محسوبة من متوسط الصرف الشهري لآخر 3 شهور (مبيعات وبونص وعينات بعد خصم المرتجعات).'),
         h('div',{style:'display:grid;grid-template-columns:repeat(3,1fr);gap:6px'},TH.map(([k,l,f])=>{const n=all.filter(f).length,on=ui.stF===k;
-          return h('button',{class:'btn'+(on?' pri':''),style:'flex-direction:column;padding:8px 4px;min-height:58px;'+(k==='out'&&n&&!on?'color:var(--bad)':''),onclick:()=>{ui.stF=on?null:k;draw()}},h('b',{style:'font-size:20px'},n),h('span',{style:'font-size:11.5px;font-weight:600'},l))})),
+          return h('button',{class:'btn'+(on?' pri':''),style:'flex-direction:column;padding:8px 4px;min-height:58px;'+(k==='run'?'grid-column:1/-1;':'')+((k==='out'||k==='run')&&n&&!on?'color:'+(k==='run'?'#c25e00':'var(--bad)'):''),onclick:()=>{ui.stF=on?null:k;draw()}},h('b',{style:'font-size:20px'},n),h('span',{style:'font-size:11.5px;font-weight:600'},l))})),
         F?h('div',{class:'row',style:'margin:8px 0;gap:8px'},h('b',{class:'grow'},'الأصناف: '+F[1]+' ('+L.length+')'),h('button',{class:'chip',onclick:()=>{ui.stF=null;draw()}},'✕ عرض الكل')):h('div',{class:'note'},'اضغط على اسم الصنف لحذفه (للأصناف المتوقفة).'),
-        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'إجمالي الشركة'),h('th',{},'القيمة'),GL.map(g=>h('th',{},g.name)),SHIP.length?h('th',{},'🚚 في الطريق'):'',NONE.length?h('th',{},'غير محدد'):'')),
-          h('tbody',{},L.map(p=>{const u=unit(p);return h('tr',{},nm(p),h('td',{class:'n'},h('b',{style:p.bal<=0?'color:var(--bad)':''},fmt(p.bal))),h('td',{class:'n mute'},u&&p.bal>0?fmt(u*p.bal):'—'),GL.map(g=>cell(qOf(p,g.keys))),SHIP.length?cell(qOf(p,SHIP)):'',NONE.length?cell(qOf(p,NONE)):'')})))));return}
+        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'إجمالي الشركة'),h('th',{},'يكفي'),h('th',{},'صرف شهري'),h('th',{},'القيمة'),GL.map(g=>h('th',{},g.name)),SHIP.length?h('th',{},'🚚 في الطريق'):'',NONE.length?h('th',{},'غير محدد'):'')),
+          h('tbody',{},L.map(p=>{const u=unit(p);return h('tr',{},nm(p),h('td',{class:'n'},h('b',{style:p.bal<=0?'color:var(--bad)':''},fmt(p.bal))),(()=>{const c=cv(p);return h('td',{style:'font-weight:700;white-space:nowrap;direction:rtl;color:'+moCol(c.mo)},moTxt(c.mo))})(),h('td',{class:'n mute'},cv(p).rate?fmt(cv(p).rate):'—'),h('td',{class:'n mute'},u&&p.bal>0?fmt(u*p.bal):'—'),GL.map(g=>cell(qOf(p,g.keys))),SHIP.length?cell(qOf(p,SHIP)):'',NONE.length?cell(qOf(p,NONE)):'')})))));return}
     const g=view==='ship'?{name:'🚚 بضاعة في الطريق',keys:SHIP}:G[view];if(!g){view='all';draw();return}
     const SS=st.filter(([k])=>g.keys.includes(k));L=L.map(p=>Object.assign({},p,{rq:qOf(p,g.keys)})).sort((a,b)=>b.rq-a.rq);const tot=L.reduce((a,p)=>a+p.rq,0);
     tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات — '+g.name)),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.rq<=0).length),h('div',{class:'l'},view==='ship'?'صنف غير موجود في الطريق':'صنف غير متوفر'))),
