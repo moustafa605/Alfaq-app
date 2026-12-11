@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797020652';
+const APP_VER='1797022352';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1863,14 +1863,15 @@ async function dfStockPage(){const body=h('div');page('📦 مخزون الشر�
       const TH=[['run','⏳ لا يكفي 3 شهور',p=>{const c=cv(p);return c.rate>0&&c.mo<3}],['out','نفد مخزونه',p=>p.bal<=0],['100','أقل من 100',p=>p.bal>0&&p.bal<100],['200','أقل من 200',p=>p.bal>0&&p.bal<200],['300','أقل من 300',p=>p.bal>0&&p.bal<300],['400','أقل من 400',p=>p.bal>0&&p.bal<400],['500','أقل من 500',p=>p.bal>0&&p.bal<500]];
       const F=TH.find(t=>t[0]===ui.stF);if(F)L=L.filter(F[2]);L.sort((a,b)=>F&&F[0]==='run'?(cv(a).mo||0)-(cv(b).mo||0):F?a.bal-b.bal:b.bal-a.bal);
       const pc=(k,l)=>h('button',{class:'chip'+(cp.p===k?' on':''),onclick:()=>{cp.p=k;draw()}},l);
-      const HD=['الصنف','إجمالي الشركة','استهلاك آخر 3 شهور','استهلاك الفترة','صرف شهري','يكفي','ينفد تقريبًا','القيمة (ر.س)'].concat(GL.map(g=>g.name),SHIP.length?['في الطريق']:[],NONE.length?['غير محدد']:[]);
+      const sh=x=>x.split('-').reverse().slice(0,2).join('/')+(x.slice(0,4)!==today().slice(0,4)?'/'+x.slice(2,4):'');const HD=['الصنف','إجمالي الشركة','استهلاك آخر 3 شهور','الاستهلاك من '+sh(CF)+' إلى '+sh(CT),'صرف شهري','يكفي','ينفد تقريبًا','القيمة (ر.س)'].concat(GL.map(g=>g.name),SHIP.length?['في الطريق']:[],NONE.length?['غير محدد']:[]);
       const ROW=p=>{const c=cv(p),u=unit(p);return[p.n,+p.bal||0,Math.round(c90(p).used||0),Math.round(c.used||0),Math.round(c.rate||0),moTxt(c.mo),outDate(c.mo),u&&p.bal>0?R2(u*p.bal):'—'].concat(GL.map(g=>qOf(p,g.keys)),SHIP.length?[qOf(p,SHIP)]:[],NONE.length?[qOf(p,NONE)]:[])};
       curT={title:'مخزون الشركة'+(F?' — '+F[1]:''),sub:'رصيد دفترة • الاستهلاك من '+CF.split('-').reverse().join('/')+' إلى '+CT.split('-').reverse().join('/'),headers:HD,rows:L.map(ROW)};
       tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في الشركة')),
           h('div',{class:'kpi'},h('div',{class:'v'},fmt(val)),h('div',{class:'l'},'قيمة المخزون بسعر الشراء (ر.س)'+(noC?' — '+noC+' صنف بدون تكلفة':'')))),
-        h('div',{class:'card',style:'margin-top:8px;padding:10px'},h('b',{style:'font-size:14px'},'📉 فترة حساب الاستهلاك'),h('div',{class:'chips',style:'margin-top:6px'},pc('q','آخر 3 شهور'),pc('m','آخر شهر'),pc('h','آخر 6 شهور'),pc('y','من أول السنة'),pc('c','📅 مدة')),
-          cp.p==='c'?h('div',{class:'grid2',style:'margin-top:6px'},h('input',{type:'date',value:CF,onchange:e=>{cp.f=e.target.value;draw()}}),h('input',{type:'date',value:CT,onchange:e=>{cp.t=e.target.value;draw()}})):'',
-          h('div',{class:'mute',style:'font-size:12px;margin-top:6px'},'من '+CF.split('-').reverse().join('/')+' إلى '+CT.split('-').reverse().join('/')+' — «صرف شهري» و«يكفي» و«ينفد تقريبًا» محسوبة من متوسط هذه الفترة (مبيعات وبونص وعينات بعد خصم المرتجعات).')),
+        h('div',{class:'card',style:'margin-top:8px;padding:10px;border:1.5px solid var(--pri)'},h('b',{style:'font-size:14px'},'📅 استهلاك فترة تحددها'),
+          h('div',{class:'grid2',style:'margin-top:6px'},h('div',{},h('label',{class:'fl'},'من'),h('input',{type:'date',value:CF,onchange:e=>{cp.p='c';cp.f=e.target.value;cp.t=CT;draw()}})),h('div',{},h('label',{class:'fl'},'إلى'),h('input',{type:'date',value:CT,onchange:e=>{cp.p='c';cp.t=e.target.value;cp.f=CF;draw()}}))),
+          h('div',{class:'chips',style:'margin-top:6px'},pc('q','آخر 3 شهور'),pc('m','آخر شهر'),pc('h','آخر 6 شهور'),pc('y','من أول السنة')),
+          h('div',{class:'mute',style:'font-size:12px;margin-top:6px'},'عمود «الاستهلاك من … إلى …» في الجدول يعرض المصروف من كل صنف في هذه الفترة (مبيعات وبونص وعينات بعد خصم المرتجعات)، ومنه يُحسب «صرف شهري» و«يكفي» و«ينفد تقريبًا».')),
         h('div',{class:'note',style:'margin-top:8px'},'عدد الأصناف حسب الكمية المتبقية — اضغط لعرضها:'),
         h('div',{style:'display:grid;grid-template-columns:repeat(3,1fr);gap:6px'},TH.map(([k,l,f])=>{const n=all.filter(f).length,on=ui.stF===k;
           return h('button',{class:'btn'+(on?' pri':''),style:'flex-direction:column;padding:8px 4px;min-height:58px;'+(k==='run'?'grid-column:1/-1;':'')+((k==='out'||k==='run')&&n&&!on?'color:'+(k==='run'?'#c25e00':'var(--bad)'):''),onclick:()=>{ui.stF=on?null:k;draw()}},h('b',{style:'font-size:20px'},n),h('span',{style:'font-size:11.5px;font-weight:600'},l))})),
