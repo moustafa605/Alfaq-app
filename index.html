@@ -219,7 +219,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797017958';
+const APP_VER='1797018428';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1841,10 +1841,18 @@ async function dfStockPage(){const body=h('div');page('📦 مخزون الشر�
       tb.append(h('div',{class:'note'},'رصيد كل صنف في كل مستودع كما هو في دفترة.'),h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),st.map(([k,n])=>h('th',{},n)),h('th',{},'الإجمالي'))),
         h('tbody',{},L.map(p=>h('tr',{},h('td',{},p.n),st.map(([k])=>cell(p.s?+(p.s[k]||0):0)),h('td',{class:'n'},h('b',{},fmt(p.bal)))))))));return}
     const nm=p=>h('td',{style:'cursor:pointer',onclick:()=>{const cl=sheet(h('div',{},h('h2',{},p.n),h('div',{class:'note'},'حذف الصنف يخفيه من المخزون وقائمة الأصناف وأصناف الدكاترة في كل الحسابات، ولا يعود مع مزامنة دفترة. المبيعات القديمة تبقى في التقارير، ويمكن استعادته من صفحة الأصناف.'),h('div',{class:'btns'},twoStep('🗑️ حذف الصنف من كل الحسابات',()=>{cl();const base=String(p.n).replace(/ \((كود|نوع) [^)]*\)$/,'');prodHide(normP(base),base);draw()},'bad'))))}},p.n);
-    if(view==='all'){L.sort((a,b)=>b.bal-a.bal);const tot=L.reduce((a,p)=>a+(+p.bal||0),0);
-      tb.append(h('div',{class:'note'},'اضغط على اسم الصنف لحذفه (للأصناف المتوقفة).'),h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في الشركة')),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.bal<=0).length),h('div',{class:'l'},'صنف نفد مخزونه'))),
-        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'إجمالي الشركة'),GL.map(g=>h('th',{},g.name)),SHIP.length?h('th',{},'🚚 في الطريق'):'',NONE.length?h('th',{},'غير محدد'):'')),
-          h('tbody',{},L.map(p=>h('tr',{},nm(p),h('td',{class:'n'},h('b',{style:p.bal<=0?'color:var(--bad)':''},fmt(p.bal))),GL.map(g=>cell(qOf(p,g.keys))),SHIP.length?cell(qOf(p,SHIP)):'',NONE.length?cell(qOf(p,NONE)):''))))));return}
+    if(view==='all'){const PM=prodMap();const unit=p=>{const base=String(p.n).replace(/ \((كود|نوع) [^)]*\)$/,'');const x=PM[normP(base)];return x?curCost(x):0};
+      const all=L,tot=all.reduce((a,p)=>a+(+p.bal||0),0);let val=0,noC=0;all.forEach(p=>{if(p.bal>0){const u=unit(p);if(u)val+=u*p.bal;else noC++}});
+      const TH=[['out','نفد مخزونه',p=>p.bal<=0],['100','أقل من 100',p=>p.bal>0&&p.bal<100],['200','أقل من 200',p=>p.bal>0&&p.bal<200],['300','أقل من 300',p=>p.bal>0&&p.bal<300],['400','أقل من 400',p=>p.bal>0&&p.bal<400],['500','أقل من 500',p=>p.bal>0&&p.bal<500]];
+      const F=TH.find(t=>t[0]===ui.stF);if(F)L=L.filter(F[2]);L.sort((a,b)=>F?a.bal-b.bal:b.bal-a.bal);
+      tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في الشركة')),
+          h('div',{class:'kpi'},h('div',{class:'v'},fmt(val)),h('div',{class:'l'},'قيمة المخزون بسعر الشراء (ر.س)'+(noC?' — '+noC+' صنف بدون تكلفة':'')))),
+        h('div',{class:'note',style:'margin-top:8px'},'عدد الأصناف حسب الكمية المتبقية — اضغط لعرضها:'),
+        h('div',{style:'display:grid;grid-template-columns:repeat(3,1fr);gap:6px'},TH.map(([k,l,f])=>{const n=all.filter(f).length,on=ui.stF===k;
+          return h('button',{class:'btn'+(on?' pri':''),style:'flex-direction:column;padding:8px 4px;min-height:58px;'+(k==='out'&&n&&!on?'color:var(--bad)':''),onclick:()=>{ui.stF=on?null:k;draw()}},h('b',{style:'font-size:20px'},n),h('span',{style:'font-size:11.5px;font-weight:600'},l))})),
+        F?h('div',{class:'row',style:'margin:8px 0;gap:8px'},h('b',{class:'grow'},'الأصناف: '+F[1]+' ('+L.length+')'),h('button',{class:'chip',onclick:()=>{ui.stF=null;draw()}},'✕ عرض الكل')):h('div',{class:'note'},'اضغط على اسم الصنف لحذفه (للأصناف المتوقفة).'),
+        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'إجمالي الشركة'),h('th',{},'القيمة'),GL.map(g=>h('th',{},g.name)),SHIP.length?h('th',{},'🚚 في الطريق'):'',NONE.length?h('th',{},'غير محدد'):'')),
+          h('tbody',{},L.map(p=>{const u=unit(p);return h('tr',{},nm(p),h('td',{class:'n'},h('b',{style:p.bal<=0?'color:var(--bad)':''},fmt(p.bal))),h('td',{class:'n mute'},u&&p.bal>0?fmt(u*p.bal):'—'),GL.map(g=>cell(qOf(p,g.keys))),SHIP.length?cell(qOf(p,SHIP)):'',NONE.length?cell(qOf(p,NONE)):'')})))));return}
     const g=view==='ship'?{name:'🚚 بضاعة في الطريق',keys:SHIP}:G[view];if(!g){view='all';draw();return}
     const SS=st.filter(([k])=>g.keys.includes(k));L=L.map(p=>Object.assign({},p,{rq:qOf(p,g.keys)})).sort((a,b)=>b.rq-a.rq);const tot=L.reduce((a,p)=>a+p.rq,0);
     tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات — '+g.name)),h('div',{class:'kpi'},h('div',{class:'v'},L.filter(p=>p.rq<=0).length),h('div',{class:'l'},view==='ship'?'صنف غير موجود في الطريق':'صنف غير متوفر'))),
