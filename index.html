@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797022694';
+const APP_VER='1797029686';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -475,10 +475,20 @@ function parseRows(rows){
 /* ================= الحساب ================= */
 /* كل سطر بيع = فاتورة × صنف. بيتضاف عليه: بونص الفاتورة (سطور نفس الصنف بقيمة صفر)،
    والعينات اللي المندوب وزعها عليه، وبيانات المندوب (الدكتور وفلوسه والإكسترا بونص ومصروف تاني). */
+/* فواتير اتلغت بتصحيح محاسب: مرتجع لنفس العميل بنفس قيمة فاتورة بالهللة خلال 14 يوم — الاتنين بيتشالوا من الإجمالي والمرتجعات */
+let _corr={n:-1};
+function corrInfo(){if(_corr.n===S.lines.length&&_corr.f===S.lines[0])return _corr;const I={};
+  S.lines.forEach(l=>{if(isSample(l))return;const k=(l.r?'R':'I')+'|'+l.inv;const o=I[k]=I[k]||{k,c:l.c,d:l.d,r:!!l.r,t:0,ids:[]};o.t+=l.n+(l.tx||0);o.ids.push(l.id)});
+  const inv={};Object.values(I).forEach(o=>{if(!o.r)(inv[o.c]=inv[o.c]||[]).push(o)});const ids=new Set(),pairs=[];
+  Object.values(I).filter(o=>o.r).sort((a,b)=>a.d.localeCompare(b.d)).forEach(r=>{const L=(inv[r.c]||[]).filter(x=>!x.used&&Math.abs(x.t+r.t)<0.01&&x.t>0);
+    const gap=x=>(new Date(r.d+'T12:00:00')-new Date(x.d+'T12:00:00'))/864e5;const m=L.filter(x=>gap(x)>=0&&gap(x)<=14).sort((a,b)=>gap(a)-gap(b))[0];
+    if(m){m.used=1;m.ids.concat(r.ids).forEach(i=>ids.add(i));pairs.push({c:r.c,d:m.d,t:m.t})}});
+  _corr={n:S.lines.length,f:S.lines[0],ids,pairs};return _corr}
+const isCorr=l=>corrInfo().ids.has(l.id);
 function compute(){
   const P=prodMap(),D=docMap(),F=S.fill;
   const sale=[],zero=[],smp=[];
-  S.lines.forEach(l=>{if(isSample(l))smp.push(l);else if(isZero(l))zero.push(l);else sale.push(l)});
+  S.lines.forEach(l=>{if(isSample(l))smp.push(l);else if(isCorr(l))return;else if(isZero(l))zero.push(l);else sale.push(l)});
   const byKey={};sale.forEach(l=>{const k=l.inv+'|'+l.p;if(!byKey[k])byKey[k]=l});
   const free={},stand=[];
   zero.forEach(z=>{const s=byKey[z.inv+'|'+z.p];if(s)free[s.id]=(free[s.id]||0)+z.q;else stand.push(z)});
@@ -1250,7 +1260,8 @@ function salesFig(g,extra){const net=(g.svT||0)+(g.rtT||0),pre=(g.sv||0)+(g.rt||
   return h('div',{style:'margin-top:8px'},h('div',{style:'display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap'},
       h('div',{style:'flex:1 1 55%'},h('div',{class:'mute',style:'font-size:12.5px'},'صافي المبيعات بعد الضريبة'),h('b',{style:'font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums'},fmt(net))),
       h('div',{style:'flex:1 1 35%'},h('div',{class:'mute',style:'font-size:12.5px'},'صافي قبل الضريبة'),h('b',{style:'font-size:19px;font-variant-numeric:tabular-nums'},fmt(pre))),extra||''),
-    h('div',{class:'mute',style:'font-size:12px;margin-top:6px;line-height:1.7'},'🧾 '+(g.ninv||0)+' فاتورة بيع • إجمالي البيع '+fmt(g.svT||0)+' • مرتجعات '+fmt(Math.abs(g.rtT||0))+' (بعد الضريبة)'))}
+    h('div',{class:'mute',style:'font-size:12px;margin-top:6px;line-height:1.7'},'🧾 '+(g.ninv||0)+' فاتورة بيع • إجمالي البيع '+fmt(g.svT||0)+' • مرتجعات '+fmt(Math.abs(g.rtT||0))+' (بعد الضريبة)'),
+    g.crN?h('div',{class:'mute',style:'font-size:11.5px'},'↩️ '+g.crN+' فاتورة أُلغيت بتصحيح محاسبي ('+fmt(g.crT||0)+') — غير محسوبة في الإجمالي والمرتجعات'):'')}
 const colRegs=()=>new Set([...(S.me.cregs||[])].concat([...(S.me.custs||[])].map(custReg).filter(Boolean)));
 function secSum(el){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(0,7);
   const rng=perRng();
@@ -1259,11 +1270,11 @@ function secSum(el){const P=ui.ssp||(ui.ssp={p:'m'});const T=today(),m0=T.slice(
   if(P.p==='c'){const f=h('input',{type:'date',value:rng[0],onchange:e=>{P.f=e.target.value;render()}}),t=h('input',{type:'date',value:rng[1],onchange:e=>{P.t=e.target.value;render()}});
     el.append(h('div',{class:'grid2'},h('div',{},h('label',{class:'fl'},'من'),f),h('div',{},h('label',{class:'fl'},'إلى'),t)))}
   const regs=isAdmin()?regions().map(r=>r.id).concat(['']):isCol()&&!isRep()?[...colRegs()]:[...(S.me.regs||[])];const G={};regs.forEach(r=>{G[r]={s:0,rt:0,sT:0,rtT:0,c:0,inv:new Set(),cu:new Set()}});
-  S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1])return;const g=G[lineRegion(l)||''];if(!g)return;const t=l.n+(l.tx||0);if(l.r){g.rt+=l.n;g.rtT+=t}else{g.s+=l.n;g.sT+=t;g.inv.add(l.inv);g.cu.add(l.c)}});
+  const CR=corrInfo().ids;let crN=0,crT=0;S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1])return;const g=G[lineRegion(l)||''];if(!g)return;if(CR.has(l.id)){if(!l.r){g.crN=(g.crN||new Set()).add(l.inv);g.crT=(g.crT||0)+l.n+(l.tx||0)}return}const t=l.n+(l.tx||0);if(l.r){g.rt+=l.n;g.rtT+=t}else{g.s+=l.n;g.sT+=t;g.inv.add(l.inv);g.cu.add(l.c)}});
   Object.values(S.ev||{}).forEach(e=>{if(e.del||e.k!=='pay'||e.d<rng[0]||e.d>rng[1])return;const g=G[custReg(e.c)||''];if(g)g.c+=+e.amt||0});
-  const tot={s:0,rt:0,sT:0,rtT:0,c:0,inv:0,cu:0};regs.forEach(r=>{const g=G[r];tot.s+=g.s;tot.rt+=g.rt;tot.sT+=g.sT;tot.rtT+=g.rtT;tot.c+=g.c;tot.inv+=g.inv.size;tot.cu+=g.cu.size});
+  const tot={s:0,rt:0,sT:0,rtT:0,c:0,inv:0,cu:0};regs.forEach(r=>{const g=G[r];tot.s+=g.s;tot.rt+=g.rt;tot.sT+=g.sT;tot.rtT+=g.rtT;tot.crN=(tot.crN||0)+(g.crN?g.crN.size:0);tot.crT=(tot.crT||0)+(g.crT||0);tot.c+=g.c;tot.inv+=g.inv.size;tot.cu+=g.cu.size});
   const card=(title,g,hl,own)=>h('div',{class:'card',style:hl?'border:2px solid var(--pri)':''},h('div',{class:'row'},h('b',{class:'grow',style:'font-size:17px'},title),own===false?h('span',{},'👔'):''),
-    salesFig({sv:g.s,rt:g.rt,svT:g.sT,rtT:g.rtT,ninv:g.inv.size!=null?g.inv.size:g.inv}),
+    salesFig({sv:g.s,rt:g.rt,svT:g.sT,rtT:g.rtT,ninv:g.inv.size!=null?g.inv.size:g.inv,crN:g.crN&&g.crN.size!=null?g.crN.size:(g.crN||0),crT:g.crT||0}),
     h('div',{class:'row',style:'margin-top:8px;padding-top:8px;border-top:1px solid var(--line);gap:8px'},h('span',{class:'mute grow'},'💵 التحصيل'),h('b',{style:'font-size:18px;color:#2e7d32'},fmt(g.c)),h('span',{class:'mute',style:'font-size:12px'},'• '+(g.cu.size!=null?g.cu.size:g.cu)+' عميل')));
   if(isAdmin())el.append(h('button',{class:'btn',style:'width:100%;margin-bottom:8px',onclick:()=>dfCompare()},'🧮 مقارنة بتقارير دفترة للمناديب'));
   el.append(h('div',{class:'note'},'من '+rng[0].split('-').reverse().join('/')+' إلى '+rng[1].split('-').reverse().join('/')));
@@ -1294,8 +1305,8 @@ function secFill(el){
   if(isAdmin()&&ui.freg)rows=rows.filter(r=>ui.freg==='-'?!r.reg:r.reg===ui.freg);
   {const rng=perRng(),rk=new Set(rows.map(r=>lineRegion(r.l)||''));const adminF=isAdmin()?(ui.freg||null):null;
     const okR=l=>{const g=lineRegion(l)||'';if(isAdmin())return !adminF||(adminF==='-'?!g:g===adminF);if(isRep()&&S.me.regs&&S.me.regs.size>1)return g===ui.rtab;if(isCol()&&!isRep())return colRegs().has(g);return !S.me.regs||S.me.regs.has(g)};
-    let sv=0,rt=0,svT=0,rtT=0;const inv=new Set();S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1]||!okR(l))return;const t=l.n+(l.tx||0);if(l.r){rt+=l.n;rtT+=t}else{sv+=l.n;svT+=t;inv.add(l.inv)}});
-    el.append(perBox('💰 إجمالي المبيعات'+(isAdmin()?(adminF?' — '+(adminF==='-'?'بدون منطقة':regName(adminF)):' — كل المناطق'):isRep()&&S.me.regs&&S.me.regs.size>1?' — '+regName(ui.rtab):''),salesFig({sv,rt,svT,rtT,ninv:inv.size})))}
+    let sv=0,rt=0,svT=0,rtT=0;const inv=new Set(),crI=new Set();let crT=0;const CR=corrInfo().ids;S.lines.forEach(l=>{if(isSample(l)||l.d<rng[0]||l.d>rng[1]||!okR(l))return;if(CR.has(l.id)){if(!l.r){crI.add(l.inv);crT+=l.n+(l.tx||0)}return}const t=l.n+(l.tx||0);if(l.r){rt+=l.n;rtT+=t}else{sv+=l.n;svT+=t;inv.add(l.inv)}});
+    el.append(perBox('💰 إجمالي المبيعات'+(isAdmin()?(adminF?' — '+(adminF==='-'?'بدون منطقة':regName(adminF)):' — كل المناطق'):isRep()&&S.me.regs&&S.me.regs.size>1?' — '+regName(ui.rtab):''),salesFig({sv,rt,svT,rtT,ninv:inv.size,crN:crI.size,crT})))}
   const todo=rows.filter(r=>!r.done);
   el.append(h('div',{class:'kpis'},
     h('div',{class:'kpi'},h('div',{class:'v '+(todo.length?'neg':'pos')},todo.length),h('div',{class:'l'},'سطر غير مكتمل البيانات')),
