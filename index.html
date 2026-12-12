@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797070537';
+const APP_VER='1797070911';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -679,6 +679,7 @@ function prodSorted(){const o=(S.settings||{}).prodOrder;const L=S.products.slic
   if(Array.isArray(o)&&o.length){const ix=k=>{const i=o.indexOf(k);return i<0?1e6:i};return L.sort((a,b)=>ix(a.k)-ix(b.k)||prodRank(a.n)-prodRank(b.n)||a.n.localeCompare(b.n))}
   return L.sort((a,b)=>prodRank(a.n)-prodRank(b.n)||a.n.localeCompare(b.n))}
 const prodIdx=()=>{const m={};prodSorted().forEach((p,i)=>{m[p.k]=i});return m};
+function prodPlace(k,before){let L=prodSorted().map(p=>p.k).filter(x=>x!==k);const i=before==null?L.length:before===0?0:L.indexOf(before);L.splice(i<0?L.length:i,0,k);S.settings.prodOrder=L;saveSettings();render()}
 function prodMove(k,dir){const L=prodSorted().map(p=>p.k);const i=L.indexOf(k),j=i+dir;if(i<0||j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];S.settings.prodOrder=L;saveSettings();render()}
 /* ===== المقابل والأصناف لجهة الاتصال ===== */
 const PER={1:'شهريًا',3:'كل 3 أشهر',6:'كل 6 أشهر',12:'سنويًا'};
@@ -3192,8 +3193,13 @@ function secProd(el){
   el.append(h('div',{class:'note'},'تكلفة العبوة قبل الضريبة. عند تغير التكلفة أضف تكلفة جديدة بتاريخها، وتبقى الفواتير السابقة على التكلفة القديمة.'));
   el.append(h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>prodForm()},'+ صنف جديد')));
   if(!S.products.length)el.append(h('div',{class:'empty'},'تُضاف الأصناف تلقائيًا عند أول استيراد، أو يمكن إضافتها يدويًا.'));
-  el.append(h('button',{class:'chip'+(ui.pord?' on':''),style:'margin:4px 0 8px',onclick:()=>{ui.pord=!ui.pord;render()}},ui.pord?'✓ انتهيت من الترتيب':'↕️ ترتيب الأصناف'),ui.pord?h('div',{class:'note'},'حرّك الصنف لأعلى أو لأسفل بالأسهم. يُطبَّق هذا الترتيب على قوائم الأصناف في التطبيق كله (الـStock، أصناف الطبيب...).'):'');
+  el.append(h('button',{class:'chip'+(ui.pord?' on':''),style:'margin:4px 0 8px',onclick:()=>{ui.pord=!ui.pord;ui.pmv=null;render()}},ui.pord?'✓ انتهيت من الترتيب':'↕️ ترتيب الأصناف'),ui.pord?h('div',{class:'note'},'يُطبَّق هذا الترتيب على قوائم الأصناف في التطبيق كله (الـStock، أصناف الطبيب...).'):'');
   {const H=[...pHid()].filter(k=>!/\s/.test(k)||true);const names=[...new Set(H)];if(names.length&&isAdmin())el.append(h('details',{class:'note'},h('summary',{style:'cursor:pointer'},'🗑️ أصناف محذوفة ('+names.length+')'),...names.map(k=>h('div',{class:'row',style:'gap:8px;margin-top:4px'},h('span',{class:'grow'},k),h('button',{class:'chip',onclick:()=>prodUnhide(k)},'↩️ استعادة')))))}
+  if(ui.pord){const L=prodSorted();el.append(h('div',{class:'note'},ui.pmv?'اضغط على الصنف الذي تريد وضع «'+((L.find(p=>p.k===ui.pmv)||{}).n||'')+'» قبله، أو اختر «نقل لآخر القائمة».':'اضغط على الصنف المطلوب نقله ثم على مكانه الجديد، أو استخدم ⏫ لنقله لأول القائمة.'));
+    L.forEach((p,i)=>{const sel=ui.pmv===p.k;el.append(h('div',{class:'card row',style:'gap:8px;align-items:center;padding:8px 10px;cursor:pointer;'+(sel?'border:2px solid var(--pri);background:var(--soft)':''),onclick:()=>{if(!ui.pmv)ui.pmv=p.k;else if(ui.pmv===p.k)ui.pmv=null;else{const m=ui.pmv;ui.pmv=null;prodPlace(m,p.k);return}render()}},
+      h('b',{style:'width:26px;text-align:center;color:var(--mute)'},i+1),h('span',{class:'grow',style:'font-weight:'+(sel?'800':'600')},p.n),
+      h('button',{class:'chip',style:'padding:2px 8px',onclick:e=>{e.stopPropagation();ui.pmv=null;prodPlace(p.k,0)}},'⏫'),h('button',{class:'chip',style:'padding:2px 8px',onclick:e=>{e.stopPropagation();prodMove(p.k,-1)}},'▲'),h('button',{class:'chip',style:'padding:2px 8px',onclick:e=>{e.stopPropagation();prodMove(p.k,1)}},'▼')))});
+    if(ui.pmv)el.append(h('button',{class:'btn',style:'width:100%;margin-top:6px',onclick:()=>{const m=ui.pmv;ui.pmv=null;prodPlace(m,null)}},'⏬ نقل لآخر القائمة'));return}
   prodSorted().forEach(p=>{const c=curCost(p);el.append(h('div',{class:'card',onclick:()=>prodForm(p)},h('div',{class:'row',style:'gap:8px'},!ui.pord?'':h('div',{style:'display:flex;flex-direction:column;gap:2px;flex:none'},h('button',{class:'chip',style:'padding:2px 10px',onclick:e=>{e.stopPropagation();prodMove(p.k,-1)}},'▲'),h('button',{class:'chip',style:'padding:2px 10px',onclick:e=>{e.stopPropagation();prodMove(p.k,1)}},'▼')),
     h('div',{class:'grow'},h('b',{},p.n),h('div',{class:'mute'},p.vat?'عليه ضريبة 15%':'بدون ضريبة')),
     c==null?h('span',{class:'badge late'},'⚠️ بدون تكلفة'):h('b',{},fmt2(c)+' ر.س'))))});
