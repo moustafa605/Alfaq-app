@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797070911';
+const APP_VER='1797098566';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -347,7 +347,7 @@ const docReg=d=>d.cust?((hasBr(d.cust)&&cxRegion(d.complex))||custReg(d.cust)):c
 const hasBr=c=>{const u=S.customers[c]||{};return !!(u.mr||(u.br||[]).length)};
 const docCust=(d,c)=>d.cust?d.cust===c:!!(d.complex&&(d.complex===custName2(c)||d.complex===(S.customers[c]||{}).cx));
 const adminRegs=()=>{const v=(S.settings||{}).myRegs;if(Array.isArray(v))return v;const r=regions().find(x=>/جنوب/.test(x.name));return r?[r.id]:[]};
-const docRegSet=()=>{const v=ui.docAll;if(typeof v==='string'&&v&&(isAdmin()||!S.me.regs||S.me.regs.has(v)))return new Set([v]);if(isAdmin()&&!v){const a=adminRegs();return a.length?new Set(a):null}if(isAdmin())return null;return S.me.regs};
+const docRegSet=()=>{const v=ui.docAll;if(S.me.role==='col'){const cr=colRegs();return cr.size?cr:new Set(['__none'])}if(typeof v==='string'&&v&&(isAdmin()||!S.me.regs||S.me.regs.has(v)))return new Set([v]);if(isAdmin()&&!v){const a=adminRegs();return a.length?new Set(a):null}if(isAdmin())return null;return S.me.regs};
 const myContacts=()=>{const R=docRegSet();return R?S.doctors.filter(d=>R.has(docReg(d))):S.doctors};
 const myDoctors=()=>myContacts().filter(d=>roleOf(d)==='doc');
 const complexes=()=>[...new Set(S.doctors.map(d=>d.complex).concat(Object.values(S.customers).map(c=>c.cx)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
@@ -432,6 +432,7 @@ function remCard(d,n){
   return h('div',{class:'remc'+(due?' due':'')},
     h('div',{class:'row'},h('div',{class:'grow'},h('b',{},d.name),h('div',{class:'mute'},d.complex||'')),h('span',{class:'badge'+(due?' late':'')},(due?'⏰ ':'🔔 ')+fmtRem(n.rem))),
     n.t&&h('div',{class:'remt'},n.t),
+    n.byN&&n.byN!==S.me.name?h('div',{class:'mute',style:'font-size:12px'},'👤 أضافه: '+n.byN):'',
     h('div',{class:'btns'},d.phone?h('a',{class:'btn pri',href:waLink(d,msg),target:'_blank',rel:'noopener'},'فتح واتساب'):h('span',{class:'btn dis'},'رقم غير مكتمل'),
       h('button',{class:'btn ok',onclick:()=>mut(d.id,z=>{const x=(z.log||[]).find(y=>y.id===n.id);if(x)x.done=true;toast('تم ✓')})},'تم ✓')),
     h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>mut(d.id,z=>{const x=(z.log||[]).find(y=>y.id===n.id);if(x){const t=new Date();t.setHours(t.getHours()+2);x.rem=ymd(t)+'T'+pad(t.getHours())+':'+pad(t.getMinutes())}})},'تأجيل ساعتين'),
@@ -592,12 +593,12 @@ function remPage(d0){const body=h('div');let close;
     const i=dueInfo(d),tp=tpls(),msg=buildMsg(d,tp[(d.sent||0)%tp.length]);
     body.append(h('div',{class:'teamcard'},h('b',{style:'font-size:17px'},(ROLES[roleOf(d)]||{}).ic+' '+d.name),h('div',{},[d.specialty,custName2(d.cust)||d.complex].filter(Boolean).join(' • ')),
       h('div',{},d.phone?'📱 '+d.phone:'⚠️ لا يوجد رقم واتساب — أضفه من Accounts'),
-      h('div',{class:'btns'},d.phone?h('a',{class:'btn pri',href:waLink(d,msg),target:'_blank',rel:'noopener'},'💬 فتح واتساب'):'',h('button',{class:'btn ok',onclick:()=>{mut(d.id,z=>{z.last=today();z.sent=(z.sent||0)+1;delete z.snz});toast('تم تسجيل التواصل اليوم ✓');setTimeout(draw,50)}},'✓ تم التواصل اليوم')),
+      h('div',{class:'btns'},d.phone?h('a',{class:'btn pri',href:waLink(d,msg),target:'_blank',rel:'noopener'},'💬 فتح واتساب'):'',h('button',{class:'btn ok',onclick:()=>{mut(d.id,z=>{z.last=today();z.lastBy=S.me.name;z.sent=(z.sent||0)+1;delete z.snz});toast('تم تسجيل التواصل اليوم ✓');setTimeout(draw,50)}},'✓ تم التواصل اليوم')),
       h('button',{class:'btn',style:'width:100%;margin-top:8px',onclick:()=>docForm(d,null,()=>setTimeout(draw,50))},'✏️ تعديل / 🗑️ حذف جهة الاتصال')));
     // نبّهني
     const nt=h('input',{placeholder:'سبب التذكير (اختياري) — مثال: اسأله عن الطلبية'});
     body.append(h('div',{class:'card'},h('b',{},'⏰ نبّهني بخصوصه'),nt,h('div',{class:'mute',style:'margin:6px 0'},'متى؟'),
-      quickTimes(at=>{const n={id:uid(),d:today(),t:nt.value.trim()||'متابعة '+d.name,rem:at,by:S.me.id||'admin',done:false};mut(d.id,z=>{z.log=[n].concat(z.log||[])});toast('سيتم تنبيهك '+fmtAt(at)+' ✓');setTimeout(draw,60)})));
+      quickTimes(at=>{const n={id:uid(),d:today(),t:nt.value.trim()||'متابعة '+d.name,rem:at,by:S.me.id||'admin',byN:S.me.name,done:false};mut(d.id,z=>{z.log=[n].concat(z.log||[])});toast('سيتم تنبيهك '+fmtAt(at)+' ✓');setTimeout(draw,60)})));
     const Rm=(d.log||[]).filter(n=>n.rem&&!n.done).sort((a,b)=>a.rem.localeCompare(b.rem));
     Rm.forEach(n=>body.append(h('div',{class:'todo'+(n.rem<=nowStr()?' due':'')},h('span',{class:'grow'},h('b',{},'🔔 '+fmtAt(n.rem)),h('div',{class:'mute'},n.t||'')),
       h('button',{class:'chip',onclick:()=>{mut(d.id,z=>{const x=(z.log||[]).find(y=>y.id===n.id);if(x)x.done=true});setTimeout(draw,60)}},'تم ✓'),
@@ -660,7 +661,7 @@ function remNew(day,docs,pre,after){
   const t=h('input',{placeholder:'سبب التذكير (اختياري)'});
   const close=sheet(h('div',{},h('h2',{},'⏰ تذكير جديد'),q,res,t,h('div',{class:'mute',style:'margin:6px 0'},'متى؟'),
     quickTimes(at=>{if(!pick){toast('اختر جهة الاتصال أولًا');return}
-      const n={id:uid(),d:today(),t:t.value.trim()||'متابعة '+pick.name,rem:at,by:S.me.id||'admin',done:false};
+      const n={id:uid(),d:today(),t:t.value.trim()||'متابعة '+pick.name,rem:at,by:S.me.id||'admin',byN:S.me.name,done:false};
       mut(pick.id,z=>{z.log=[n].concat(z.log||[])});close();ui.calD=at.slice(0,10);render();if(after)setTimeout(after,50);toast('سيتم تنبيهك '+fmtAt(at)+' ✓')})));
 }
 /* تنبيه بالدقيقة + تذكير بإكمال قائمة اليوم */
@@ -1003,7 +1004,7 @@ const root=()=>document.getElementById('app');
 function tabsFor(){
   const r=S.me.role;
   if(r==='view')return[['stats','Reports'],['coll','Collection'],['mine','مساحتي']];
-  if(r==='col')return S.me.sv?[['coll','Collection'],['sales','Sales'],['mine','مساحتي']]:[['coll','Collection'],['mine','مساحتي']];
+  if(r==='col')return S.me.sv?[['today','التنبيهات'],['docs','Accounts'],['coll','Collection'],['sales','Sales'],['mine','مساحتي']]:[['coll','Collection'],['mine','مساحتي']];
   if(r==='join'||r==='none')return[];
   const t=[['today','التنبيهات'],['docs','Accounts'],['sales','Sales']];
   if(r==='admin'||S.settings.repStats)t.push(['stats','Reports']);
@@ -1085,6 +1086,7 @@ function viewToday(el){
   if(!due.length)el.append(h('div',{class:'empty'},tot?'تم إنجاز قائمة المتابعة اليوم 👏':'لا توجد رسائل متابعة متكررة اليوم'));
   due.slice(0,60).forEach(x=>el.append(card(x)));
   if(due.length>60)el.append(h('div',{class:'note'},'يُعرض أول 60 فقط (الأكثر تأخرًا).'));
+  if(done.length){el.append(h('h3',{},'✓ تم التواصل اليوم ('+done.length+')'));done.forEach(x=>el.append(h('div',{class:'custrow',onclick:()=>remPage(x.d)},h('div',{class:'grow'},h('b',{},x.d.name),h('div',{class:'mute'},(x.d.complex||'')+(x.d.lastBy?' • بواسطة '+(x.d.lastBy===S.me.name?'أنت':x.d.lastBy):''))),h('span',{class:'chip',style:'color:#2e7d32'},'✓'))))}
   contactsList(el);
 }
 function card(x){
@@ -1101,7 +1103,7 @@ function card(x){
   const link=d.phone?h('a',{class:'btn pri',href:waLink(d,text),target:'_blank',rel:'noopener'},'فتح واتساب'):h('span',{class:'btn dis'},'رقم غير مكتمل');
   const ta=h('textarea',{oninput:e=>{ui.msg[d.id]=e.target.value;if(d.phone)link.setAttribute('href',waLink(d,e.target.value))}},text);
   c.append(ta,h('div',{class:'btns'},link,
-    h('button',{class:'btn ok',onclick:()=>{ui.open=null;mut(d.id,z=>{z.last=today();z.sent=(z.sent||0)+1;delete z.snz});delete ui.msg[d.id];toast('تم التسجيل ✓')}},'تم الإرسال ✓')),
+    h('button',{class:'btn ok',onclick:()=>{ui.open=null;mut(d.id,z=>{z.last=today();z.lastBy=S.me.name;z.sent=(z.sent||0)+1;delete z.snz});delete ui.msg[d.id];toast('تم التسجيل ✓')}},'تم الإرسال ✓')),
     h('div',{class:'btns'},
     h('button',{class:'btn',onclick:async()=>{try{await navigator.clipboard.writeText(ta.value);toast('تم النسخ')}catch(e){toast('انسخ النص يدويًا')}}},'نسخ'),
     h('button',{class:'btn',onclick:()=>{ui.open=null;mut(d.id,z=>{z.snz=addDays(1)})}},'تأجيل إلى الغد'),
