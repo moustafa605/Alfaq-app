@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: sync | probe
+        description: sync | quick | probe
         default: sync
       from:
         description: from date YYYY-MM-DD (optional, default all history)
@@ -35,6 +35,6 @@ jobs:
           DAFTRA_API_KEY: ${{ secrets.DAFTRA_API_KEY || secrets.DAFTARA_API_KEY }}
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           FROM: ${{ github.event.inputs.from }}
-          MODE: ${{ github.event.schedule == '*/10 3-20 * * *' && 'quick' || 'full' }}
+          MODE: ${{ (github.event.schedule == '*/10 3-20 * * *' || github.event.inputs.mode == 'quick') && 'quick' || 'full' }}
         run: |
           cd sync && npm i firebase-admin@12 --silent >/dev/null 2>&1 && cd .. && node sync/daftra.mjs
