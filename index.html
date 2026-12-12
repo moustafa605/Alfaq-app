@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797034102';
+const APP_VER='1797070537';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -3200,8 +3200,12 @@ function secProd(el){
 }
 /* حذف صنف من كل الحسابات: يتشال من الأصناف ويتخفى من المخزون ومايرجعش مع مزامنة دفترة */
 const pHid=()=>new Set((S.settings||{}).pHide||[]);
-function prodHide(k,name){const H=pHid();H.add(k);if(name)H.add(normP(name));S.settings.pHide=[...H];saveSettings();S.products=S.products.filter(x=>x.k!==k&&normP(x.n||'')!==normP(name||''));saveProducts();toast('تم حذف الصنف من كل الحسابات');render()}
-function prodUnhide(k){S.settings.pHide=[...pHid()].filter(x=>x!==k);saveSettings();if(window.dfEnsure)try{dfEnsure()}catch(e){}toast('تمت استعادة الصنف');render()}
+function prodHide(k,name){const H=pHid();H.add(k);if(name)H.add(normP(name));S.settings.pHide=[...H];const old=S.products.find(x=>x.k===k||normP(x.n||'')===normP(name||''));if(old)S.settings.pHideObj=Object.assign({},S.settings.pHideObj||{},{[k]:old});saveSettings();S.products=S.products.filter(x=>x.k!==k&&normP(x.n||'')!==normP(name||''));saveProducts();toast('تم حذف الصنف من كل الحسابات');render()}
+function prodUnhide(k){const nk=normP(k);S.settings.pHide=[...pHid()].filter(x=>x!==k&&normP(x)!==nk);
+  const saved=((S.settings.pHideObj||{})[k])||Object.values(S.settings.pHideObj||{}).find(o=>normP(o.n||'')===nk||o.k===k);
+  if(!S.products.some(x=>x.k===k||normP(x.n||'')===nk)){const l=S.lines.find(l=>l.p===k||normP(l.pn||'')===nk);
+    S.products.push(Object.assign({costs:[]},saved||{},{k:saved?saved.k:(l?l.p:k),n:saved?saved.n:(l?l.pn||l.p:k)}));saveProducts()}
+  if(S.settings.pHideObj){delete S.settings.pHideObj[k]}saveSettings();toast('تمت استعادة الصنف');render()}
 function prodForm(p){
   const isNew=!p;p=p||{k:'',n:'',vat:true,costs:[]};
   const costs=cl(p.costs||[]);
