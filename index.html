@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797100012';
+const APP_VER='1797107120';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -348,7 +348,7 @@ const hasBr=c=>{const u=S.customers[c]||{};return !!(u.mr||(u.br||[]).length)};
 const docCust=(d,c)=>d.cust?d.cust===c:!!(d.complex&&(d.complex===custName2(c)||d.complex===(S.customers[c]||{}).cx));
 const adminRegs=()=>{const v=(S.settings||{}).myRegs;if(Array.isArray(v))return v;const r=regions().find(x=>/جنوب/.test(x.name));return r?[r.id]:[]};
 const docRegSet=()=>{const v=ui.docAll;if(S.me.role==='col'){const cr=colRegs();return cr.size?cr:new Set(['__none'])}if(typeof v==='string'&&v&&(isAdmin()||!S.me.regs||S.me.regs.has(v)))return new Set([v]);if(isAdmin()&&!v){const a=adminRegs();return a.length?new Set(a):null}if(isAdmin())return null;return S.me.regs};
-const myContacts=()=>{const R=docRegSet();return R?S.doctors.filter(d=>R.has(docReg(d))):S.doctors};
+const myContacts=()=>{const R=docRegSet();if(!R)return S.doctors;return S.doctors.filter(d=>{const r=docReg(d);if(r)return R.has(r);const cr=d.cust?custRegs(d.cust):[];if(cr.length)return cr.some(x=>R.has(x));return isAdmin()&&!ui.docAll})};
 const myDoctors=()=>myContacts().filter(d=>roleOf(d)==='doc');
 const complexes=()=>[...new Set(S.doctors.map(d=>d.complex).concat(Object.values(S.customers).map(c=>c.cx)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
 const myComplexes=()=>{const R=docRegSet();return complexes().filter(c=>!R||R.has(cxRegion(c)))};
@@ -619,6 +619,7 @@ function contactsList(el){const all=myContacts();
   if(!all.length){el.append(h('div',{class:'empty'},'لا توجد جهات اتصال بعد — أضفها من Accounts'));return}
   const cxn=d=>custName2(d.cust)||d.complex||'بدون مجمع';
   const L=all.filter(d=>hit(d.name+' '+cxn(d)+' '+(d.specialty||''),ui.tq)).sort((a,b)=>cxn(a).localeCompare(cxn(b),'ar')||a.name.localeCompare(b.name,'ar'));
+  if(!L.length&&(ui.tq||'').trim()&&isAdmin()){const o=S.doctors.filter(d=>hit(d.name+' '+cxn(d)+' '+(d.specialty||''),ui.tq));if(o.length){el.append(h('div',{class:'note'},'لا توجد نتائج في المنطقة المختارة، لكن يوجد '+o.length+' في مناطق أخرى: '+[...new Set(o.map(d=>regName(docReg(d))||'بدون منطقة'))].join('، ')),h('button',{class:'btn',style:'width:100%',onclick:()=>{ui.docAll=true;render()}},'🌐 عرض جميع المناطق'));return}}
   const g={};L.forEach(d=>{(g[cxn(d)]=g[cxn(d)]||[]).push(d)});
   Object.entries(g).slice(0,ui.more.tq||60).forEach(([cx,ds])=>{const box=h('div',{class:'card',style:'padding:6px 12px'});
     ds.forEach(d=>{const i=dueInfo(d),nr=(d.log||[]).filter(n=>n.rem&&!n.done).length;
@@ -1069,6 +1070,7 @@ function mnav(){return h('div',{class:'mnav'},h('button',{onclick:()=>{ui.month=
 function viewToday(el){
   pendBanner(el);
   if(!S.loaded){el.append(h('div',{class:'empty'},'جارٍ تحميل البيانات...'));return;}
+  docRegChips(el);
   const docs=myContacts();
   const t=today();
   const list=docs.map(d=>({d,i:dueInfo(d)}));
@@ -1113,11 +1115,12 @@ function card(x){
   return c;
 }
 
-/* ================= الدكاترة ================= */
-function viewDocs(el){
-  {const a=isAdmin()?adminRegs():[],mine=isAdmin()?null:S.me.regs;const RG=isAdmin()?regions():regions().filter(r=>!mine||mine.has(r.id));
+function docRegChips(el){const a=isAdmin()?adminRegs():[],mine=isAdmin()?null:S.me.regs;const RG=isAdmin()?regions():regions().filter(r=>!mine||mine.has(r.id));
     if(isAdmin()){const b=(v,l)=>h('button',{class:'chip'+(ui.docAll===v||(!ui.docAll&&v===false)?' on':''),onclick:()=>{ui.docAll=v;render()}},l);
       el.append(h('div',{class:'seg scroll'},isAdmin()?b(false,'📍 منطقتي'+(a.length?' ('+a.map(regName).join('، ')+')':'')):b(false,'📍 كل مناطقي'),...RG.filter(r=>!isAdmin()||!(a.length===1&&a[0]===r.id)).map(r=>b(r.id,r.name)),isAdmin()?b(true,'🌐 جميع المناطق'):''))}}
+/* ================= الدكاترة ================= */
+function viewDocs(el){
+  docRegChips(el);
   el.append(liveSearch('accq',ui.accq,v=>ui.accq=v,'🔎 بحث في كل الحسابات: عميل / مجمع / دكتور / صيدلي / رقم'));
   if((ui.accq||'').trim()){accSearch(el,ui.accq.trim());return}
   el.append(h('div',{class:'seg scroll'},[['cx','المجمعات'],['all','👥 كل جهات الاتصال']].map(([k,l])=>h('button',{class:'chip'+((ui.dv||'cx')===k?' on':''),onclick:()=>{ui.dv=k;render()}},l))));
