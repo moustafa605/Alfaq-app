@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797031569';
+const APP_VER='1797034102';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2645,12 +2645,12 @@ function viewColl(el){
       MC.forEach(c=>{const r=custReg(c);if(r in bal)bal[r]+=(LG[c]||{}).bal||0});const tp=cr.reduce((a,id)=>a+pay[id],0),tb=cr.reduce((a,id)=>a+bal[id],0);
       el.append(h('div',{class:'card',style:'border:2px solid var(--pri)'},h('b',{},'📊 إجمالي كل مناطقك'),h('div',{class:'grid2',style:'margin-top:6px'},
         h('div',{},h('div',{class:'mute'},'💵 المحصَّل '+mlabel(mo)),h('b',{style:'font-size:20px;color:#2e7d32'},fmt(tp))),h('div',{},h('div',{class:'mute'},'إجمالي المديونية'),h('b',{style:'font-size:20px'},fmt(tb))))));
-      el.append(h('div',{class:'regtabs'},cr.map(id=>h('button',{class:ui.creg===id?'on':'',onclick:()=>{ui.creg=id;window.scrollTo(0,0);render()}},'📍 '+regName(id),h('small',{},MC.filter(c=>custReg(c)===id).length+' عميل'),h('small',{style:'font-weight:700'+(ui.creg===id?'':';color:#2e7d32')},'💵 '+fmt(pay[id]))))))}}
+      el.append(h('div',{class:'regtabs'},cr.map(id=>h('button',{class:ui.creg===id?'on':'',onclick:()=>{ui.creg=id;window.scrollTo(0,0);render()}},'📍 '+regName(id),h('small',{},MC.filter(c=>custReg(c)===id).length+' عميل'),h('small',{style:'font-weight:700'+(ui.creg===id?'':';color:#2e7d32')},'💵 محصَّل '+MONTHS[+mo.slice(5)-1]+': '+fmt(pay[id]))))))}}
   else if(cr.length>1){if(ui.creg&&!cr.includes(ui.creg))ui.creg='';
     const mo=today().slice(0,7),MC=myCusts(),LG=ledger();const pay={'':0},bal={'':0};cr.forEach(id=>{pay[id]=0;bal[id]=0});
     Object.values(S.ev||{}).forEach(e=>{if(e.del||e.k!=='pay'||!e.d||e.d.slice(0,7)!==mo)return;const r=custReg(e.c);pay['']+=+e.amt||0;if(r in pay)pay[r]+=+e.amt||0});
     MC.forEach(c=>{const r=custReg(c),b=(LG[c]||{}).bal||0;bal['']+=b;if(r in bal)bal[r]+=b});
-    const tb=(k,label)=>h('button',{class:(ui.creg||'')===k?'on':'',onclick:()=>{ui.creg=k;window.scrollTo(0,0);render()}},label,h('small',{style:'font-weight:700'},'💵 '+fmt(pay[k])),h('small',{},'مديونية '+fmt(bal[k])));
+    const tb=(k,label)=>h('button',{class:(ui.creg||'')===k?'on':'',onclick:()=>{ui.creg=k;window.scrollTo(0,0);render()}},label,h('small',{style:'font-weight:700'},'💵 محصَّل '+MONTHS[+mo.slice(5)-1]+': '+fmt(pay[k])),h('small',{},'المديونية: '+fmt(bal[k])));
     el.append(h('div',{class:'regtabs wrap'},tb('','📊 الكل'),cr.map(id=>tb(id,'📍 '+regName(id)))))}
   else if(isCol())ui.creg='';
   if((isCol()||canNote())&&ui.csec!=='mt'){const LGm=ledger();const lt=myCusts().filter(c=>((LGm[c]&&Math.abs(LGm[c].bal)>0.5)||(S.customers[c]||{}).mt)&&!['ok','na'].includes(mtInfo(c).st));const nl=lt.filter(c=>mtInfo(c).st==='late').length;
