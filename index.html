@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797192985';
+const APP_VER='1797193364';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1148,17 +1148,21 @@ function accSearch(el,q){const DR=docRegSet();
   if(ds.length){el.append(h('h3',{},'👥 جهات الاتصال ('+ds.length+')'));ds.forEach(d=>{const o=ROLES[roleOf(d)]||{ic:'👤',t:''};
     el.append(h('div',{class:'custrow',onclick:()=>docForm(d)},h('div',{class:'grow'},h('b',{},o.ic+' '+d.name),h('div',{class:'mute'},(d.complex||'')+(d.phone?' • '+d.phone:''))),h('span',{class:'chip'},o.t||'')))})}
 }
-function cxList(el){
+let _lastInv=null;const lastInvMap=()=>{const k=S.lines.length+'|'+((S.dftr||{}).at||0);if(_lastInv&&_lastInv.k===k)return _lastInv.m;const m={};S.lines.forEach(l=>{if(!isSample(l)&&!l.r&&(!m[l.c]||l.d>m[l.c]))m[l.c]=l.d});_lastInv={k,m};return m};
+let _cxLG=null;function autoSt(c){const LX=(_cxLG||(_cxLG=ledger()))[c];if(LX&&LX.lvl>=6&&LX.bal>0.5)return{k:'od',t:'🔴 مديونية متأخرة '+LVL_S[LX.lvl]+' — '+fmt(LX.odAmt||LX.bal),c:'#c62828',r:0.5};
+  const ld=lastInvMap()[c];if(ld){const dd=dayNum(today())-dayNum(ld);if(dd>90)return{k:'stopbuy',t:'🛑 متوقف عن الشراء منذ '+dd+' يوم',c:'#8d6e63',r:5}}return null}
+const autoRank=c=>{const m=mxRank(c);if(m)return m;const a=autoSt(c);return a?a.r:0};
+function cxList(el){_cxLG=ledger();
   const DR=docRegSet();const base=Object.keys(S.customers).filter(c=>!/عينات/.test(custName2(c))&&!(S.customers[c]||{}).regs&&(!S.me.regs||custRegs(c).some(r=>S.me.regs.has(r))));const cs=repTabs(el,base.filter(c=>!DR||custRegs(c).some(r=>DR.has(r))),true),C=myContacts();const cnt={};
   cs.forEach(c=>{cnt[c]={};Object.keys(ROLES).forEach(k=>{cnt[c][k]=0})});C.forEach(d=>{cs.forEach(c=>{if(docCust(d,c))cnt[c][roleOf(d)]++})});
   el.append(h('div',{class:'note'},'كل مجمع / عميل في منطقتك. اضغط عليه لعرض وإضافة الأطباء والصيادلة والمحاسبين والإدارة التابعين له.'));
   el.append(liveSearch('cxq',ui.cxq,v=>ui.cxq=v,'🔎 ابحث باسم المجمع / العميل'));
   el.append(h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:()=>custEdit(null,(!ui.rtabAll&&ui.rtab)||(docRegSet()?[...docRegSet()][0]:''))},'+ إضافة مجمع / عميل'));
   const tot=c=>Object.values(cnt[c]).reduce((a,b)=>a+b,0);
-  const L=cs.filter(c=>hit(custName2(c),ui.cxq)).sort((a,b)=>mxRank(a)-mxRank(b)||tot(b)-tot(a)||custName2(a).localeCompare(custName2(b),'ar'));
+  const L=cs.filter(c=>hit(custName2(c),ui.cxq)).sort((a,b)=>autoRank(a)-autoRank(b)||tot(b)-tot(a)||custName2(a).localeCompare(custName2(b),'ar'));
   if(!L.length)el.append(h('div',{class:'empty'},cs.length?'لا توجد نتائج':'لا يوجد عملاء في منطقتك بعد'));
   L.slice(0,ui.more.cx||80).forEach(c=>{const n=cnt[c];
-    const nb=custBr(c).filter(b=>!DR||DR.has(b.reg)).length;const mk=(mxOf(c)||{}).k,mc=MXC[mk];el.append(h('div',{class:'custrow',style:mc?'border-inline-start:5px solid '+mc+(mk==='stop'?';opacity:.6':''):'',onclick:()=>cxPage(c)},h('div',{class:'grow'},h('b',{},custName2(c)),hasBr(c)?h('div',{class:'mute',style:'color:var(--pri)'},'🌐 '+nb+' فرع'+(DR?' في منطقتك':'')):'',custBadges(c),
+    const nb=custBr(c).filter(b=>!DR||DR.has(b.reg)).length;const mk=(mxOf(c)||{}).k,au=autoSt(c),mc=MXC[mk]||(au&&au.c);el.append(h('div',{class:'custrow',style:mc?'border-inline-start:5px solid '+mc+(mk==='stop'?';opacity:.6':''):'',onclick:()=>cxPage(c)},h('div',{class:'grow'},h('b',{},custName2(c)),au&&!MXC[mk]?h('div',{style:'font-size:12.5px;font-weight:600;color:'+au.c},au.t):'',hasBr(c)?h('div',{class:'mute',style:'color:var(--pri)'},'🌐 '+nb+' فرع'+(DR?' في منطقتك':'')):'',custBadges(c),
       h('div',{class:'mute'},tot(c)?Object.entries(ROLES).filter(([k])=>n[k]).map(([k,o])=>o.ic+' '+n[k]+' '+o.t).join(' • '):'لا توجد جهات اتصال بعد')),''))});
   if(L.length>(ui.more.cx||80))el.append(h('button',{class:'btn',style:'width:100%',onclick:()=>{ui.more.cx=(ui.more.cx||80)+80;render()}},'عرض المزيد'));
 }
