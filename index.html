@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797198318';
+const APP_VER='1797198600';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2640,7 +2640,7 @@ function openStmt(c){
     body.append(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['التاريخ','البيان','مدين','دائن','الرصيد'].map(t=>h('th',{},t)))),
       h('tbody',{},x.L.map(r=>{const k=r.x.k;const lbl=k==='inv'?(r.x.ret?'مرتجع ':'فاتورة ')+r.x.inv.replace(/^.*#/,'#')+(r.x.edited?' ✎':''):k==='pay'?'تحصيل '+(r.x.meth||'')+(r.x.note?' — '+r.x.note:''):k==='disc'?'خصم'+(r.x.note?' — '+r.x.note:''):k==='open'?'رصيد افتتاحي'+(r.x.note?' — '+r.x.note:''):'تسوية'+(r.x.note?' — '+r.x.note:'');
         const tr=h('tr',{style:ed?'cursor:pointer':''},h('td',{},r.d.split('-').reverse().join('/')),h('td',{},lbl),h('td',{class:'n'},r.dr?fmt2(r.dr):''),h('td',{class:'n pos'},r.cr?fmt2(r.cr):''),h('td',{class:'n'},fmt2(r.bal)));
-        if(ed)tr.addEventListener('click',()=>{if(k==='inv'){if(isAdmin())invEdit(r)}else if(r.x.src==='daftra')toast('سند قبض من دفترة — يُعدَّل من دفترة');else if(isAdmin()||k==='pay'||k==='disc')payForm(c,r.x)});return tr}).reverse()))));
+        if(ed)tr.addEventListener('click',()=>{if(k==='inv'){if(isAdmin())invEdit(r)}else if(r.x.src==='daftra')toast('سند قبض من دفترة — يُعدَّل من دفترة');else if(isAdmin()||k==='pay'||k==='disc')payForm(c,r.x)});return tr})))));
     if(DL)body.append(h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>exportStmt(x)},'⬇️ كشف الحساب Excel'),h('button',{class:'btn',onclick:()=>exportPdf('كشف حساب '+x.name,()=>stmtPrint(x))},'⬇️ PDF')));
   };
   stmtRefresh=draw;draw();
