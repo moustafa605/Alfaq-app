@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797193897';
+const APP_VER='1797198318';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1363,7 +1363,8 @@ function invCard(a,list){
       h('div',{style:'text-align:left'},h('div',{class:'invt'+(tot<0?' neg':'')},fmt2(tot)),h('span',{class:'badge'+(ok?'':' late')},ok?'مكتملة ✓':done+'/'+a.length+' مكتمل'))),
     h('div',{class:'invcn'},f.cn),h('div',{class:'mute'},a.length+' صنف'+(f.cx.indexOf('—')===0?'':' • '+f.cx)));
 }
-function page(title,sub,body,foot){return overlay(title,sub,body,foot)}
+const SRCH_K=['tq','accq','cxq','rcq','stq','cq'];
+function page(title,sub,body,foot){if(!document.querySelector('.fp')&&SRCH_K.some(k=>ui[k])){SRCH_K.forEach(k=>{ui[k]=''});setTimeout(()=>{try{render()}catch(e){}},0)}return overlay(title,sub,body,foot)}
 function openInvoice(a,list){
   const f=a[0],tot=a.reduce((s,r)=>s+r.n,0);
   const body=h('div');
