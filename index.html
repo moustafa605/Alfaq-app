@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797107120';
+const APP_VER='1797182087';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -895,6 +895,7 @@ function brSection(body,c,draw){const R=docRegSet();const all=custBr(c);const L=
   let last='';L.forEach(b=>{if(b.reg!==last){last=b.reg;body.append(h('h3',{},'📍 '+regName(b.reg)))}
     const n=S.doctors.filter(d=>d.cust===c&&d.complex===b.n);
     body.append(h('div',{class:'custrow',onclick:()=>brPage(c,b.id)},h('div',{class:'grow'},h('b',{},'🏬 '+b.n),h('div',{class:'mute'},n.length?Object.entries(ROLES).map(([k,o])=>{const x=n.filter(d=>roleOf(d)===k).length;return x?o.ic+' '+x+' '+o.t:''}).filter(Boolean).join(' • '):'لا توجد جهات اتصال بعد')),h('span',{class:'chip'},'›')))});
+  {const bn=new Set(all.map(b=>b.n));const C0=S.doctors.filter(d=>d.cust===c&&!bn.has(d.complex));body.append(h('h3',{},'🏢 جهات اتصال الشركة / الإدارة'+(C0.length?' ('+C0.length+')':'')),h('div',{class:'mute',style:'margin-bottom:6px'},'المحاسب والمدير والمشتريات… اللي مش تابعين لفرع معيّن.'));roleCards(body,C0,{cust:c},draw)}
   const loose=S.doctors.filter(d=>d.cust===c&&!isBr(c,d.complex)&&(!R||R.has(docReg(d))));
   if(loose.length){body.append(h('h3',{},'⚠️ جهات اتصال بدون فرع ('+loose.length+')'),h('div',{class:'note'},'افتح كل اسم واختار الفرع التابع له.'));roleCards(body,loose,{cust:c},draw)}}
 /* ================= العملاء متعددو المناطق ================= */
@@ -1221,8 +1222,8 @@ function docForm(d,preset,after){
   f.cust=h('select',{},h('option',{value:''},'— اختر المجمع / العميل —'),scope.map(c=>h('option',{value:c,selected:c===curC},custName2(c))));
   const legacy=h('div',{},inp('complex','أو اكتب اسم مجمع غير موجود في القائمة',{list:'cxs'}),h('datalist',{id:'cxs'},myComplexes().map(s=>h('option',{value:s}))),regWrap);
   f.br=h('select',{});const brWrap=h('div',{},h('label',{},'🏬 الفرع / المجمع'),f.br);
-  const syncL=()=>{legacy.style.display=f.cust.value?'none':'';const B=f.cust.value&&hasBr(f.cust.value)?custBr(f.cust.value).filter(b=>isAdmin()||mineReg(b.reg)):null;
-    brWrap.style.display=B?'':'none';f.br.textContent='';if(B){f.br.append(h('option',{value:''},'— اختر الفرع —'),...B.map(b=>h('option',{value:b.n,selected:b.n===d.complex},b.n+' ('+regName(b.reg)+')')));if(B.some(b=>b.n===d.complex))f.br.value=d.complex}};f.cust.addEventListener('change',syncL);syncL();
+  const syncL=()=>{legacy.style.display=f.cust.value?'none':'';let B=f.cust.value&&hasBr(f.cust.value)?custBr(f.cust.value).filter(b=>isAdmin()||mineReg(b.reg)):null;
+    if(B&&!B.length)B=null;brWrap.style.display=B?'':'none';f.br.textContent='';if(B){f.br.append(h('option',{value:''},'— اختر الفرع —'),h('option',{value:'__main',selected:!!d.cust&&(!d.complex||d.complex===custName2(f.cust.value))},'🏢 الشركة نفسها / الإدارة (بدون فرع)'),...B.map(b=>h('option',{value:b.n,selected:b.n===d.complex},b.n+' ('+regName(b.reg)+')')));if(B.some(b=>b.n===d.complex))f.br.value=d.complex}};f.cust.addEventListener('change',syncL);syncL();
   const dealWrap=h('div',{},dealBox(f,d));const syncD=()=>{dealWrap.style.display=ROLE_PRODS(f.role.value)?'':'none'};f.role.addEventListener('change',syncD);syncD();
   const close=sheet(h('div',{},h('h2',{},isNew?'+ '+ROLES[rl].one+' جديد':'تعديل البيانات'),
     h('label',{},'النوع'),f.role,
@@ -1234,7 +1235,7 @@ function docForm(d,preset,after){
     h('label',{},'ملاحظات ثابتة'),f.notes,
     h('div',{class:'btns'},
       h('button',{class:'btn pri',onclick:()=>{
-        const name=f.name.value.trim();const cu=f.cust.value;const mrc=cu&&hasBr(cu);if(mrc&&!f.br.value&&custBr(cu).length){toast('اختر الفرع');return}const cx=cu?(mrc&&f.br.value?f.br.value:custName2(cu)):f.complex.value.trim();if(!name){toast('أدخل الاسم');return}
+        const name=f.name.value.trim();const cu=f.cust.value;const mrc=cu&&hasBr(cu);if(mrc&&!f.br.value&&f.br.options.length>1){toast('اختر الفرع من القائمة');return}const cx=cu?(mrc&&f.br.value&&f.br.value!=='__main'?f.br.value:custName2(cu)):f.complex.value.trim();if(!name){toast('أدخل الاسم');return}
         if(cu){d.cust=cu;const r=custReg(cu);if(r&&!S.complexes[cx]&&!mrc){S.complexes[cx]=r;saveCx()}}else delete d.cust;d.role=f.role.value;
         if(cx&&f.reg.value&&S.complexes[cx]!==f.reg.value&&(isAdmin()||!S.complexes[cx])){S.complexes[cx]=f.reg.value;saveCx()}
         if(!cu&&isRep()&&cx&&!S.me.regs.has(cxRegion(cx))){toast('هذا المجمع تابع لمنطقة أخرى');return}
