@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797200969';
+const APP_VER='1797203536';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -372,7 +372,7 @@ function normPhone(v){let p=String(v||'').replace(/\D/g,'');if(!p)return '';
   if(/^5\d{8}$/.test(p))return '966'+p;
   if(/^01\d{9}$/.test(p))return '20'+p.slice(1);
   return p}
-const waLink=(d,m)=>'https://wa.me/'+normPhone(d.phone)+'?text='+encodeURIComponent(m);
+const waLink=(d,m)=>'https://wa.me/'+normPhone(d.phone);
 function mut(id,fn){const d=S.doctors.find(x=>x.id===id);if(d){fn(d);saveDoctors();render();}}
 /* ===== ملاحظات الزيارات والتذكيرات ===== */
 const pad2=pad;
@@ -1112,10 +1112,9 @@ function card(x){
   if(!open)return c;
   const idx=ui.tpl[d.id]!=null?ui.tpl[d.id]:(d.sent||0)%tp.length;
   const text=ui.msg[d.id]!=null?ui.msg[d.id]:buildMsg(d,tp[idx%tp.length]);
-  c.append(h('div',{class:'chips'},tp.map((_,i)=>h('button',{class:'chip'+(i===idx?' on':''),onclick:()=>{ui.tpl[d.id]=i;delete ui.msg[d.id];render()}},'رسالة '+(i+1)))));
   const link=d.phone?h('a',{class:'btn pri',href:waLink(d,text),target:'_blank',rel:'noopener'},'فتح واتساب'):h('span',{class:'btn dis'},'رقم غير مكتمل');
   const ta=h('textarea',{oninput:e=>{ui.msg[d.id]=e.target.value;if(d.phone)link.setAttribute('href',waLink(d,e.target.value))}},text);
-  c.append(ta,h('div',{class:'btns'},link,
+  c.append(h('div',{class:'btns'},link,
     h('button',{class:'btn ok',onclick:()=>{ui.open=null;mut(d.id,z=>{z.last=today();z.lastBy=S.me.name;z.sent=(z.sent||0)+1;delete z.snz});delete ui.msg[d.id];toast('تم التسجيل ✓')}},'تم الإرسال ✓')),
     h('div',{class:'btns'},
     h('button',{class:'btn',onclick:async()=>{try{await navigator.clipboard.writeText(ta.value);toast('تم النسخ')}catch(e){toast('انسخ النص يدويًا')}}},'نسخ'),
