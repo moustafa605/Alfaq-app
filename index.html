@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797200170';
+const APP_VER='1797200969';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1337,7 +1337,7 @@ function secFill(el){
     el.append(perBox('💰 إجمالي المبيعات'+(isAdmin()?(adminF?' — '+(adminF==='-'?'بدون منطقة':regName(adminF)):' — كل المناطق'):isRep()&&S.me.regs&&S.me.regs.size>1?' — '+regName(ui.rtab):''),salesFig({sv,rt,svT,rtT,ninv:inv.size,crN:crI.size,crT})))}
   const todo=rows.filter(r=>!r.done);
   el.append(h('div',{class:'kpis'},
-    h('div',{class:'kpi'},h('div',{class:'v '+(todo.length?'neg':'pos')},todo.length),h('div',{class:'l'},'سطر غير مكتمل البيانات')),
+    h('div',{class:'kpi'},h('div',{class:'v '+(todo.length?'neg':'pos')},todo.length),h('div',{class:'l'},'صنف في الفواتير لم يُحدَّد طبيبه')),
     h('div',{class:'kpi'},h('div',{class:'v'},pct(rows.length-todo.length,rows.length)),h('div',{class:'l'},'نسبة الاستكمال'))));
   const ctrls=h('div',{class:'grid2'},
     h('select',{value:ui.fst,onchange:e=>{ui.fst=e.target.value;render()}},h('option',{value:'todo'},'غير المكتمل فقط'),h('option',{value:'all'},'جميع الفواتير')),
