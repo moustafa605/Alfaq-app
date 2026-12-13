@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797193364';
+const APP_VER='1797193897';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1784,7 +1784,8 @@ async function dfEnsure(){if(_dfBusy||!S.settings.dfLive)return;const L=S.lines.
   try{let ch=false,chP=false;
     const cli=(await dfGet('dftr_cli')||{}).m||{};
     const seenP=new Set(S.products.map(x=>x.k).concat([...pHid()]));L.forEach(l=>{if(!seenP.has(l.p)&&!isSample(l)&&!/^خصم على إجمالي الفاتورة/.test(l.pn||'')){seenP.add(l.p);S.products.push({k:l.p,n:l.pn,vat:l.tx!==0,costs:[]});chP=true}});
-    const CD=S.settings.cDel||{};L.forEach(l=>{if(S.customers[l.c])return;if(CD[l.c]&&!(l.d>CD[l.c]))return;const rg=dfSugReg(cli[l.c]);S.customers[l.c]=isSample(l)?{n:l.cn,regs:guessSampleRegs(l.cn)}:rg?{n:l.cn,cx:'',reg:rg}:{n:l.cn,cx:'',reg:'',nw:1};ch=true});
+    const GEN=/^\s*(عميل\s*(فردي|نقدي)|walk.?in|cash)/i;Object.entries(cli).forEach(([k,v])=>{const u=S.customers[k];if(u&&v&&v.n&&GEN.test(v.n)&&!GEN.test(u.n||'')){S.customers[k]=Object.assign({},u,{n:v.n.trim()+' (فواتير بأسماء متفرقة)'});ch=true}});
+    const CD=S.settings.cDel||{};L.forEach(l=>{if(S.customers[l.c])return;if(CD[l.c]&&!(l.d>CD[l.c]))return;const rg=dfSugReg(cli[l.c]);const cn0=(cli[l.c]&&cli[l.c].n&&GEN.test(cli[l.c].n))?cli[l.c].n.trim()+' (فواتير بأسماء متفرقة)':l.cn;S.customers[l.c]=isSample(l)?{n:cn0,regs:guessSampleRegs(l.cn)}:rg?{n:cn0,cx:'',reg:rg}:{n:cn0,cx:'',reg:'',nw:1};ch=true});
     if(chP)saveProducts();if(ch)saveCust();
     const mig=(await dfGet('dftr_mig')||{}).m||{};if(Object.keys(mig).length){const byK={},first={};L.forEach(l=>{const k=looseK(l);(byK[k]=byK[k]||[]).push(l);if(!first[k])first[k]=l.id});
       const ent={};let n=0;Object.entries(mig).forEach(([k,arr])=>arr.forEach(x=>{const l=(byK[k]||[]).shift();if(!l||S.fill[l.id])return;const e=Object.assign({},x.e);if(x.toK&&first[x.toK])e.to=first[x.toK];ent[l.id]=e;n++}));
