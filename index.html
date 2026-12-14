@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797265102';
+const APP_VER='1797265885';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -815,12 +815,12 @@ function waParse(txt){
   const msgs=ms.map((x,k)=>({d:x.d,who:x.who,msg:txt.slice(x.e,k+1<ms.length?ms[k+1].i:txt.length).trim()}));
   const NM='(?:صيدلي|صسدلي|شرك|مجمع|مجموع|مؤسس|مستشف|مستوصف|مستودع|عياد)';
   const nameRe=new RegExp('^'+NM);
-  const clean=c=>c.replace(/(^|\s)ل?[صث][يبىس]?د?لي[هة](?=\s|$)/g,'$1صيدليه').replace(/صسدلي/g,'صيدلي').replace(/\s*بتاريخ.*$/,'').replace(/\(?\s*(علي|على)?\s*ال?فا\s*كيو\s*\)?/g,'').replace(/\s*(ي|يا)\s*(خالد|محمد)\s*$/,'').replace(/^(نفس العميل)\s*/,'').replace(/[.:،,]+$/,'').replace(/\s+/g,' ').trim();
+  const clean=c=>c.replace(/^ص\s*\.\s*|^ص\s+(?=\S)/,'صيدليه ').replace(/(^|\s)ل?[صث][يبىس]?د?لي[هة](?=\s|$)/g,'$1صيدليه').replace(/صسدلي/g,'صيدلي').replace(/\s*بتاريخ.*$/,'').replace(/\(?\s*(علي|على)?\s*ال?فا\s*كيو\s*\)?/g,'').replace(/\s*(ي|يا)\s*(خالد|محمد)\s*$/,'').replace(/^(نفس العميل)\s*/,'').replace(/[.:،,]+$/,'').replace(/\s+/g,' ').trim();
   const out=[],pays=[];let lastC=null;
   msgs.forEach(M=>{const raw=M.msg.replace(/<تم تعديل هذه الرسالة>/g,'').replace(/لم يتم إدراج.*$/gm,'');
     {const mm=raw.match(new RegExp('(?:تسليم|سند|تحويل|تحصيل)\\s+(?:أوردر|اوردر)?\\s*(?:ل\\s*)?('+NM+'[^\\n]*)'));if(mm)lastC={d:M.d,n:clean(mm[1])}}
     {const pm=raw.match(new RegExp('(?:تحصيل|سند|تحويل)\\s+(?:قبض\\s+)?(?:ل\\s*)?('+NM+'[^\\n]*)'));const dm=raw.match(/خصم\s*(?:سداد\s*)?(\d+(?:\.\d+)?)\s*[%٪]/);if(pm&&dm&&+dm[1]>0&&+dm[1]<30)pays.push({d:M.d,cust:clean(pm[1]),pd:+dm[1]})}
-    if(!(/(أ|ا)وردر|فاتور|مرتجع/.test(raw)||(/خصم/.test(raw)&&new RegExp('(^|\n)\\s*'+NM).test(raw)&&/(^|\n)\s*\d/.test(raw)))||/عرض سعر/.test(raw))return;const L=raw.split('\n').map(s=>s.trim()).filter(Boolean);
+    if(!(/(أ|ا)وردر|فاتور|مرتجع/.test(raw)||(/خصم/.test(raw)&&new RegExp('(^|\n)\\s*'+NM).test(raw)&&/(^|\n)\s*\d/.test(raw)))||/عرض سعر/.test(raw))return;const L=raw.split('\n').map(s=>s.replace(/\*/g,'').replace(/^[-–•]\s*/,'').trim()).filter(Boolean);let pend=null;
     let B=null;const flush=()=>{if(B&&B.items.length){if((!B.cust||/^صيدلي[هة]$/.test(B.cust))&&lastC&&lastC.d===M.d)B.cust=lastC.n,B.guess=1;B.items.forEach(it=>{if(it.disc==null)it.disc=B.disc});out.push(B)}B=null};
     const start=(kind,cust)=>{flush();B={d:M.d,who:M.who,kind,cust:clean(cust||''),disc:null,items:[]}};
     for(let line of L){
@@ -829,6 +829,10 @@ function waParse(txt){
         const j=line.search(new RegExp(NM));if(j>=0)cust=line.slice(j);else{const k=line.search(/\sل\s+\S/);if(k>=0)cust=line.slice(k).replace(/^\s*ل\s*/,'');else{const m2=line.match(/(?:أوردر(?:ات)?|اوردر(?:ات)?|فاتور[هة])\s+(?:تاني[هة]\s+|تالت[هة]\s+)?([^\d@]{3,})$/);if(m2&&!/^(ل|دي|ده|بنفس|تاني|جديد|مرتجع|دونيشن|يا|ي)(\s|$)/.test(m2[1].trim()))cust=m2[1].trim().replace(/^ل(?=\S{3,})/,'')}}
         const same=/نفس العميل/.test(line);const prevC=(B&&B.cust)||(out.length?out[out.length-1].cust:'');start(kind,cust);if(same&&(!B.cust||!nameRe.test(B.cust)))B.cust=prevC;continue}
       if(nameRe.test(line)&&!/^\d/.test(line)){if(B&&!B.cust&&!B.items.length){B.cust=clean(line);continue}if(B&&B.items.length){const k=B.kind;start(k,line);continue}if(!B){start('ord',line);continue}}
+      if(B&&!B.cust&&!B.items.length&&/^ل\s*\S/.test(line)&&!/^\d/.test(line)){B.cust=clean(line.replace(/^ل\s*/,''));continue}
+      if(/^(ال)?تاريخ/.test(line))continue;
+      const qm=line.match(/^(\d+)\s*(?:\+\s*(\d+))?$/);if(qm&&B){pend={q:+qm[1],f:qm[2]?+qm[2]:0};continue}
+      if(pend&&B&&!/^\d/.test(line)&&!/^(ال)?س[عغ]ر|^(ال)?خ[صث]م|^بدون/.test(line)){line=pend.q+(pend.f?'+'+pend.f:'')+' '+line;pend=null}
       if(/^بدون خصم/.test(line)){if(B)B.disc=0;continue}
       const dm=line.match(/^(?:ال)?خ[صث]م\s*(?:نت\s*)?(?:[^\d\s]+\s*)?(\d+(?:\.\d+)?)\s*[%٪]?\s*(?:نت)?\s*$/);if(dm){if(B)B.disc=+dm[1];continue}
       const im=line.match(/^(\d+)\s*(?:\+\s*(\d+))?\s*([^\d][^]*?)$/);
@@ -836,16 +840,16 @@ function waParse(txt){
         const d2=rest.match(/(?:ال)?خ[صث]?[صث]م\s*(?:نت\s*)?(\d+(?:\.\d+)?)\s*[%٪]?/);if(d2){disc=+d2[1];rest=rest.replace(d2[0],' ')}else if(/بدون خصم/.test(rest)){disc=0;rest=rest.replace(/بدون خصم/,' ')}
         const p2=rest.match(/(?:ال)?س[عغ]ر\s*(\d+(?:\.\d+)?)/);if(p2){price=+p2[1];rest=rest.replace(p2[0],' ')}
         rest=rest.replace(/(?:ال)?س[عغ]ر|ريال|SAR|حب[هة]|حبات|علب[هة]|عبو[هة]|شامل الضريب[هة]|السعر|نت بريس|بدون بونص/g,' ').replace(/(^|\s)نت(\s|$)/g,' ').replace(/\s+ال\s*$/,'').replace(/\s+\d+(\.\d+)?\s*$/,'').replace(/\s+/g,' ').trim();
-        if(!rest||!/[\u0621-\u064a]{2}/.test(rest)||/\+|\(/.test(rest)||/^[×x*\/]/.test(rest)||/المجموع[هة]|الجماع[هة]/.test(rest))continue;
+        if(!rest||!/[\u0621-\u064aA-Za-z]{2}/.test(rest)||/\+|\(/.test(rest)||/^[×x*\/]/.test(rest)||/المجموع[هة]|الجماع[هة]/.test(rest))continue;
         B.items.push({q:+im[1],f:im[2]?+im[2]:0,p:rest,price,disc});continue}
     }flush()});
   return {msgs:msgs.length,orders:out,pays}}
-const WAP=[[/وايتنج سوب|صابون/,'صابون'],[/^[صث]ن\s*(صن\s*)?(سكرين|فلو|بلوك|لوشن)|^الصن|واقي شمس/,'صن فلويد'],[/^وا?يت|كريم التفتيح/,'وايتنج كريم'],[/^(ال)?كل?ي?ن?ز/,'كلينزر'],[/الترا\s*في?م/,'الترا فيم'],[/كيو\s*(فم|في?م|فن)/,'كيو فم'],[/^م[ي]?نت?ا?سي?ب?ت/,'مينتاسبت'],[/كير بلس/,'كيو كير بلس'],[/كيو كير/,'كيو كير'],[/رويال/,'رويال كير'],[/^ه[اي]?ني/,'هاني فيس'],[/جاسترو.*مانج/,'جاسترولايت مانجو'],[/جاسترو.*برتقال/,'جاسترولايت برتقال'],[/جاسترو/,'جاسترولايت'],[/ريلاكس/,'هاي ريلاكس'],[/^ج[نت]+[تي]?ل?ي|جنتلي/,'جنتلي جل'],[/كلورو/,'كلورو منتو'],[/نازو?ر?\s*كير/,'نازو كير'],[/سوبرا?\s*فاج/,'سوبرا فاج'],[/دي كير|ماوث/,'دي كير ماوث ووش'],[/ماكسي?\s*هيل/,'ماكس هيل'],[/ماكسي?\s*ر[ي]?ست/,'ماكس رست'],[/رست بلس/,'رست بلس'],[/ديلي مساج/,'ديلي مساج'],[/مان[او] ?تو?ري?ل|مينا ?تورل|موناتوريل/,'مانو تريل'],[/كوندر/,'كوندروهيل'],[/جاداسين/,'جاداسين'],[/سترومال/,'سترومال']];
+const WAP=[[/max\s*heal/i,'ماكس هيل'],[/max\s*rest/i,'ماكس رست'],[/hone?y/i,'هاني فيس'],[/naso|nazo/i,'نازو كير'],[/q\s*-?\s*fem|ultra\s*fem/i,'كيو فم'],[/sun/i,'صن فلويد'],[/wh?i?t|whi/i,'وايتنج كريم'],[/rest/i,'رست بلس'],[/clean/i,'كلينزر'],[/^ga.*man/i,'جاسترولايت مانجو'],[/^ga.*orang/i,'جاسترولايت برتقال'],[/^gas/i,'جاسترولايت'],[/mun?a?\s*t?or|mono/i,'مانو تريل'],[/ment?a\s*sept/i,'مينتاسبت'],[/cond?ro/i,'كوندروهيل'],[/royal/i,'رويال كير'],[/relax/i,'هاي ريلاكس'],[/gentl/i,'جنتلي جل'],[/q\s*-?\s*care\s*plus/i,'كيو كير بلس'],[/q\s*-?\s*care/i,'كيو كير'],[/وايتنج سوب|صابون/,'صابون'],[/^[صث]ن?\s*(صن\s*)?(سكرين|فلو|بلوك|لوشن)|^الصن|واقي شمس/,'صن فلويد'],[/^وا?يت|كريم التفتيح/,'وايتنج كريم'],[/^(ال)?كل?ي?ن?ز/,'كلينزر'],[/الترا\s*في?م/,'الترا فيم'],[/كيو\s*(فم|في?م|فن)/,'كيو فم'],[/^م[ي]?نت?ا?سي?ب?ت/,'مينتاسبت'],[/كير بلس/,'كيو كير بلس'],[/كيو كير/,'كيو كير'],[/رويال/,'رويال كير'],[/^ه[اي]?ني/,'هاني فيس'],[/جاسترو.*مانج/,'جاسترولايت مانجو'],[/جاسترو.*برتقال/,'جاسترولايت برتقال'],[/جاسترو/,'جاسترولايت'],[/ريلاكس/,'هاي ريلاكس'],[/^جي?[نت]+[تي]?ل?ي|جنتلي/,'جنتلي جل'],[/كلورو/,'كلورو منتو'],[/نازو?ر?\s*كير/,'نازو كير'],[/سوبرا?\s*فاج/,'سوبرا فاج'],[/دي كير|ماوث/,'دي كير ماوث ووش'],[/ماكسي?\s*هيل/,'ماكس هيل'],[/ماكسي?\s*ر[ي]?ست/,'ماكس رست'],[/ر[ي]?ست/,'رست بلس'],[/ديلي مساج/,'ديلي مساج'],[/مان[او] ?تو?ري?ل|مينا ?تورل|موناتوريل/,'مانو تريل'],[/كوندر/,'كوندروهيل'],[/جاداسين/,'جاداسين'],[/سترومال/,'سترومال']];
 const WAALT={'صن فلويد':['صن','فلويد','سكرين','sunscreen','fluid','sun'],'وايتنج كريم':['وايتنج','تفتيح','whitening'],'كلينزر':['كلينزر','كلينزنج','غسول','cleansing','cleanser'],'كيو فم':['كيو فم','فم','q-fem','qfem','fem'],'مينتاسبت':['مينتاسبت','منتاسبت','mintasept','minta'],'كيو كير':['كيو كير','q-care','qcare'],'رويال كير':['رويال','royal'],'هاني فيس':['هاني','honey'],'جاسترولايت مانجو':['مانجو','mango'],'جاسترولايت برتقال':['برتقال','orange'],'جاسترولايت':['جاسترو','gastrolyte','gastro'],'هاي ريلاكس':['ريلاكس','relax'],'جنتلي جل':['جنتلي','gentl'],'كلورو منتو':['كلورو','chloro'],'نازو كير':['نازو','naso','nazo'],'سوبرا فاج':['سوبرا','supra'],'دي كير ماوث ووش':['دي كير','ماوث','mouth','d-care','dcare'],'ماكس هيل':['هيل','heal'],'ماكس رست':['رست','rest'],'الترا فيم':['الترا','ultra'],'كيو كير بلس':['بلس','plus'],'ديلي مساج':['ديلي','daily'],'جاداسين':['جاداسين'],'سترومال':['سترومال','stromal'],'رست بلس':['رست','rest'],'مانو تريل':['مانو','موناتوريل','mono','mano'],'كوندروهيل':['كوندرو','chondro','condro']};
 const waCanon=p=>{p=p.replace(/صسدلي/g,'صيدلي');for(const[r,l]of WAP)if(r.test(p))return l;return /عهدت|إدراج|ادراج|^\/|من كل صنف|^كير$|^كيو$|^\d/.test(p)?'':p};
 const arN=s=>nmCust(s).toLowerCase();
 function waGuessProd(label){const alts=(WAALT[label]||[label]).map(arN);let best=null,bs=0;S.products.forEach(p=>{const n=arN(p.n);let sc=0;alts.forEach(a=>{if(n.includes(a))sc+=a.length});if(label==='كيو كير'&&/بلس/.test(n))sc-=5;if(sc>bs||(sc===bs&&best&&p.n.length<best.n.length&&sc>0)){bs=sc;best=p}});return bs>0?best.k:''}
-const CSTOP=new Set(['صيدليه','صيدليات','شركه','مؤسسه','مجمع','الطبيه','الطبي','للادويه','الادويه','الدوائيه','الطبيه','فرع','عميل','جديد','التجاريه','للتجاره','مستشفي','شركة']);
+const CSTOP=new Set(['صيدلي','صيدليه','صيدليات','شركه','مؤسسه','مجمع','الطبيه','الطبي','للادويه','الادويه','الدوائيه','الطبيه','فرع','عميل','جديد','التجاريه','للتجاره','مستشفي','شركة']);
 const cTok=s=>arN(s).replace(/[^؀-ۿa-z0-9 ]/g,' ').split(/\s+/).map(w=>w.replace(/^ال(?=..)/,'')).filter(w=>w.length>1&&!CSTOP.has(w)&&!CSTOP.has('ال'+w));
 const tokEq=(x,y)=>{if(x===y)return true;if(x.length<4||y.length<4||Math.abs(x.length-y.length)>1)return false;if(x.length===y.length&&[...x].sort().join('')===[...y].sort().join(''))return true;let i=0,j=0,e=0;while(i<x.length&&j<y.length){if(x[i]===y[j]){i++;j++;continue}if(++e>1)return false;if(x.length>y.length)i++;else if(y.length>x.length)j++;else{i++;j++}}return e+(x.length-i)+(y.length-j)<=1};
 let _wDF=null;function waGuessCust(name){if(!_wDF){_wDF={};Object.keys(S.customers).forEach(c=>new Set(cTok(custName2(c))).forEach(t=>{_wDF[t]=(_wDF[t]||0)+1}))}const N=Object.keys(S.customers).length+1,w=t=>Math.log(N/((_wDF[t]||0)+1))+0.5;
