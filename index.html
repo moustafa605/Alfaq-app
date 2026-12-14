@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797254220';
+const APP_VER='1797256921';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -733,6 +733,8 @@ const gcdI=(a,b)=>b?gcdI(b,a%b):a;
 const netOf=(d,bq,bf,pd)=>{const k=bq>0&&bf>0?bq/(bq+bf):1;return R2((1-(1-(+d||0)/100)*k*(1-(+pd||0)/100))*100)};
 const bonTxt=(q,f)=>{q=Math.round(q);f=Math.round(f);if(!(f>0)||!(q>0))return'';const g=gcdI(q,f)||1;return (q/g)+'+'+(f/g)};
 const pctS=v=>(Math.round(v*100)/100).toLocaleString('en-US',{maximumFractionDigits:2})+'%';
+const discLine=c=>{const u=S.customers[c]||{};const a=u.ag&&u.ag['*'],parts=[];if(a){if(+a.d)parts.push('خصم '+pctS(+a.d));if(+a.bf>0&&+a.bq>0)parts.push('بونص '+a.bq+'+'+a.bf+' ('+pctS(a.bf/a.bq*100)+')')}
+  else if(u.ag&&Object.keys(u.ag).length)parts.push('خصم حسب الصنف');if(+u.pd)parts.push('خصم سداد '+pctS(+u.pd));if(u.ag&&Object.keys(u.ag).some(k=>k!=='*')&&a)parts.push('+ أصناف بخصم مختلف');return parts.join(' • ')};
 const agTxt=a=>a?(+a.d?'خصم '+pctS(+a.d):'بدون خصم')+(+a.bf>0?' + بونص '+a.bq+'+'+a.bf:''):'';
 let LPR=null,_lpL=0;
 function loadLP(){if(LPR||_lpL)return;_lpL=1;dfGet('dftr_prod').then(d=>{const o={};((d||{}).list||[]).forEach(x=>{if(+x.pr>0)o[normP(x.n)]=+x.pr});LPR=o;try{render()}catch(e){}}).catch(()=>{LPR={}})}
@@ -756,7 +758,7 @@ function discAlerts(days){const F=addDays(-(days||60)),ack=(S.settings||{}).dAck
     const expF=+a.bf>0&&+a.bq>0?Math.floor(r.q/a.bq)*a.bf:0,expMax=+a.bf>0&&+a.bq>0?Math.ceil(r.q*a.bf/a.bq):0;const dd=r.d0-(+a.d||0);
     if(Math.abs(dd)>0.5||r.fr<expF-0.01||r.fr>expMax+0.01)out.push(Object.assign({},r,{a,expF,dd,key,name:custName2(r.c)}))});return out}
 function discCalc(opts){opts=opts||{};const v=Object.assign({d:'',bq:'',bf:'',pd:'',pr:''},opts.v||{});const box=h('div');
-  const inp=(k,ph)=>h('input',{type:'number',inputmode:'decimal',step:'any',value:v[k],placeholder:ph,oninput:e=>{v[k]=e.target.value;out()}});
+  const inp=(k,ph)=>h('input',{type:'number',inputmode:'decimal',step:'any',value:v[k],placeholder:ph,style:'color:#1565c0;font-weight:700',oninput:e=>{v[k]=e.target.value;out()}});
   const res=h('div',{class:'card',style:'margin-top:8px;border:2px solid var(--pri)'});
   const out=()=>{res.textContent='';const d=+v.d||0,bq=+v.bq||0,bf=+v.bf||0,pd=+v.pd||0,pr=+v.pr||0;if(d<0||d>=100||pd<0||pd>=100){res.append(h('div',{class:'mute'},'أدخل نسب بين 0 و 100'));return}
     const n1=netOf(d,bq,bf,0),n2=netOf(d,bq,bf,pd);
@@ -764,11 +766,11 @@ function discCalc(opts){opts=opts||{};const v=Object.assign({d:'',bq:'',bf:'',pd
     if(pd)res.append(h('div',{class:'mute',style:'margin-top:6px'},'الخصم النت بعد خصم السداد '+pctS(pd)),h('b',{style:'font-size:26px;color:#2e7d32'},pctS(n2)));
     const steps=[];if(d)steps.push('الخصم '+pctS(d)+' ⇒ العميل يدفع '+pctS(100-d)+' من السعر');if(bq>0&&bf>0)steps.push('البونص '+bq+'+'+bf+' ⇒ يستلم '+(bq+bf)+' عبوة ويدفع ثمن '+bq+' فقط');if(pd)steps.push('خصم السداد '+pctS(pd)+' من قيمة الفاتورة');
     if(steps.length)res.append(h('div',{class:'mute',style:'font-size:12.5px;margin-top:6px'},steps.join(' • ')));
-    if(pr>0){const per=pr*(1-n2/100);res.append(h('div',{style:'margin-top:6px'},'💰 صافي سعر العبوة على العميل: ',h('b',{},per.toFixed(2)),' بدل ',String(pr)))}
+    if(pr>0){const per=pr*(1-n2/100);res.append(h('div',{style:'margin-top:6px'},'💰 صافي سعر العبوة على العميل (قبل الضريبة): ',h('b',{},per.toFixed(2)),' بدل ',String(pr)))}
     if(opts.onChange)opts.onChange(v)};
   box.append(h('div',{class:'grid2'},h('div',{},h('label',{class:'fl'},'الخصم %'),inp('d','مثال: 30')),h('div',{},h('label',{class:'fl'},'خصم السداد % (اختياري)'),inp('pd','مثال: 5'))),
     h('label',{class:'fl'},'البونص (اختياري): كل كام عبوة عليهم كام مجانًا'),h('div',{class:'grid2'},h('div',{},inp('bq','عدد العبوات المدفوعة: 10')),h('div',{},inp('bf','البونص عليهم: 3'))),
-    opts.noPrice?'':h('div',{},h('label',{class:'fl'},'سعر العبوة للجمهور (اختياري)'),inp('pr','مثال: 45')),res);out();box.val=()=>v;return box}
+    opts.noPrice?'':h('div',{},h('label',{class:'fl'},'سعر العبوة قبل الضريبة (اختياري)'),inp('pr','مثال: 45')),res);out();box.val=()=>v;return box}
 function discCalcPage(){const b=h('div');b.append(h('div',{class:'note'},'اكتب الخصم والبونص وخصم السداد، وهيطلعلك الخصم النت النهائي. مثال: 30% + بونص 10+3 + خصم سداد 5% = خصم نت 48.85%.'),discCalc());page('🧮 حاسبة الخصم النت','',b)}
 function agForm(c,after){const u=S.customers[c]||{};const ag=Object.assign({},u.ag||{});const P=discPattern(c);const PM=prodMap();
   const body=h('div');const cl=sheet(body);
@@ -788,7 +790,7 @@ function agBox(c,after){const u=S.customers[c]||{};const P=discPattern(c);const 
   if(u.ag){Object.entries(u.ag).sort(([a],[b])=>a==='*'?-1:b==='*'?1:0).forEach(([k,a])=>box.append(h('div',{style:'margin-top:4px'},h('b',{},k==='*'?'كل الأصناف: ':((PM[k]||{}).n||k)+': '),agTxt(a),' ⇒ ',h('b',{style:'color:var(--pri)'},'نت '+pctS(netOf(a.d,a.bq,a.bf,0))),+u.pd?h('span',{class:'mute'},' • بعد خصم السداد '+pctS(netOf(a.d,a.bq,a.bf,u.pd))):'')))}
   else box.append(h('div',{class:'mute'},'لم يُسجَّل خصم متفق عليه بعد.'));
   if(P.length){const det=h('details',{style:'margin-top:6px'},h('summary',{class:'mute'},'📊 الخصم الفعلي من فواتير دفترة ('+P.length+' صنف)'));
-    P.forEach(o=>{const b=o.best,L=o.last;det.append(h('div',{style:'padding:4px 0;border-top:1px solid var(--line);font-size:13px'},h('b',{},(PM[o.p]||{}).n||o.pn),h('span',{class:'mute'},' (سعر العبوة المرجعي '+L.ref+')'),h('div',{class:'mute'},'المعتاد: '+agTxt(b)+' ⇒ نت '+pctS(netOf(b.d,b.bq,b.bf,0))+' ('+b.n+' فاتورة) • آخر فاتورة '+L.d.split('-').reverse().join('/')+': '+agTxt({d:L.d0,bq:L.q,bf:L.fr})+' ⇒ نت '+pctS(L.net))))});
+    P.forEach(o=>{const b=o.best,L=o.last;det.append(h('div',{style:'padding:4px 0;border-top:1px solid var(--line);font-size:13px'},h('b',{},(PM[o.p]||{}).n||o.pn),h('span',{class:'mute'},' (سعر العبوة قبل الضريبة '+L.ref+')'),h('div',{class:'mute'},'المعتاد: '+agTxt(b)+' ⇒ نت '+pctS(netOf(b.d,b.bq,b.bf,0))+' ('+b.n+' فاتورة) • آخر فاتورة '+L.d.split('-').reverse().join('/')+': '+agTxt({d:L.d0,bq:L.q,bf:L.fr})+' ⇒ نت '+pctS(L.net))))});
     if(!u.ag)det.append(h('button',{class:'btn',style:'width:100%;margin-top:6px',onclick:()=>{const ag=agFromHist(c);if(!ag)return;const x=Object.assign({},S.customers[c]||{},{ag});S.customers[c]=x;saveCust();render();if(after)after();toast('تم اعتماد الخصم المعتاد ✓')}},'✓ اعتماد الخصم المعتاد كخصم متفق عليه'));
     box.append(det)}
   const al=discAlerts(120).filter(x=>x.c===c);if(al.length)box.append(h('div',{style:'color:var(--bad);font-weight:600;margin-top:6px'},'⚠️ '+al.length+' فاتورة بخصم مختلف — راجع «Sales ← الملخص»'));
@@ -1242,7 +1244,7 @@ function cxList(el){_cxLG=ledger();
   const L=cs.filter(c=>hit(custName2(c),ui.cxq)).sort((a,b)=>autoRank(a)-autoRank(b)||tot(b)-tot(a)||custName2(a).localeCompare(custName2(b),'ar'));
   if(!L.length)el.append(h('div',{class:'empty'},cs.length?'لا توجد نتائج':'لا يوجد عملاء في منطقتك بعد'));
   L.slice(0,ui.more.cx||80).forEach(c=>{const n=cnt[c];
-    const nb=custBr(c).filter(b=>!DR||DR.has(b.reg)).length;const mk=(mxOf(c)||{}).k,au=autoSt(c),mc=MXC[mk]||(au&&au.c);el.append(h('div',{class:'custrow',style:mc?'border-inline-start:5px solid '+mc+(mk==='stop'?';opacity:.6':''):'',onclick:()=>cxPage(c)},h('div',{class:'grow'},h('b',{},custName2(c)),...(MXC[mk]?[]:autoSts(c)).map(q=>h('div',{style:'font-size:12.5px;font-weight:600;color:'+q.c},q.t)),hasBr(c)?h('div',{class:'mute',style:'color:var(--pri)'},'🌐 '+nb+' فرع'+(DR?' في منطقتك':'')):'',custBadges(c),
+    const nb=custBr(c).filter(b=>!DR||DR.has(b.reg)).length;const mk=(mxOf(c)||{}).k,au=autoSt(c),mc=MXC[mk]||(au&&au.c);el.append(h('div',{class:'custrow',style:mc?'border-inline-start:5px solid '+mc+(mk==='stop'?';opacity:.6':''):'',onclick:()=>cxPage(c)},h('div',{class:'grow'},h('b',{},custName2(c)),...(MXC[mk]?[]:autoSts(c)).map(q=>h('div',{style:'font-size:12.5px;font-weight:600;color:'+q.c},q.t)),(()=>{const t=discLine(c);return t?h('div',{style:'font-size:12.5px;font-weight:600;color:#1565c0'},'🏷️ '+t):''})(),hasBr(c)?h('div',{class:'mute',style:'color:var(--pri)'},'🌐 '+nb+' فرع'+(DR?' في منطقتك':'')):'',custBadges(c),
       h('div',{class:'mute'},tot(c)?Object.entries(ROLES).filter(([k])=>n[k]).map(([k,o])=>o.ic+' '+n[k]+' '+o.t).join(' • '):'لا توجد جهات اتصال بعد')),''))});
   if(L.length>(ui.more.cx||80))el.append(h('button',{class:'btn',style:'width:100%',onclick:()=>{ui.more.cx=(ui.more.cx||80)+80;render()}},'عرض المزيد'));
 }
