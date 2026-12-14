@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797257639';
+const APP_VER='1797258081';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2123,6 +2123,7 @@ function salesPreview(parsed,out,freg,opt){
   if(newC.length)out.append(h('div',{class:'note'},newC.length+' عميل جديد — بعد الاستيراد حدد مجمع كل عميل ليظهر لمندوب منطقته.'));
 }
 function secImp(el){
+  if(isAdmin())el.append(h('button',{class:'btn pri',style:'width:100%;margin-bottom:10px',onclick:waImport},'📥 استيراد الخصومات من محادثة واتساب'));
   if(isAdmin())dfCard(el);
   const file=h('input',{type:'file',accept:'.xls,.xlsx,.csv'});const out=h('div');
   const freg=h('select',{},h('option',{value:''},'— ملف لعدة مناطق (توزيع يدوي) —'),regions().map(r=>h('option',{value:r.id},'ملف منطقة '+r.name)));
