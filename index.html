@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797206729';
+const APP_VER='1797207474';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2985,16 +2985,35 @@ function riskSections(el,xs){
     OV.slice(0,15).forEach(x=>{const l=clOf(x.c);el.append(h('div',{class:'custrow',onclick:()=>openStmt(x.c)},h('div',{class:'grow'},h('b',{},x.name),h('div',{class:'mute'},'الرصيد '+fmt(x.bal)+' • الحد '+fmt(l))),h('b',{style:'color:var(--bad)'},'+'+fmt(x.bal-l))))})}
   if(ST.length){el.append(h('h3',{},'🛑 عملاء توقفوا عن الشراء وعليهم رصيد'),h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},ST.length),h('div',{class:'l'},'عميل')),h('div',{class:'kpi'},h('div',{class:'v neg'},fmt(ST.reduce((a,x)=>a+x.bal,0))),h('div',{class:'l'},'إجمالي المستحق عليهم (ر.س)'))),h('div',{class:'note'},'لا فواتير منذ أكثر من 90 يومًا. العميل الذي يتوقف عن الشراء غالبًا يتوقف عن السداد — الأولوية للتحصيل منهم.'));
     ST.slice(0,20).forEach(x=>el.append(h('div',{class:'custrow',onclick:()=>openStmt(x.c)},h('div',{class:'grow'},h('b',{},x.name),h('div',{class:'mute'},'آخر فاتورة: '+(x.lastInv?x.lastInv.split('-').reverse().join('/'):'قبل بداية السنة'))),h('b',{},fmt(x.bal)))))}}
+function ovDrill(title,L,headers,rowFn,sum,note){const body=h('div');const rows=L.map(rowFn);
+  if(sum&&sum.length)body.append(h('div',{class:'kpis'},sum.map(([l,v])=>h('div',{class:'kpi'},h('div',{class:'v'},String(v)),h('div',{class:'l'},l)))));
+  if(note)body.append(h('div',{class:'note'},note));
+  body.append(h('div',{class:'mute',style:'margin:6px 0'},L.length+' عميل — اضغط على العميل لفتح كشف حسابه'));
+  body.append(h('div',{class:'btns',style:'margin:6px 0'},h('button',{class:'btn',onclick:()=>tableXlsx(title,'',headers,rows)},'⬇️ Excel'),h('button',{class:'btn',onclick:()=>tablePdf(title,'',headers,rows)},'⬇️ PDF')));
+  if(!L.length)body.append(h('div',{class:'empty'},'لا يوجد'));
+  body.append(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},headers.map(t=>h('th',{},t)))),h('tbody',{},L.map((x,i)=>h('tr',{style:'cursor:pointer',onclick:()=>openStmt(x.c)},rows[i].map((v,j)=>h('td',{class:typeof v==='number'?'n':''},typeof v==='number'?fmt(v):v))))))));
+  page(title,'',body)}
 function collOverview(el,LG){
   const xs=Object.values(LG).filter(x=>!/عينات/.test(x.name)&&inScope(x.c));
   const tot=xs.reduce((s,x)=>s+Math.max(0,x.bal),0),od=xs.reduce((s,x)=>s+x.odAmt,0);
   const mo=perMo(),F=(S.fc||{})[mo]||{};
-  const fcT=Object.values(F).reduce((s,e)=>s+(+e.amt||0),0),act=xs.reduce((s,x)=>s+paidIn(x.c,mo+'-01',mEnd(mo)),0);
+  const XS=new Set(xs.map(x=>x.c));const fcT=Object.entries(F).filter(([c])=>XS.has(c)).reduce((s,[c,e])=>s+(+e.amt||0),0),act=xs.reduce((s,x)=>s+paidIn(x.c,mo+'-01',mEnd(mo)),0);
   {const rng=perRng();const pd=xs.reduce((s,x)=>s+paidIn(x.c,rng[0],rng[1]),0);el.append(h('div',{class:'card',style:'border:2px solid var(--pri)'},h('div',{class:'row'},h('b',{class:'grow'},'💵 إجمالي التحصيل'+(ui.creg?' — '+regName(ui.creg):'')),h('span',{class:'mute',style:'font-size:13px'},rng[0].split('-').reverse().join('/')+' ← '+rng[1].split('-').reverse().join('/'))),h('b',{style:'font-size:26px;color:#2e7d32'},fmt(pd))))}
-  const kp=(v,l,c)=>h('div',{class:'kpi'},h('div',{class:'v '+(c||'')},v),h('div',{class:'l'},l));
-  el.append(h('div',{class:'kpis'},kp(fmt(tot),'إجمالي المديونية على العملاء'),kp(fmt(od),'المتأخر ('+pct(od,tot)+')','neg'),
-    kp(fmt(act),'المحصَّل '+mlabel(mo),'pos'),kp(fmt(fcT)+' / '+pct(act,fcT),'Forecast الشهر / نسبة التحقيق'),
-    kp(xs.filter(x=>x.lvl>=6).length,'عميل متأخر أكثر من 6 أشهر','neg'),kp(xs.filter(x=>x.bal>0.5&&x.lvl===0).length,'عميل منتظم','pos')));
+  const kp=(v,l,c,fn)=>h('div',{class:'kpi',style:fn?'cursor:pointer':'',onclick:fn||null},h('div',{class:'v '+(c||'')},v),h('div',{class:'l'},l+(fn?' ›':'')));
+  const rgS=ui.creg?' — '+regName(ui.creg):'';
+  el.append(h('div',{class:'kpis'},
+    kp(fmt(tot),'إجمالي المديونية على العملاء','',()=>ovDrill('💰 المديونية على العملاء'+rgS,xs.filter(x=>x.bal>0.5).sort((a,b)=>b.bal-a.bal),['العميل','الرصيد','المتأخر'],x=>[x.name,x.bal,x.odAmt],[['الإجمالي',fmt(tot)]])),
+    kp(fmt(od),'المتأخر ('+pct(od,tot)+')','neg',()=>ovDrill('⏰ المبالغ المتأخرة'+rgS,xs.filter(x=>x.odAmt>0.5).sort((a,b)=>b.odAmt-a.odAmt),['العميل','المتأخر','مدة التأخير','الرصيد'],x=>[x.name,x.odAmt,LVL_S[x.lvl]||(x.maxOd?x.maxOd+' يوم':''),x.bal],[['المتأخر',fmt(od)],['من المديونية',pct(od,tot)]])),
+    kp(fmt(act),'المحصَّل '+mlabel(mo),'pos',()=>{const f0=mo+'-01',f1=mEnd(mo);const L=xs.map(x=>{const ps=Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='pay'&&e.c===x.c&&e.d>=f0&&e.d<=f1);return Object.assign({},x,{pd:ps.reduce((a,e)=>a+(+e.amt||0),0),np:ps.length,ld:ps.map(e=>e.d).sort().pop()||''})}).filter(x=>x.pd>0.005).sort((a,b)=>b.pd-a.pd);
+      ovDrill('💵 المحصَّل '+mlabel(mo)+rgS,L,['العميل','المحصَّل','عدد السندات','آخر سداد'],x=>[x.name,x.pd,x.np,x.ld.split('-').reverse().join('/')],[['الإجمالي',fmt(act)],['عدد العملاء',L.length]])}),
+    kp(fmt(fcT)+' / '+pct(act,fcT),'Forecast الشهر / نسبة التحقيق','',()=>{const f0=mo+'-01',f1=mEnd(mo);const CL=collCfg().list||[];const who=id=>{if(!id)return'';if(id==='admin')return'المسؤول';const x=CL.find(y=>y.id===id||y.uid===id||('u'+y.id)===id);return x?x.name:''};
+      const L=xs.map(x=>{const e=F[x.c];return Object.assign({},x,{fc:e?+e.amt||0:0,e,pd:paidIn(x.c,f0,f1)})}).filter(x=>x.fc>0||x.pd>0.005).sort((a,b)=>(b.fc>0)-(a.fc>0)||b.fc-a.fc||b.pd-a.pd);
+      const nF=L.filter(x=>x.fc>0).length,paidF=L.filter(x=>x.fc>0).reduce((a,x)=>a+Math.min(x.pd,x.fc),0);
+      ovDrill('🎯 Forecast '+mlabel(mo)+rgS,L,['العميل','المتوقع','المحصَّل','التحقيق','أدخله'],x=>[x.name,x.fc||'—',x.pd,x.fc?pct(x.pd,x.fc):'خارج الـForecast',x.e?(who(x.e.by)+(x.e.at?' '+new Date(x.e.at).toLocaleDateString('en-GB').slice(0,5):'')).trim():''],
+        [['المتوقع',fmt(fcT)],['عملاء في الـForecast',nF],['المحصَّل منهم',fmt(paidF)],['المحصَّل من خارج الـForecast',fmt(act-paidF)]],
+        nF?'النسبة '+pct(act,fcT)+' = كل المحصَّل في الشهر ÷ المتوقع. المحصَّل من عملاء الـForecast نفسهم: '+pct(paidF,fcT)+'.':'⚠️ لم يُدخَل أي Forecast لهذا الشهر بعد.')}),
+    kp(xs.filter(x=>x.lvl>=6).length,'عميل متأخر أكثر من 6 أشهر','neg',()=>ovDrill('🔴 عملاء متأخرين أكثر من 6 أشهر'+rgS,xs.filter(x=>x.lvl>=6).sort((a,b)=>b.lvl-a.lvl||b.odAmt-a.odAmt),['العميل','مدة التأخير','المتأخر','الرصيد'],x=>[x.name,LVL_S[x.lvl],x.odAmt,x.bal])),
+    kp(xs.filter(x=>x.bal>0.5&&x.lvl===0).length,'عميل منتظم','pos',()=>ovDrill('✅ عملاء منتظمين'+rgS,xs.filter(x=>x.bal>0.5&&x.lvl===0).sort((a,b)=>b.bal-a.bal),['العميل','الرصيد'],x=>[x.name,x.bal]))));
   riskSections(el,xs);
   el.append(h('h3',{},'المديونية حسب مدة التأخير'));
   const BD=ageBands(collCfg().terms),bk=BD.map((_,i)=>xs.reduce((s,x)=>s+(x.ag?x.ag[i]:0),0)),mx=Math.max(...bk,1);
