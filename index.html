@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797256921';
+const APP_VER='1797257639';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -798,7 +798,8 @@ function agBox(c,after){const u=S.customers[c]||{};const P=discPattern(c);const 
 function discAlertSection(el){if(!isAdmin()&&!(S.me&&S.me.sv))return;const A=discAlerts(60).filter(x=>inScope(x.c));const nAg=Object.values(S.customers).filter(u=>u.ag).length;
   el.append(h('h3',{},'🏷️ فواتير بخصم مختلف عن المتفق عليه'+(A.length?' ('+A.length+')':'')));
   if(!nAg){el.append(h('div',{class:'note'},'لم يُسجَّل خصم متفق عليه لأي عميل بعد. سجّله من صفحة العميل في Accounts، أو اعتمد الخصم المعتاد من فواتير دفترة لكل العملاء مرة واحدة:'));
-    if(isAdmin())el.append(h('button',{class:'btn pri',style:'width:100%',onclick:()=>{let n=0;const C=Object.assign({},S.customers);Object.keys(discData().by).forEach(c=>{if(!C[c]||C[c].ag)return;const ag=agFromHist(c);if(ag){C[c]=Object.assign({},C[c],{ag});n++}});S.customers=C;saveCust();render();toast('تم اعتماد الخصم المعتاد لـ '+n+' عميل ✓')}},'✓ اعتماد الخصم المعتاد لكل العملاء من فواتير دفترة'));return}
+    if(isAdmin())el.append(h('button',{class:'btn',style:'width:100%;margin-bottom:6px',onclick:waImport},'📥 استيراد الخصومات من محادثة واتساب (ملف .zip أو .txt)'));if(isAdmin())el.append(h('button',{class:'btn pri',style:'width:100%',onclick:()=>{let n=0;const C=Object.assign({},S.customers);Object.keys(discData().by).forEach(c=>{if(!C[c]||C[c].ag)return;const ag=agFromHist(c);if(ag){C[c]=Object.assign({},C[c],{ag});n++}});S.customers=C;saveCust();render();toast('تم اعتماد الخصم المعتاد لـ '+n+' عميل ✓')}},'✓ اعتماد الخصم المعتاد لكل العملاء من فواتير دفترة'));return}
+  if(isAdmin())el.append(h('button',{class:'btn',style:'width:100%;margin-bottom:6px',onclick:waImport},'📥 استيراد الخصومات من محادثة واتساب'));
   if(!A.length){el.append(h('div',{class:'mute'},'✓ كل الفواتير آخر 60 يوم مطابقة للخصم المتفق عليه.'));return}
   A.slice(0,40).forEach(x=>{const why=[];if(Math.abs(x.dd)>0.5)why.push('الخصم '+pctS(x.d0)+' بدل '+pctS(+x.a.d||0));if(Math.abs(x.fr-x.expF)>0.01)why.push('البونص '+x.fr+' عبوة بدل '+x.expF+' (على '+x.q+' عبوة)');
     const more=netOf(x.d0,x.q,x.fr,0)>netOf(x.a.d,x.a.bq,x.a.bf,0);
@@ -806,6 +807,76 @@ function discAlertSection(el){if(!isAdmin()&&!(S.me&&S.me.sv))return;const A=dis
       h('div',{style:'font-size:13px'},String(x.inv).replace(/^.*#/,'فاتورة #')+' • '+((prodMap()[x.p]||{}).n||x.pn)),h('div',{style:'font-size:13px;color:'+(more?'#c62828':'#a86b00')},(more?'🔻 ':'')+why.join(' • ')+' ⇒ نت '+pctS(x.net)+' بدل '+pctS(netOf(x.a.d,x.a.bq,x.a.bf,0))),
       isAdmin()?h('div',{class:'btns'},h('button',{class:'chip',onclick:()=>{S.settings.dAck=Object.assign({},S.settings.dAck||{},{[x.key]:1});saveSettings();render()}},'✓ تم الاطلاع'),h('button',{class:'chip',onclick:()=>agForm(x.c)},'✏️ تعديل الخصم المتفق عليه')):'' ))});
   if(A.length>40)el.append(h('div',{class:'mute'},'و '+(A.length-40)+' فاتورة أخرى…'))}
+
+/* ===== استيراد الخصومات من محادثات واتساب ===== */
+function waParse(txt){
+  txt=txt.replace(/[‎‏‪‬\r]/g,'').replace(/[  ]/g,' ');
+  const re=/^\[(\d+)\/(\d+)\/(\d{4})، (\d+):(\d+):(\d+) ([صم])\] ([^:\n]+): /gm;let m,ms=[];while((m=re.exec(txt)))ms.push({i:m.index,e:re.lastIndex,d:m[3]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0'),who:m[8].trim()});
+  const msgs=ms.map((x,k)=>({d:x.d,who:x.who,msg:txt.slice(x.e,k+1<ms.length?ms[k+1].i:txt.length).trim()}));
+  const AR=s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ً-ْ]/g,'').replace(/\s+/g,' ').trim();
+  const nameRe=/^(صيدليه|صيدلية|صيدليات|شركه|شركة|مجمع|مؤسسه|مؤسسة|مستشفي|مستشفى|مستودع|عياده|عيادة)(?=\s|$)/;
+  const num=s=>parseFloat(String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(',','.'));
+  const out=[];let lastC=null;
+  msgs.forEach(M=>{{const mm=M.msg.replace(/لم يتم إدراج.*$/,'').match(/(?:تسليم|سند|تحويل)\s+(?:أوردر|اوردر)?\s*(?:ل\s*)?((?:صيدلي|شرك|مجمع|مؤسس|مستشف)[^\n]*)/);if(mm)lastC={d:M.d,n:mm[1].trim()}}if(!/(أ|ا)وردر|فاتور|مرتجع/.test(M.msg))return;const L=M.msg.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).split('\n').map(s=>s.trim()).filter(Boolean);
+    let B=null;const flush=()=>{if(B&&B.items.length){if((!B.cust||/^صيدلي[هة]$/.test(B.cust))&&lastC&&lastC.d===M.d)B.cust=lastC.n,B.guess=1;B.items.forEach(it=>{if(it.disc==null)it.disc=B.disc});out.push(B)}B=null};
+    const start=(kind,cust)=>{flush();B={d:M.d,who:M.who,kind,cust:cust||'',disc:null,items:[]}};
+    for(let line of L){line=line.replace(/<تم تعديل هذه الرسالة>/,'').trim();if(!line)continue;
+      const trig=line.match(/(سجل[هه]?|اعمل[هه]?|عمل)\s*(?:لي\s*)?(أوردر(?:ات)?|اوردر(?:ات)?|فاتور[هة]|مرتجع)|^(أوردر|اوردر|فاتور[هة] تاني[هة]|مرتجع)(?=\s|$)/);
+      if(trig||/دونيشن/.test(line)&&/فاتور/.test(line)){const kind=/دونيشن/.test(line)?'don':/مرتجع/.test(line)?'ret':'ord';let cust='';const k=line.search(/\sل\s|\sل(?=صيدل|شرك|مجمع|مؤسس)/);
+        if(k>=0)cust=line.slice(k).replace(/^\s*ل\s*/,'');else{const j=line.search(/(صيدلي|شرك|مجمع|مؤسس|مستشف)/);if(j>=0)cust=line.slice(j)}
+        cust=cust.replace(/^(نفس العميل)\s*/,'').replace(/\s*(ي|يا)\s*(خالد|محمد)\s*$/,'').trim();if(/نفس العميل/.test(line)&&!cust&&out.length)cust=out[out.length-1].cust;
+        if(/نفس العميل/.test(line)&&out.length&&!nameRe.test(cust))cust=(B&&B.cust)||out[out.length-1].cust;
+        const prevC=B&&B.cust;start(kind,cust);if(/نفس العميل/.test(line)&&prevC)B.cust=prevC;continue}
+      if(nameRe.test(line)&&!/^\d/.test(line)){if(B&&!B.cust&&!B.items.length){B.cust=line;continue}if(B&&B.items.length){const k=B.kind;flush();start(k,line);continue}if(!B){start('ord',line);continue}}
+      if(/بدون خصم/.test(line)){if(B)B.disc=0;continue}
+      const dm=line.match(/^خصم\s*(?:نت\s*)?(?:[^\d\s]+\s*)?(\d+(?:\.\d+)?)\s*%?\s*(?:نت)?\s*$/);if(dm){if(B)B.disc=num(dm[1]);continue}
+      const im=line.match(/^(\d+)\s*(?:\+\s*(\d+))?\s*([^\d][^]*?)$/);
+      if(im&&B){let rest=im[3];let disc=null,price=null;const d2=rest.match(/خصم\s*(?:نت\s*)?(\d+(?:\.\d+)?)\s*%?/);if(d2){disc=num(d2[1]);rest=rest.replace(d2[0],'')}
+        const p2=rest.match(/سعر\s*(\d+(?:\.\d+)?)/);if(p2){price=num(p2[1]);rest=rest.replace(p2[0],'')}
+        if(/^\s*%/.test(rest)){B.disc=+im[1];continue}rest=rest.replace(/ريال|حب[هة]|حبات|علب[هة]|عبو[هة]|شامل الضريب[هة]|السعر|نت بريس|\bنت\b|بدون بونص/g,' ').replace(/\s+ال\s*$/,'').replace(/\s+\d+(\.\d+)?\s*$/,'').replace(/\s+/g,' ').replace(/^[×x*]\s*\d+/,'').trim();if(!rest||/^[×x*]/.test(rest))continue;
+        if(/المجموع[هة]|الجماع[هة]/.test(rest))continue;
+        B.items.push({q:+im[1],f:im[2]?+im[2]:0,p:rest,price,disc});continue}
+    }flush()});
+  return {msgs:msgs.length,orders:out}}
+
+const WAP=[[/وايتنج سوب/,'وايتنج سوب'],[/صن\s*(سكرين\s*)?(فلويد|بلوك|لوشن)|^الصن/,'صن فلويد'],[/وايت?ن+ج|كريم التفتيح/,'وايتنج كريم'],[/كل?ين?زن?(ج|ر)|كلنزر/,'كلينزر'],[/كيو\s*(فم|فيم|فن)/,'كيو فم'],[/م[ي]?نت?ا?سي?بت/,'مينتاسبت'],[/كيو كير بلس/,'كيو كير بلس'],[/كيو كير/,'كيو كير'],[/رويال كير/,'رويال كير'],[/هاني فيس/,'هاني فيس'],[/جاسترو\s*(لايت)?\s*مانجو/,'جاسترولايت مانجو'],[/جاسترو\s*(لايت)?\s*برتقال/,'جاسترولايت برتقال'],[/جاسترو/,'جاسترولايت'],[/هاي ريلاكس/,'هاي ريلاكس'],[/جنتلي جل/,'جنتلي جل'],[/كلورو منتو/,'كلورو منتو'],[/نازو?ر? كير/,'نازو كير'],[/سوبرا فاج/,'سوبرا فاج'],[/دي كير/,'دي كير ماوث ووش'],[/ماكس هيل/,'ماكس هيل'],[/رست بلس/,'رست بلس'],[/مان[او] ?تو?ري?ل|مينا ?تورل|موناتوريل/,'مانو تريل'],[/كوندرو ?هيل/,'كوندروهيل'],[/واقي شمس/,'واقي شمس'],[/صابون/,'صابون']];
+const WAALT={'صن فلويد':['صن','فلويد','سكرين','sunscreen','fluid','sun'],'وايتنج كريم':['وايتنج','تفتيح','whitening'],'كلينزر':['كلينزر','كلينزنج','غسول','cleansing','cleanser'],'كيو فم':['كيو فم','فم','q-fem','qfem','fem'],'مينتاسبت':['مينتاسبت','منتاسبت','mintasept','minta'],'كيو كير':['كيو كير','q-care','qcare'],'رويال كير':['رويال','royal'],'هاني فيس':['هاني','honey'],'جاسترولايت مانجو':['مانجو','mango'],'جاسترولايت برتقال':['برتقال','orange'],'جاسترولايت':['جاسترو','gastrolyte','gastro'],'هاي ريلاكس':['ريلاكس','relax'],'جنتلي جل':['جنتلي','gentl'],'كلورو منتو':['كلورو','chloro'],'نازو كير':['نازو','naso','nazo'],'سوبرا فاج':['سوبرا','supra'],'دي كير ماوث ووش':['دي كير','ماوث','mouth','d-care','dcare'],'ماكس هيل':['ماكس','max'],'رست بلس':['رست','rest'],'مانو تريل':['مانو','موناتوريل','mono','mano'],'كوندروهيل':['كوندرو','chondro','condro']};
+const waCanon=p=>{for(const[r,l]of WAP)if(r.test(p))return l;return /عهدت|إدراج|ادراج|^\/|من كل صنف|^كير$|^كيو$|^\d/.test(p)?'':p};
+const arN=s=>nmCust(s).toLowerCase();
+function waGuessProd(label){const alts=(WAALT[label]||[label]).map(arN);let best=null,bs=0;S.products.forEach(p=>{const n=arN(p.n);let sc=0;alts.forEach(a=>{if(n.includes(a))sc+=a.length});if(label==='كيو كير'&&/بلس/.test(n))sc-=5;if(sc>bs||(sc===bs&&best&&p.n.length<best.n.length&&sc>0)){bs=sc;best=p}});return bs>0?best.k:''}
+const CSTOP=new Set(['صيدليه','صيدليات','شركه','مؤسسه','مجمع','الطبيه','الطبي','للادويه','الادويه','الدوائيه','الطبيه','فرع','عميل','جديد','التجاريه','للتجاره','مستشفي','شركة']);
+const cTok=s=>arN(s).replace(/[^؀-ۿa-z0-9 ]/g,' ').split(/\s+/).map(w=>w.replace(/^ال(?=..)/,'')).filter(w=>w.length>1&&!CSTOP.has(w)&&!CSTOP.has('ال'+w));
+function waGuessCust(name){const a=new Set(cTok(name));if(!a.size)return{c:'',sc:0};let best='',bs=0;Object.keys(S.customers).forEach(c=>{const b=new Set(cTok(custName2(c)));if(!b.size)return;let i=0;a.forEach(x=>{if(b.has(x))i++});const sc=i/Math.max(a.size,b.size);if(sc>bs){bs=sc;best=c}});return{c:bs>=0.5?best:'',sc:bs}}
+function waAgreements(orders){const F=addDays(-365),G={};
+  orders.filter(o=>o.kind==='ord'&&o.cust&&!o.guess&&!/^صيدلي[هة]$/.test(o.cust)&&o.d>=F).forEach(o=>{const k=cTok(o.cust).join(' ');if(!k)return;const g=G[k]=G[k]||{k,names:{},n:0,last:'',orders:[]};g.names[o.cust]=(g.names[o.cust]||0)+1;g.n++;if(o.d>=g.last)g.last=o.d;g.orders.push(o)});
+  return Object.values(G).map(g=>{g.name=Object.entries(g.names).sort((a,b)=>b[1]-a[1])[0][0];const per={};let star=null,starD='';
+    g.orders.sort((a,b)=>a.d.localeCompare(b.d)).forEach(o=>{const bd=o.disc!=null?o.disc:(o.items[0]||{}).disc;if(bd!=null&&bd<100&&o.d>=starD){star=bd;starD=o.d}
+      o.items.forEach(it=>{const l=waCanon(it.p);if(!l||it.disc==null||it.disc>=100)return;const g2=it.f>0?gcdI(it.q,it.f):1;per[l]={d:it.disc,bq:it.f>0?it.q/g2:0,bf:it.f>0?it.f/g2:0,at:o.d,q:it.q,f:it.f}})});
+    g.star=star==null?null:{d:star,bq:0,bf:0,at:starD};g.per=per;return g}).sort((a,b)=>b.n-a.n)}
+async function waReadFile(f){if(/\.zip$/i.test(f.name)){if(!window.JSZip)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=res;s.onerror=()=>rej(new Error('تعذر تحميل قارئ الملفات المضغوطة'));document.head.append(s)});
+    const z=await JSZip.loadAsync(f);const t=Object.values(z.files).find(x=>/\.txt$/i.test(x.name));if(!t)throw new Error('لا يوجد ملف محادثة داخل الملف المضغوط');return await t.async('string')}return await f.text()}
+function waImport(){const fi=h('input',{type:'file',accept:'.txt,.zip',style:'display:none'});document.body.append(fi);fi.onchange=async()=>{const f=fi.files[0];fi.remove();if(!f)return;
+    try{toast('جارٍ قراءة المحادثة...');const txt=await waReadFile(f);const r=waParse(txt);if(!r.msgs)throw new Error('الملف ليس محادثة واتساب مُصدَّرة');waReview(r,f.name)}catch(e){alert(e.message||e)}};fi.click()}
+function waReview(r,fname){const A=waAgreements(r.orders);const pm=Object.assign({},S.settings.waPmap||{}),cm=Object.assign({},S.settings.waCmap||{});const labels=new Set();A.forEach(g=>Object.keys(g.per).forEach(l=>labels.add(l)));
+  labels.forEach(l=>{if(pm[l]===undefined)pm[l]=waGuessProd(l)});A.forEach(g=>{if(cm[g.k]===undefined){const x=waGuessCust(g.name);g.sc=x.sc;cm[g.k]=x.c}});
+  let repl=false;const body=h('div');const PS=prodSorted();
+  const draw=()=>{body.textContent='';const nOk=A.filter(g=>cm[g.k]).length;
+    body.append(h('div',{class:'note'},'📄 '+fname+' — '+r.msgs+' رسالة، '+r.orders.filter(o=>o.kind==='ord').length+' طلب. استخرجت آخر خصم وبونص لكل عميل ولكل صنف من الطلبات آخر 12 شهر (بدون الدونيشن والمرتجعات). راجع الربط واضغط «تطبيق».'));
+    body.append(h('h3',{},'① ربط الأصناف'));const pt=h('div',{class:'card'});[...labels].sort().forEach(l=>{const s=h('select',{onchange:e=>{pm[l]=e.target.value;draw()}},h('option',{value:''},'— تجاهل —'),...PS.map(p=>h('option',{value:p.k,selected:pm[l]===p.k},p.n)));
+      pt.append(h('div',{class:'row',style:'gap:8px;align-items:center;padding:3px 0'},h('b',{style:'width:42%;flex:none'},l),h('div',{class:'grow'},s)))});body.append(pt);
+    body.append(h('h3',{},'② ربط العملاء ('+nOk+' من '+A.length+')'),h('div',{class:'mute',style:'font-size:13px'},'العميل اللي مش مربوط مش هيتسجل. اللون البرتقالي = ربط غير مؤكد راجعه.'));
+    const CS=Object.keys(S.customers).sort((a,b)=>custName2(a).localeCompare(custName2(b),'ar'));
+    A.forEach(g=>{const s=h('select',{onchange:e=>{cm[g.k]=e.target.value;draw()}},h('option',{value:''},'— غير مربوط / تجاهل —'),...CS.map(c=>h('option',{value:c,selected:cm[g.k]===c},custName2(c))));
+      const pl=Object.entries(g.per).filter(([l])=>pm[l]).map(([l,a])=>l+': '+agTxt(a)).join(' • ');const weak=cm[g.k]&&g.sc!=null&&g.sc<0.75;
+      body.append(h('div',{class:'card',style:'margin:6px 0;'+(cm[g.k]?(weak?'border-inline-start:5px solid #e08a00':'border-inline-start:5px solid #2e9e6a'):'opacity:.75')},h('div',{class:'row'},h('b',{class:'grow'},'💬 '+g.name),h('span',{class:'mute',style:'font-size:12px'},g.n+' طلب • آخر '+g.last.split('-').reverse().join('/'))),
+        h('div',{style:'font-size:13px;color:#1565c0;margin:3px 0'},(g.star?'الخصم العام: '+pctS(g.star.d)+' • ':'')+pl),s))});
+    body.append(h('label',{class:'ck',style:'margin-top:10px'},h('input',{type:'checkbox',checked:repl,onchange:e=>{repl=e.target.checked}}),'استبدال الخصم المتفق عليه للعملاء اللي متسجل لهم خصم بالفعل'));
+    body.append(h('div',{class:'btns',style:'margin-top:8px'},h('button',{class:'btn pri',onclick:()=>{let n=0,sk=0;const C=Object.assign({},S.customers);
+      A.forEach(g=>{const c=cm[g.k];if(!c||!C[c])return;if(C[c].ag&&!repl){sk++;return}const ag={};if(g.star)ag['*']=Object.assign({src:'wa'},g.star);
+        Object.entries(g.per).forEach(([l,a])=>{const k=pm[l];if(!k)return;const st=ag['*'];if(st&&st.d===a.d&&!a.bf)return;ag[k]={d:a.d,bq:a.bq,bf:a.bf,at:a.at,src:'wa'}});
+        if(Object.keys(ag).length){C[c]=Object.assign({},C[c],{ag});n++}});
+      S.customers=C;saveCust();S.settings.waPmap=pm;S.settings.waCmap=cm;saveSettings();cl();render();toast('تم تسجيل الخصم لـ '+n+' عميل ✓'+(sk?' — '+sk+' عميل عنده خصم مسجل اتساب زي ما هو':''))}},'✓ تطبيق')))};
+  const cl=page('📥 الخصومات من واتساب','',body);draw()}
 /* ===== مطابقة الرصيد كل 4 أشهر ===== */
 const MT_DAYS=120;
 const mtStart=()=>(S.settings||{}).mtStart||'2026-12-01';
