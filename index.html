@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797203536';
+const APP_VER='1797206729';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1348,7 +1348,11 @@ function secFill(el){
   el.append(ctrls,liveSearch('fq',ui.fq,v=>ui.fq=v,'ابحث بالعميل أو رقم الفاتورة أو الصنف...','margin-top:8px'));
   if(isAdmin()){const nc=Object.values(S.customers).filter(v=>(v.conf||[]).length>1).length;if(nc)el.append(h('div',{class:'sample',style:'color:var(--warn)'},'⚠️ '+nc+' عميل مسجل في أكثر من منطقة — حدد منطقته من صفحة "العملاء".'));
     const noReg=C.rows.filter(r=>r.m===ui.month&&!r.reg).length;
-    if(noReg)el.append(h('div',{class:'sample',style:'color:var(--warn)'},'⚠️ '+noReg+' سطر لعملاء بدون منطقة — لن تظهر للمناديب. قم بتوزيعهم من صفحة "العملاء".'),h('button',{class:'btn',style:'width:100%',onclick:()=>{ui.sec='cust';render()}},'توزيع العملاء على المناطق'))}
+    if(noReg){const G={};C.rows.filter(r=>r.m===ui.month&&!r.reg).forEach(r=>{const c=r.l.c;const g=G[c]=G[c]||{c,n:custName2(c)||r.l.cn||c,ln:0,inv:new Set(),t:0};g.ln++;g.inv.add(r.inv);g.t+=r.n});
+      const box=h('div',{class:'card',style:'border:2px solid var(--warn)'},h('b',{style:'color:var(--warn)'},'⚠️ '+Object.keys(G).length+' عميل بدون منطقة ('+noReg+' صنف) — لن تظهر فواتيرهم للمناديب'),h('div',{class:'mute',style:'font-size:13px;margin-bottom:6px'},'اختار منطقة كل عميل من هنا مباشرة:'));
+      Object.values(G).sort((a,b)=>b.t-a.t).forEach(g=>{const sel=regionSelect('',true);sel.onchange=()=>{if(!sel.value)return;const u0=S.customers[g.c];const v=Object.assign({},u0||{n:g.n,cx:''});if(u0&&u0.mr&&u0.mr.k==='inv'){v.ir=Object.assign({},v.ir||{});g.inv.forEach(i=>{v.ir[i]=sel.value})}else v.reg=sel.value;delete v.nw;S.customers[g.c]=v;saveCust();toast('تم ✓ — '+g.n+' ← '+regName(sel.value));render()};
+        box.append(h('div',{class:'row',style:'gap:8px;padding:6px 0;border-top:1px solid var(--line);align-items:center'},h('div',{class:'grow'},h('b',{},g.n),h('div',{class:'mute',style:'font-size:12.5px'},[...g.inv].map(i=>'#'+String(i).replace(/^.*#/,'')).join('، ')+' • '+fmt(g.t)+((S.customers[g.c]||{}).mr&&S.customers[g.c].mr.k==='inv'?' • (المنطقة لهذه الفواتير فقط)':''))),h('div',{style:'width:140px;flex:none'},sel)))});
+      el.append(box)}}
   const byInv={};rows.forEach(r=>{(byInv[r.inv]=byInv[r.inv]||[]).push(r)});
   let invs=Object.values(byInv);
   if(ui.fst==='todo')invs=invs.filter(a=>a.some(r=>!r.done));
