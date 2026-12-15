@@ -220,7 +220,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797341157';
+const APP_VER='1797342096';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -393,9 +393,22 @@ function icsText(d,n){
     'SUMMARY:'+esc('تذكير: '+d.name),'DESCRIPTION:'+esc(n.t+(url?'\nواتساب: '+url:'')),url?'URL:'+url:'',
     'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+esc('تذكير: '+d.name),'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
 }
-async function saveFile(name,data){
+async function saveFileNow(name,data){
   if(!DL){toast('التحميل غير متاح هنا');return false}
   try{await DL.save({filename:name,data});return true}catch(e){if(e&&e.code==='declined')return false;toast(e&&e.code==='host_unavailable'?'افتح التطبيق من المتصفح للتحميل':'تعذر التحميل');return false}
+}
+async function saveFile(name,data,prev){
+  const ext=(name.split('.').pop()||'').toLowerCase();
+  if(ext==='xlsx'&&!prev&&window.XLSX){try{const wb=XLSX.read(data,{type:'array'});prev=h('div');wb.SheetNames.forEach(n=>{const d=h('div',{class:'tw xprev',dir:'rtl'});d.innerHTML=XLSX.utils.sheet_to_html(wb.Sheets[n],{header:'',footer:''});if(wb.SheetNames.length>1)prev.append(h('h3',{},n));prev.append(d)})}catch(e){prev=null}}
+  if(!prev||!['pdf','xlsx'].includes(ext))return saveFileNow(name,data);
+  return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};
+    const dlOnly=()=>{try{const mime=ext==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';const b=new Blob([data],{type:mime});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}catch(e){toast('تعذر الحفظ')}};
+    const body=h('div',{},h('div',{class:'note'},'👁️ معاينة الملف — راجعه، وبعدها اختار تبعته أو تحفظه بس.'),
+      h('div',{class:'btns',style:'position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0'},
+        h('button',{class:'btn pri',onclick:async()=>{const ok=await saveFileNow(name,data);if(ok){cl();fin(true)}}},'📤 إرسال / مشاركة'),
+        h('button',{class:'btn',onclick:()=>{dlOnly();cl();fin(true)}},'⬇️ حفظ على الجهاز')),
+      h('div',{style:'background:#fff;color:#111;border-radius:10px;padding:6px;overflow:auto'},prev));
+    const cl=page('👁️ '+name,'',body);setTimeout(()=>fin(false),600000)})
 }
 function calBtns(d,n){
   if(!n.rem)return null;
@@ -2586,12 +2599,14 @@ async function exportPdf(title,contentFn,sub){
     const canvas=await html2canvas(box,{scale:2,backgroundColor:'#ffffff',useCORS:true,scrollX:0,scrollY:-window.scrollY,windowWidth:1100});
     const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:'p',unit:'mm',format:'a4'});
     const pw=210,ph=297,m=8,iw=pw-2*m,pxPerMm=canvas.width/iw,sliceH=Math.floor((ph-2*m)*pxPerMm);
+    const pv=h('div');
     for(let y=0,pg=0;y<canvas.height;y+=sliceH,pg++){
       const c=document.createElement('canvas');c.width=canvas.width;c.height=Math.min(sliceH,canvas.height-y);
       c.getContext('2d').drawImage(canvas,0,y,canvas.width,c.height,0,0,canvas.width,c.height);
-      if(pg)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',m,m,iw,c.height/pxPerMm);
+      const du=c.toDataURL('image/jpeg',0.92);if(pg)pdf.addPage();pdf.addImage(du,'JPEG',m,m,iw,c.height/pxPerMm);
+      pv.append(h('img',{src:du,style:'width:100%;display:block;border-bottom:2px dashed #bbb;margin-bottom:6px'}));
     }
-    await saveFile(title+(sub?'':' - '+periodLabel())+'.pdf',pdf.output('arraybuffer'));
+    box.remove();await saveFile(title+(sub?'':' - '+periodLabel())+'.pdf',pdf.output('arraybuffer'),pv);
   }catch(e){toast('تعذر إنشاء ملف PDF')}finally{box.remove()}
 }
 async function tableXlsx(title,sub,headers,rows){try{toast('جارٍ تجهيز ملف Excel...');await loadXlsx();const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
@@ -2699,6 +2714,16 @@ function evPrefix(){return isAdmin()?'admin':safeId('u'+(S.me.id||'x'))}
 function saveEv(e){const m=(e.d||today()).slice(0,7),did=evPrefix()+'_'+m;const doc=Object.assign({},S.evDocs[did]||{});
   doc[e.id]=Object.assign({by:S.me.id||'admin'},e,{at:Date.now()});S.evDocs[did]=doc;put('ev/'+did,{m:doc});mergeEv();}
 function saveFc(mo,c,v){const did=mo+'_'+evPrefix();const doc=Object.assign({},S.fcDocs[did]||{});doc[c]=Object.assign({},v,{at:Date.now(),by:S.me.id||'admin'});S.fcDocs[did]=doc;put('fc/'+did,{m:doc});mergeEv();}
+function acctSum(x){let drawn=0,open=0,ret=0,disc=0,paid=0,first='',lastInv=null,lastPay=null,d6=0,p6=0;const F6=addDays(-182);
+  (x.L||[]).forEach(r=>{const k=r.x.k;if(!first||r.d<first)first=r.d;
+    if(k==='inv'){if(r.dr){drawn+=r.dr;if(r.d>=F6)d6+=r.dr;if(!lastInv||r.d>=lastInv.d)lastInv={d:r.d,a:r.dr}}if(r.cr){ret+=r.cr;if(r.d>=F6)d6-=r.cr}}
+    else if(k==='open'||(k==='adj'&&r.dr))open+=r.dr;
+    else if(k==='pay'){paid+=r.cr;if(r.d>=F6)p6+=r.cr;if(!lastPay||r.d>=lastPay.d)lastPay={d:r.d,a:r.cr}}
+    else if(k==='disc'||(k==='adj'&&r.cr))disc+=r.cr});
+  const cum=n=>R2((x.bk||[]).slice(n).reduce((a,b)=>a+b,0));const mp=R2(p6/6),md=R2(d6/6);
+  return{first,drawn:R2(drawn),open:R2(open),ret:R2(ret),disc:R2(disc),paid:R2(paid),bal:x.bal,od:[4,5,6,7,8,9,10,11,12].map(n=>({n,v:cum(n)})),lastInv,lastPay,md,mp,mon:x.bal>0.5&&mp>0?Math.ceil(x.bal/mp):null}}
+const odLbl=n=>n===12?'أكثر من سنة':'أكثر من '+MO_AR(n);
+const dmy=d=>d?d.split('-').reverse().join('/'):'—';
 function ledger(){
   const items={};const add=(c,x)=>{(items[c]=items[c]||[]).push(x)};
   const ev=Object.values(S.ev||{}).filter(e=>!e.del);
@@ -2724,7 +2749,7 @@ function ledger(){
     q.forEach(o=>{const age=dayNum(T)-dayNum(o.d),x=age-terms;o.age=age;o.od=x;oldest=Math.max(oldest,age);ag[BD.findIndex(b=>age<=b.to)]+=o.rem;if(x>0){odAmt+=o.rem;maxOd=Math.max(maxOd,x)}bk[lvlAge(age,terms)]+=o.rem});
     const lv=bal<=0.5||maxOd<=0?0:lvlAge(maxOd+terms,terms);
     const top=q.filter(o=>o.od>0).sort((a,b)=>b.od-a.od)[0];const est=!!(top&&isEst(top.it.x));
-    out[c]={c,est,name:custName2(c),L,open:q,bal:R2(bal),odAmt:R2(odAmt),maxOd,bk,ag,oldest,lvl:lv,terms,commit:(paid+odAmt)>0.5?onTime/(paid+Math.max(0,odAmt)):null,avgDays:paid?dayW/paid:null,
+    out[c]={c,est,name:custName2(c),L,open:q,bal:R2(bal),odAmt:R2(odAmt),maxOd,bk,ag,oldest,lvl:lv,terms,commit:paid?onTime/paid:null,avgDays:paid?dayW/paid:null,
       col:collOf(c),lastPay:(L.filter(r=>r.x.k==='pay').pop()||{}).d||''};
   }
   return out;
@@ -2742,7 +2767,7 @@ function custRow(x,onclick){const v=custSt(x.c);
     (mtInfo(x.c).st==='na'||(mtInfo(x.c).st!=='ok'&&Math.abs(x.bal)>0.5))?h('div',{style:'margin-top:4px'},mtBadge(x.c)):'',
     v?h('div',{style:'margin-top:4px'},cstBadge(v),h('span',{class:'mute',style:'margin-inline-start:6px'},(v.d?v.d.split('-').reverse().join('/'):'')+(v.note?' — '+v.note:''))):'',
     h('div',{class:'cnums'},h('div',{},h('span',{},'الرصيد'),h('b',{},fmt(x.bal))),h('div',{},h('span',{},'متأخر'),h('b',{class:x.odAmt>0?'neg':''},fmt(x.odAmt))),
-      h('div',{},h('span',{},'أقدم تأخير'),h('b',{},x.est?'؟ يوم':x.maxOd>0?x.maxOd+' يوم':'—')),h('div',{},h('span',{},'الالتزام'),h('b',{},x.commit==null?'—':Math.round(x.commit*100)+'%'))),
+      h('div',{},h('span',{},'أقدم تأخير'),h('b',{},x.est?'؟ يوم':x.maxOd>0?x.maxOd+' يوم':'—')),h('div',{},h('span',{},'آخر سداد'),h('b',{},x.lastPay?dmy(x.lastPay):'—'))),
     odStrip(x));
 }
 function custStForm(c,after){
@@ -2786,7 +2811,8 @@ function openStmt(c){
       h('div',{class:'ihrow'},h('span',{},'الرصيد المستحق'),h('b',{},fmt2(x.bal)+' ر.س')),
       h('div',{class:'ihrow'},h('span',{},'المتأخر (بعد '+x.terms+' يوم)'),h('b',{class:x.odAmt>0?'neg':''},fmt2(x.odAmt)+' ر.س')),
       h('div',{class:'ihrow'},h('span',{},'أقدم تأخير'),h('b',{},x.maxOd>0?x.maxOd+' يوم بعد مدة السداد':'لا يوجد')),h('div',{class:'ihrow'},h('span',{},'عمر أقدم فاتورة مفتوحة'),h('b',{},x.oldest?x.oldest+' يوم':'—')),
-      h('div',{class:'ihrow'},h('span',{},'نسبة الالتزام / متوسط أيام السداد'),h('b',{},(x.commit==null?'—':Math.round(x.commit*100)+'%')+' / '+(x.avgDays==null?'—':Math.round(x.avgDays)+' يوم'))),
+      ...(()=>{const A=acctSum(x),row=(l,v,cl)=>h('div',{class:'ihrow'},h('span',{},l),h('b',{class:cl||''},v));return[h('div',{style:'font-weight:800;margin-top:8px'},'📋 ملخص الحساب من بداية التعامل ('+dmy(A.first)+')'),row('إجمالي المسحوب',fmt2(A.drawn)),A.open?row('رصيد سابق / افتتاحي',fmt2(A.open)):'',A.ret?row('المرتجعات',fmt2(A.ret)):'',A.disc?row('خصومات وتسويات',fmt2(A.disc)):'',row('إجمالي المدفوع',fmt2(A.paid),'pos'),row('الباقي عليه',fmt2(A.bal)+' ر.س'),
+        ...A.od.filter((o,i,arr)=>o.v>0.5&&!(arr[i+1]&&Math.abs(arr[i+1].v-o.v)<0.5)).map(o=>row('🔴 متأخر '+odLbl(o.n),fmt2(o.v),'neg')),row('آخر فاتورة',A.lastInv?dmy(A.lastInv.d)+' — '+fmt(A.lastInv.a):'—'),row('آخر سداد',A.lastPay?dmy(A.lastPay.d)+' — '+fmt(A.lastPay.a):'—'),row('متوسط الشهر (آخر 6 شهور)','سحب '+fmt(A.md)+' • سداد '+fmt(A.mp),A.md>A.mp*1.1&&A.bal>0.5?'neg':''),A.mon?row('يخلص الباقي بمعدل سداده الحالي بعد','~'+A.mon+' شهر'):''] })(),
       h('div',{class:'ihrow'},h('span',{},'مندوب التحصيل'),h('b',{},x.col?x.col.name:'—'))));
     {const v=custSt(c);body.append(h('div',{class:'card'},h('div',{class:'row'},h('b',{class:'grow'},'حالة العميل'),v?cstBadge(v):h('span',{class:'mute'},'لا توجد')),
       v&&(v.d||v.note)?h('div',{class:'mute'},(v.d?v.d.split('-').reverse().join('/'):'')+(v.note?' — '+v.note:'')+(v.by?' • '+v.by:'')):'',
@@ -3185,8 +3211,8 @@ function collOverview(el,LG){
   if(late.length){el.append(h('h3',{},'🔴 العملاء الأكثر تأخرًا'));late.forEach(x=>el.append(custRow(x,()=>openStmt(x.c))))}
   const good=xs.filter(x=>x.commit!=null).sort((a,b)=>b.commit-a.commit||a.avgDays-b.avgDays).slice(0,8);
   if(good.length){el.append(h('h3',{},'🟢 العملاء الأكثر التزامًا'));good.forEach(x=>el.append(custRow(x,()=>openStmt(x.c))))}
-  const R={headers:['العميل','مندوب التحصيل','الرصيد','المتأخر','أقدم تأخير (يوم)','الحالة','نسبة الالتزام','متوسط أيام السداد','آخر تحصيل'],
-    rows:xs.sort((a,b)=>b.odAmt-a.odAmt).map(x=>[x.name,x.col?x.col.name:'',x.bal,x.odAmt,Math.max(0,x.maxOd),stTxt(x),x.commit==null?'':Math.round(x.commit*100)+'%',x.avgDays==null?'':Math.round(x.avgDays),x.lastPay]),totals:['الإجمالي','',tot,od,'','','','',''],net:[]};
+  const R={headers:['العميل','مندوب التحصيل','الرصيد','المتأخر','أقدم تأخير (يوم)','الحالة','آخر تحصيل'],
+    rows:xs.sort((a,b)=>b.odAmt-a.odAmt).map(x=>[x.name,x.col?x.col.name:'',x.bal,x.odAmt,Math.max(0,x.maxOd),stTxt(x),x.lastPay]),totals:['الإجمالي','',tot,od,'','',''],net:[]};
   el.append(h('h3',{},'جميع العملاء'),exportBar(()=>exportXlsx([{title:'مديونية العملاء',R}],null),()=>exportPdf('مديونية العملاء',()=>tableEl(R,true))),tableEl(R));
 }
 /* ===== استيراد أعمار الديون (أرصدة افتتاحية) ===== */
@@ -3377,10 +3403,13 @@ function collStats(el,LG){
       o.n++;o.bal+=x.bal;o.od+=x.odAmt;o.act+=paidIn(x.c,mo+'-01',mEnd(mo));o.fc+=+((F[x.c]||{}).amt)||0});const L=Object.values(g).sort((a,b)=>b.bal-a.bal);
      return{bars:L.map(o=>({l:o.name,v:o.act})),headers:['المندوب','عملاء','المديونية','المتأخر','نسبة المتأخر','Forecast '+mlabel(mo),'تم التحصيل','التحقيق'],
       rows:L.map(o=>[o.name,o.n,o.bal,o.od,pct(o.od,o.bal),o.fc,o.act,pct(o.act,o.fc)]),totals:null,net:[]}}},
-   {k:'commit',icon:'🟢',title:'التزام العملاء',desc:'الالتزام بمواعيد السداد',ex:'يوضح: نسبة المبالغ التي سددها العميل قبل تجاوز '+T+' يوم، ومتوسط أيام السداد، وإجمالي المسدد. الأعلى التزامًا في الأعلى.',
-    build:()=>{const L=xs.filter(x=>x.commit!=null).sort((a,b)=>b.commit-a.commit||a.avgDays-b.avgDays);
-     return{bars:L.map(x=>({l:x.name,v:Math.round(x.commit*100)})),headers:['العميل','نسبة الالتزام','متوسط أيام السداد','إجمالي المدفوع','الرصيد الحالي','الحالة'],
-      rows:L.map(x=>[x.name,Math.round(x.commit*100)+'%',Math.round(x.avgDays),pays.filter(e=>e.c===x.c).reduce((s,e)=>s+(+e.amt||0),0),x.bal,stTxt(x)]),totals:null,net:[]}}},
+   {k:'acct',icon:'📋',title:'ملخص حسابات العملاء',desc:'المسحوب والمدفوع والباقي والمتأخر بالشهور',ex:'يوضح لكل عميل من بداية التعامل: إجمالي المسحوب، والمرتجعات، والمدفوع، والباقي عليه، والمتأخر منه (أكثر من 4 شهور، 5، 6… لحد أكثر من سنة)، وآخر فاتورة وآخر سداد، ومتوسط السحب والسداد الشهري آخر 6 شهور.',
+    build:()=>{const L=xs.filter(x=>(x.L||[]).length).map(x=>Object.assign({x},acctSum(x))).sort((a,b)=>b.bal-a.bal);const sum=f=>R2(L.reduce((s,a)=>s+f(a),0));
+      const odN=[4,5,6,7,8,9,10,11,12].filter(n=>L.some(a=>a.od.find(o=>o.n===n).v>0.5));const hasO=L.some(a=>a.open),hasD=L.some(a=>a.disc);
+      const headers=['العميل','بداية التعامل','المسحوب'].concat(hasO?['رصيد سابق']:[],['المرتجعات'],hasD?['خصومات وتسويات']:[],['المدفوع','الباقي'],odN.map(n=>'متأخر '+odLbl(n)),['آخر فاتورة','آخر سداد','متوسط سحب/شهر','متوسط سداد/شهر']);
+      const rows=L.map(a=>[a.x.name,dmy(a.first),a.drawn].concat(hasO?[a.open]:[],[a.ret],hasD?[a.disc]:[],[a.paid,a.bal],odN.map(n=>a.od.find(o=>o.n===n).v),[a.lastInv?dmy(a.lastInv.d):'—',a.lastPay?dmy(a.lastPay.d):'—',a.md,a.mp]));
+      const totals=['الإجمالي','',sum(a=>a.drawn)].concat(hasO?[sum(a=>a.open)]:[],[sum(a=>a.ret)],hasD?[sum(a=>a.disc)]:[],[sum(a=>a.paid),sum(a=>a.bal)],odN.map(n=>sum(a=>a.od.find(o=>o.n===n).v)),['','',sum(a=>a.md),sum(a=>a.mp)]);
+      return{bars:L.slice(0,15).map(a=>({l:a.x.name,v:a.bal})),headers,rows,totals,net:[]}}},
    {k:'log',icon:'🧾',title:'سجل التحصيلات',desc:'كل دفعة: التاريخ والمبلغ وطريقة السداد',ex:'يوضح: جميع التحصيلات المسجلة — التاريخ، العميل، المبلغ، طريقة السداد، والملاحظة.',
     build:()=>{const L=pays.slice().sort((a,b)=>b.d.localeCompare(a.d));
      return{headers:['التاريخ','العميل','المبلغ','الطريقة','ملاحظة'],rows:L.map(e=>[e.d,custName2(e.c),+e.amt||0,e.meth||'',e.note||'']),totals:['الإجمالي','',L.reduce((s,e)=>s+(+e.amt||0),0),'',''],net:[]}}},
