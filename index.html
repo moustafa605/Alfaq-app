@@ -221,7 +221,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797342828';
+const APP_VER='1797343145';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2718,9 +2718,10 @@ function saveEv(e){const m=(e.d||today()).slice(0,7),did=evPrefix()+'_'+m;const 
 function saveFc(mo,c,v){const did=mo+'_'+evPrefix();const doc=Object.assign({},S.fcDocs[did]||{});doc[c]=Object.assign({},v,{at:Date.now(),by:S.me.id||'admin'});S.fcDocs[did]=doc;put('fc/'+did,{m:doc});mergeEv();}
 function fullDebtTable(xs){const L=xs.slice().sort((a,b)=>b.odAmt-a.odAmt||b.bal-a.bal).map(x=>Object.assign({x},acctSum(x)));const r0=v=>Math.round(v);
   const odN=[4,5,6,7,8,9,10,11,12].filter(n=>L.some(a=>a.od.find(o=>o.n===n).v>0.5));const sum=f=>Math.round(L.reduce((s,a)=>s+f(a),0));
-  return{headers:['العميل','مندوب التحصيل','المسحوب','المرتجعات','المدفوع','الرصيد','المتأخر'].concat(odN.map(n=>'+'+(n===12?'سنة':MO_AR(n))),['الحالة','آخر فاتورة','آخر تحصيل']),
-    rows:L.map(a=>[a.x.name,a.x.col?a.x.col.name:'',r0(a.drawn+a.open),r0(a.ret),r0(a.paid),r0(a.x.bal),r0(a.x.odAmt)].concat(odN.map(n=>r0(a.od.find(o=>o.n===n).v)),[stTxt(a.x),a.lastInv?dmy(a.lastInv.d):'—',a.lastPay?dmy(a.lastPay.d):'—'])),
-    totals:['الإجمالي','',sum(a=>a.drawn+a.open),sum(a=>a.ret),sum(a=>a.paid),sum(a=>a.x.bal),sum(a=>a.x.odAmt)].concat(odN.map(n=>sum(a=>a.od.find(o=>o.n===n).v)),['','','']),net:[]}}
+  const hasD=L.some(a=>Math.abs(a.disc)>0.5);
+  return{headers:['العميل','مندوب التحصيل','المسحوب','المرتجعات'].concat(hasD?['خصومات وتسويات']:[],['المدفوع','الرصيد','المتأخر']).concat(odN.map(n=>'+'+(n===12?'سنة':MO_AR(n))),['الحالة','آخر فاتورة','آخر تحصيل']),
+    rows:L.map(a=>[a.x.name,a.x.col?a.x.col.name:'',r0(a.drawn+a.open),r0(a.ret)].concat(hasD?[r0(a.disc)]:[],[r0(a.paid),r0(a.x.bal),r0(a.x.odAmt)]).concat(odN.map(n=>r0(a.od.find(o=>o.n===n).v)),[stTxt(a.x),a.lastInv?dmy(a.lastInv.d):'—',a.lastPay?dmy(a.lastPay.d):'—'])),
+    totals:['الإجمالي','',sum(a=>a.drawn+a.open),sum(a=>a.ret)].concat(hasD?[sum(a=>a.disc)]:[],[sum(a=>a.paid),sum(a=>a.x.bal),sum(a=>a.x.odAmt)]).concat(odN.map(n=>sum(a=>a.od.find(o=>o.n===n).v)),['','','']),net:[]}}
 function acctSum(x){let drawn=0,open=0,ret=0,disc=0,paid=0,first='',lastInv=null,lastPay=null,d6=0,p6=0;const F6=addDays(-182);
   (x.L||[]).forEach(r=>{const k=r.x.k;if(!first||r.d<first)first=r.d;
     if(k==='inv'){if(r.dr){drawn+=r.dr;if(r.d>=F6)d6+=r.dr;if(!lastInv||r.d>=lastInv.d)lastInv={d:r.d,a:r.dr}}if(r.cr){ret+=r.cr;if(r.d>=F6)d6-=r.cr}}
