@@ -212,6 +212,7 @@ td.n,th.n{font-variant-numeric:tabular-nums}
 .calc{border:1px solid var(--line)}
 summary{font-weight:700}
 .printbox tbody tr:nth-child(even) td{background:#f6f8f8}.printbox *{box-shadow:none!important;backdrop-filter:none!important}
+.tw.stick td,.tw.stick th{white-space:nowrap;padding:7px 9px;font-size:13px}.tw.stick td:first-child,.tw.stick th:first-child{position:sticky;right:0;z-index:1;background:var(--card);white-space:normal;min-width:120px;max-width:160px;box-shadow:-3px 0 5px rgba(0,0,0,.12)}.tw.stick th:first-child{background:var(--soft);z-index:2}.tw.stick tfoot td{font-weight:800;background:var(--soft)}.printbox .tw.stick td:first-child,.printbox .tw.stick th:first-child{position:static;box-shadow:none;max-width:none}
 .seg.scroll{flex-wrap:wrap;overflow:visible}
 .hdr{display:flex;align-items:flex-start;gap:10px}.acct{border:1px solid var(--line);background:var(--card);border-radius:99px;width:44px;height:44px;font-size:20px;cursor:pointer;flex:none;margin-top:4px}
 </style>
@@ -220,7 +221,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797342096';
+const APP_VER='1797342828';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2596,9 +2597,10 @@ async function exportPdf(title,contentFn,sub){
   document.body.append(box);
   try{
     await (document.fonts&&document.fonts.ready);
-    const canvas=await html2canvas(box,{scale:2,backgroundColor:'#ffffff',useCORS:true,scrollX:0,scrollY:-window.scrollY,windowWidth:1100});
-    const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:'p',unit:'mm',format:'a4'});
-    const pw=210,ph=297,m=8,iw=pw-2*m,pxPerMm=canvas.width/iw,sliceH=Math.floor((ph-2*m)*pxPerMm);
+    const W=Math.max(1000,box.scrollWidth,...[...box.querySelectorAll('table')].map(t=>t.scrollWidth+60));if(W>1000)box.style.width=W+'px';const land=W>1150;
+    const canvas=await html2canvas(box,{scale:land?1.6:2,backgroundColor:'#ffffff',useCORS:true,scrollX:0,scrollY:-window.scrollY,windowWidth:W+100,width:W});
+    const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:land?'l':'p',unit:'mm',format:'a4'});
+    const pw=land?297:210,ph=land?210:297,m=8,iw=pw-2*m,pxPerMm=canvas.width/iw,sliceH=Math.floor((ph-2*m)*pxPerMm);
     const pv=h('div');
     for(let y=0,pg=0;y<canvas.height;y+=sliceH,pg++){
       const c=document.createElement('canvas');c.width=canvas.width;c.height=Math.min(sliceH,canvas.height-y);
@@ -2714,6 +2716,11 @@ function evPrefix(){return isAdmin()?'admin':safeId('u'+(S.me.id||'x'))}
 function saveEv(e){const m=(e.d||today()).slice(0,7),did=evPrefix()+'_'+m;const doc=Object.assign({},S.evDocs[did]||{});
   doc[e.id]=Object.assign({by:S.me.id||'admin'},e,{at:Date.now()});S.evDocs[did]=doc;put('ev/'+did,{m:doc});mergeEv();}
 function saveFc(mo,c,v){const did=mo+'_'+evPrefix();const doc=Object.assign({},S.fcDocs[did]||{});doc[c]=Object.assign({},v,{at:Date.now(),by:S.me.id||'admin'});S.fcDocs[did]=doc;put('fc/'+did,{m:doc});mergeEv();}
+function fullDebtTable(xs){const L=xs.slice().sort((a,b)=>b.odAmt-a.odAmt||b.bal-a.bal).map(x=>Object.assign({x},acctSum(x)));const r0=v=>Math.round(v);
+  const odN=[4,5,6,7,8,9,10,11,12].filter(n=>L.some(a=>a.od.find(o=>o.n===n).v>0.5));const sum=f=>Math.round(L.reduce((s,a)=>s+f(a),0));
+  return{headers:['العميل','مندوب التحصيل','المسحوب','المرتجعات','المدفوع','الرصيد','المتأخر'].concat(odN.map(n=>'+'+(n===12?'سنة':MO_AR(n))),['الحالة','آخر فاتورة','آخر تحصيل']),
+    rows:L.map(a=>[a.x.name,a.x.col?a.x.col.name:'',r0(a.drawn+a.open),r0(a.ret),r0(a.paid),r0(a.x.bal),r0(a.x.odAmt)].concat(odN.map(n=>r0(a.od.find(o=>o.n===n).v)),[stTxt(a.x),a.lastInv?dmy(a.lastInv.d):'—',a.lastPay?dmy(a.lastPay.d):'—'])),
+    totals:['الإجمالي','',sum(a=>a.drawn+a.open),sum(a=>a.ret),sum(a=>a.paid),sum(a=>a.x.bal),sum(a=>a.x.odAmt)].concat(odN.map(n=>sum(a=>a.od.find(o=>o.n===n).v)),['','','']),net:[]}}
 function acctSum(x){let drawn=0,open=0,ret=0,disc=0,paid=0,first='',lastInv=null,lastPay=null,d6=0,p6=0;const F6=addDays(-182);
   (x.L||[]).forEach(r=>{const k=r.x.k;if(!first||r.d<first)first=r.d;
     if(k==='inv'){if(r.dr){drawn+=r.dr;if(r.d>=F6)d6+=r.dr;if(!lastInv||r.d>=lastInv.d)lastInv={d:r.d,a:r.dr}}if(r.cr){ret+=r.cr;if(r.d>=F6)d6-=r.cr}}
@@ -3209,11 +3216,8 @@ function collOverview(el,LG){
   el.append(h('div',{class:'bars'},bk.map((v,i)=>h('div',{class:'brow'},h('div',{class:'bl'},BD[i].l),h('div',{class:'bt'},h('i',{style:'width:'+Math.max(1,v/mx*100)+'%;background:'+BAND_C[i]})),h('div',{class:'bv'},fmt(v))))));
   const late=xs.filter(x=>x.odAmt>0.5).sort((a,b)=>b.lvl-a.lvl||b.odAmt-a.odAmt).slice(0,8);
   if(late.length){el.append(h('h3',{},'🔴 العملاء الأكثر تأخرًا'));late.forEach(x=>el.append(custRow(x,()=>openStmt(x.c))))}
-  const good=xs.filter(x=>x.commit!=null).sort((a,b)=>b.commit-a.commit||a.avgDays-b.avgDays).slice(0,8);
-  if(good.length){el.append(h('h3',{},'🟢 العملاء الأكثر التزامًا'));good.forEach(x=>el.append(custRow(x,()=>openStmt(x.c))))}
-  const R={headers:['العميل','مندوب التحصيل','الرصيد','المتأخر','أقدم تأخير (يوم)','الحالة','آخر تحصيل'],
-    rows:xs.sort((a,b)=>b.odAmt-a.odAmt).map(x=>[x.name,x.col?x.col.name:'',x.bal,x.odAmt,Math.max(0,x.maxOd),stTxt(x),x.lastPay]),totals:['الإجمالي','',tot,od,'','',''],net:[]};
-  el.append(h('h3',{},'جميع العملاء'),exportBar(()=>exportXlsx([{title:'مديونية العملاء',R}],null),()=>exportPdf('مديونية العملاء',()=>tableEl(R,true))),tableEl(R));
+  const R=fullDebtTable(xs);
+  el.append(h('h3',{},'جميع العملاء'),exportBar(()=>exportXlsx([{title:'مديونية العملاء',R}],null),()=>exportPdf('مديونية العملاء',()=>tableEl(R,true))),h('div',{class:'mute',style:'font-size:12.5px'},'اسحب الجدول يمين وشمال لباقي الأعمدة — اسم العميل ثابت. اضغط على أي عميل لكشف حسابه.'),(()=>{const t=tableEl(R,true);t.classList.add('stick');t.querySelectorAll('tbody tr').forEach((tr,i)=>{const x=R.rows[i];const c=xs.find(y=>y.name===x[0]);if(c){tr.style.cursor='pointer';tr.onclick=()=>openStmt(c.c)}});return t})());
 }
 /* ===== استيراد أعمار الديون (أرصدة افتتاحية) ===== */
 const nmCust=s=>String(s||'').normalize('NFKC').split(/\s+-\s+(?:الرقم الضريبي|سجل تجاري)/)[0].replace(/#\s*\d+\s*$/,'').replace(/[ًٌٍَُِّْ]/g,'').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[أإآ]/g,'ا').replace(/\s+/g,' ').trim();
