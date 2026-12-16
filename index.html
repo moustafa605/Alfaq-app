@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797448322';
+const APP_VER='1797454268';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -3797,9 +3797,13 @@ function accountForm(uid0){
       if(sel.indexOf('rep:')===0&&colX==='new'){const cfg=cl(collCfg());const x={id:'c'+uid(),name,phone:'',regs:[sel.slice(4)],custs:[],uids:[]};cfg.list.push(x);S.coll=cfg;await DB.doc('app/coll').set(cfg);colX=x.id}
       const role=roleFromSel(sel,name,email,{sup:supB.filter(o=>o.b.checked).map(o=>o.rg.id),col:colX,sv:svB.checked});
       try{let uid=uid0;
-        if(isNew){if(f.p.value.length<8){msg.textContent='كلمة المرور 8 خانات على الأقل';return}msg.textContent='جارٍ إنشاء الحساب...';
+        if(isNew){if(f.p.value.length<6){msg.textContent='كلمة المرور 6 خانات على الأقل';return}msg.textContent='جارٍ إنشاء الحساب...';
           const sec=firebase.apps.find(a=>a.name==='sec')||firebase.initializeApp(FB_CFG,'sec');
-          const c=await sec.auth().createUserWithEmailAndPassword(email,f.p.value);uid=c.user.uid;await sec.auth().signOut()}
+          try{const c=await sec.auth().createUserWithEmailAndPassword(email,f.p.value);uid=c.user.uid}
+          catch(e1){if(!(e1&&e1.code==='auth/email-already-in-use'))throw e1;msg.textContent='الإيميل موجود بالفعل — جارٍ ربطه بكلمة المرور دي...';
+            try{const c2=await sec.auth().signInWithEmailAndPassword(email,f.p.value);uid=c2.user.uid}catch(e2){msg.textContent='الإيميل ده متسجّل بالفعل وكلمة المرور مش مطابقة. اكتب كلمة المرور الحالية للحساب ده علشان يتربط.';msg.style.color='var(--bad)';return}}
+          try{await sec.auth().signOut()}catch(e){}
+          for(const [u2,r2] of Object.entries(S.roles||{})){if(u2!==uid&&r2&&(r2.email||'').toLowerCase()===email){try{await DB.doc('roles/'+u2).delete();linkUi(u2,null)}catch(e){}}}}
         await DB.doc('roles/'+uid).set(role);linkUi(uid,role);close();toast(isNew?'تم إنشاء الحساب ✓ — أرسل للمندوب البريد الإلكتروني وكلمة المرور':'تم الحفظ ✓')}
       catch(e){msg.textContent=fbErr(e);msg.style.color='var(--bad)'}}},isNew?'إنشاء الحساب':'حفظ'),
       !isNew&&twoStep('إلغاء الصلاحية',async()=>{await DB.doc('roles/'+uid0).delete();linkUi(uid0,null);close();toast('تم إلغاء الصلاحية — لن يتمكن الحساب من الوصول للبيانات')}))));
