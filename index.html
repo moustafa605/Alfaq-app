@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797454268';
+const APP_VER='1797456123';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1173,7 +1173,13 @@ function mrRepForm(c,after,x0){const u=S.customers[c];const x=x0||{};const body=
 const myRid=()=>ui.as&&ui.as.indexOf('u:')===0?ui.as.slice(2):isAdmin()?'admin':(S.me.id||'');
 const myRName=()=>isAdmin()&&!ui.as?'الإدارة':(S.me.name||'—');
 const canRq=()=>!['view','none','join'].includes(S.me.role);
-function dirList(){const L=(S.dir||[]).filter(x=>x.u!=='admin');return [{u:'admin',n:'الإدارة',r:'المدير / المسؤول'}].concat(L)}
+function dirList(){const M=new Map();const add=(u,n,r)=>{if(!u||u==='admin'||M.has(u))return;M.set(u,{u,n:n||'—',r})};
+  if(S.roles)Object.entries(S.roles).forEach(([u,r])=>{if(r&&(r.role==='rep'||r.role==='col'))add(u,r.name||r.email,r.role==='rep'?'مندوب '+(r.regs||[]).map(regName).join('، '):'مندوب تحصيل')});
+  regions().forEach(g=>(g.uids||[]).forEach(u=>add(u,(g.names||{})[u]||g.rep,'مندوب '+g.name)));
+  (collCfg().list||[]).forEach(x=>(x.uids||[]).forEach(u=>add(u,(x.names||{})[u]||x.name,'مندوب تحصيل')));
+  (S.dir||[]).forEach(x=>add(x.u,x.n,x.r));
+  const L=[...M.values()].sort((a,b)=>a.n.localeCompare(b.n,'ar'));return [{u:'admin',n:'الإدارة',r:'المدير / المسؤول'}].concat(L)}
+const noAcc=()=>{let A=[];try{A=adminRegs()||[]}catch(e){}return regions().filter(g=>!(g.uids||[]).length&&!A.includes(g.id)).map(g=>g.rep+' ('+g.name+')')};
 const rqAll=()=>Object.values(S.ev||{}).filter(e=>e.k==='rq'&&!e.del);
 const rqIn=()=>rqAll().filter(e=>e.to===myRid()&&!e.done).sort((a,b)=>(b.urg?1:0)-(a.urg?1:0)||(a.ts||0)-(b.ts||0));
 const rqOut=()=>rqAll().filter(e=>e.from===myRid()).sort((a,b)=>(a.done?1:0)-(b.done?1:0)||(b.ts||0)-(a.ts||0));
@@ -1183,7 +1189,7 @@ function rqNew(pre,preT){if(!canRq()){toast('هذا الحساب للعرض فق
   const box=h('div',{class:'chips'});const draw=()=>{box.textContent='';L.forEach(x=>box.append(h('button',{class:'chip'+(sel.has(x.u)?' on':''),onclick:()=>{sel.has(x.u)?sel.delete(x.u):sel.add(x.u);draw()}},(sel.has(x.u)?'✓ ':'')+x.n,h('small',{class:'mute'},' — '+x.r))))};draw();
   const ta=h('textarea',{placeholder:'اكتب الطلب أو التنبيه...'},preT||'');const urg=h('input',{type:'checkbox'});const due=h('input',{type:'date'});
   body.append(h('label',{class:'fl'},'إلى (تقدر تختار أكثر من شخص)'),box,
-    L.length<=1?h('div',{class:'note'},'تظهر أسماء الزملاء هنا بعد أن يفتح المسؤول التطبيق مرة واحدة.'):'',
+    L.length<=1?h('div',{class:'note'},'تظهر أسماء الزملاء هنا بعد أن يفتح المسؤول التطبيق مرة واحدة.'):'',noAcc().length?h('div',{class:'note',style:'color:#b26a00'},'⚠️ لسه ملهمش حساب في التطبيق، فمش هيوصلهم رسايل: '+noAcc().join('، ')):'',
     h('label',{class:'fl'},'الطلب'),ta,h('label',{class:'row',style:'gap:8px;margin-top:8px'},urg,h('span',{},'🔴 عاجل')),
     h('label',{class:'fl'},'مطلوب قبل (اختياري)'),due,
     h('button',{class:'btn pri',style:'width:100%;margin-top:10px',onclick:()=>{const t=ta.value.trim();if(!sel.size){toast('اختر المرسل إليه');return}if(!t){toast('اكتب الطلب');return}
