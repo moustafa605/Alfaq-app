@@ -214,6 +214,22 @@ summary{font-weight:700}
 .printbox tbody tr:nth-child(even) td{background:#f6f8f8}.printbox *{box-shadow:none!important;backdrop-filter:none!important}
 .tw.stick td,.tw.stick th{white-space:nowrap;padding:7px 9px;font-size:13px}.tw.stick td:first-child,.tw.stick th:first-child{position:sticky;right:0;z-index:1;background:var(--card);white-space:normal;min-width:120px;max-width:160px;box-shadow:-3px 0 5px rgba(0,0,0,.12)}.tw.stick th:first-child{background:var(--soft);z-index:2}.tw.stick tfoot td{font-weight:800;background:var(--soft)}.printbox .tw.stick td:first-child,.printbox .tw.stick th:first-child{position:static;box-shadow:none;max-width:none}
 .tw{max-height:78vh;overflow:auto}.tw thead th{position:sticky;top:0;z-index:2}.tw td:first-child,.tw th:first-child{position:sticky;right:0;z-index:1;background:var(--card);box-shadow:-3px 0 5px rgba(0,0,0,.10)}.tw thead th:first-child{z-index:3;background:var(--soft)}.tw tfoot td:first-child{background:var(--soft)}.printbox .tw{max-height:none;overflow:visible}.printbox .tw th,.printbox .tw td{position:static!important;box-shadow:none!important}
+.cx{background:linear-gradient(160deg,#0b3d3a,#123a5c);border-radius:22px;padding:14px;direction:rtl;box-shadow:0 8px 24px rgba(0,0,0,.25);margin-top:8px}
+.cx-scr{background:#06201f;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:12px 16px;margin-bottom:12px;direction:ltr;text-align:left;min-height:96px}
+.cx-ex{font-size:16px;color:#8fd6cf;min-height:24px;word-break:break-all;font-variant-numeric:tabular-nums}
+.cx-rs{font-size:40px;font-weight:800;color:#5cf0a8;line-height:1.15;word-break:break-all;font-variant-numeric:tabular-nums}
+.cx-sc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:12px}
+.cx-s{height:42px;border:0;border-radius:12px;font-size:13.5px;white-space:nowrap;padding:0 2px;font-weight:800;color:#fff;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.cx-s1{background:#1e88e5}.cx-s2{background:#8e24aa}.cx-s3{background:#00a389}.cx-s4{background:#546e7a}
+.cx-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;direction:ltr}
+.cx-k{height:62px;border:0;border-radius:16px;font-size:26px;font-weight:700;box-shadow:0 4px 0 rgba(0,0,0,.28);transition:transform .06s}
+.cx-k:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.28)}
+.cx-d{background:#f4f7fa;color:#14232f}.cx-o{background:#ff9800;color:#fff}.cx-c{background:#e53935;color:#fff}.cx-e{background:#22c55e;color:#fff;font-size:30px}
+.cx-hs{margin-top:12px;background:rgba(255,255,255,.07);border-radius:14px;padding:8px 12px}
+.cx-hh{display:flex;justify-content:space-between;align-items:center;color:#b9e6e1;font-size:12.5px;margin-bottom:4px;gap:6px}
+.cx-clr{background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;font-size:12px;padding:3px 8px}
+.cx-hr{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer;direction:rtl;color:#cfe9e6;font-size:14px}
+.cx-hr b{color:#5cf0a8}.cx-hr:last-child{border-bottom:0}.cx-empty{color:#8fb7b3;font-size:13px;padding:4px 0}
 .seg.scroll{flex-wrap:wrap;overflow:visible}
 .hdr{display:flex;align-items:flex-start;gap:10px}.acct{border:1px solid var(--line);background:var(--card);border-radius:99px;width:44px;height:44px;font-size:20px;cursor:pointer;flex:none;margin-top:4px}
 </style>
@@ -222,7 +238,7 @@ summary{font-weight:700}
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797343506';
+const APP_VER='1797424041';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -743,6 +759,30 @@ function dealBox(f,d){const x=normDeal(d.deal);const sel=new Set(x.prods);const 
   f.dealGet=()=>{const prods=prodSorted().map(p=>p.k).filter(k=>sel.has(k));if(!prods.length)return null;const o={prods,pp:{},from:(d.deal||{}).from||today()};
     prods.forEach(k=>{const c=pp[k]||{};o.pp[k]={k:c.k||'none',v:+c.v||0,base:c.base||'pre',bonus:!!c.bonus};if(+c.xb>0)o.pp[k].xb=+c.xb});if(approx)o.approx=true;if(note.trim())o.note=note.trim();return o};
   return box}
+/* ===== الآلة الحاسبة ===== */
+function calcPad(el){let e='';let H=[];try{H=JSON.parse(localStorage.getItem('aq_calcH')||'[]')}catch(x){}
+  const OPS='+−×÷';const f=n=>!isFinite(n)?'—':(Math.round(n*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});
+  const calc=s=>{if(!s)return 0;const t=s.match(/(\d+\.?\d*%?|[+−×÷])/g)||[];const v=[],o=[];t.forEach(x=>{if(OPS.includes(x))o.push(x);else v.push(x)});
+    let acc=null;for(let i=0;i<v.length;i++){const x=v[i],p=x.endsWith('%'),n=parseFloat(x);if(acc===null){acc=p?n/100:n;continue}const op=o[i-1];
+      if(p){acc=op==='+'?acc*(1+n/100):op==='−'?acc*(1-n/100):op==='×'?acc*n/100:acc/(n/100)}else{acc=op==='+'?acc+n:op==='−'?acc-n:op==='×'?acc*n:acc/n}}return acc};
+  const ex=h('div',{class:'cx-ex'}),rs=h('div',{class:'cx-rs'},'0'),hs=h('div');
+  const show=()=>{ex.textContent=e.replace(/\d+(\.\d+)?/g,m=>m.includes('.')?m:Number(m).toLocaleString('en-US'));rs.textContent=f(calc(e.replace(/[+−×÷]$/,'')))};
+  const drawH=()=>{hs.textContent='';if(!H.length){hs.append(h('div',{class:'cx-empty'},'لسه مفيش عمليات'));return}
+    H.forEach(([a,b])=>hs.append(h('div',{class:'cx-hr',onclick:()=>{e=String(Math.round(b*100)/100);show()}},h('span',{dir:'auto'},a),h('b',{dir:'ltr'},'= '+f(b)))))};
+  const add=(a,b)=>{H.unshift([a,b]);H=H.slice(0,10);try{localStorage.setItem('aq_calcH',JSON.stringify(H))}catch(x){}drawH()};
+  const k=x=>{const l=e.slice(-1);if(OPS.includes(x)){if(!e)return;if(OPS.includes(l))e=e.slice(0,-1)}if(x==='%'&&(!e||OPS.includes(l)||l==='%'))return;
+    if(x==='.'){const seg=e.split(/[+−×÷]/).pop();if(seg.includes('.'))return;if(!seg)e+='0'}if(e.length>40)return;e+=x;show()};
+  const eq=()=>{const x=e.replace(/[+−×÷]$/,'');if(!x)return;const r=calc(x);add(ex.textContent,r);e=String(Math.round(r*100)/100);show()};
+  const vat=d=>{const x=e.replace(/[+−×÷]$/,'');if(!x)return;const r=calc(x),n=d>0?r*1.15:r/1.15;add(f(r)+(d>0?' + ضريبة 15%':' − ضريبة'),n);e=String(Math.round(n*100)/100);show()};
+  const B=(t,c,fn,lbl)=>h('button',{class:'cx-k '+c,onclick:fn,'aria-label':lbl||t},t);
+  el.append(h('div',{class:'cx'},h('div',{class:'cx-scr'},ex,rs),
+    h('div',{class:'cx-sc'},h('button',{class:'cx-s cx-s1',onclick:()=>vat(1)},'➕ ضريبة'),h('button',{class:'cx-s cx-s2',onclick:()=>vat(-1)},'➖ ضريبة'),h('button',{class:'cx-s cx-s3',onclick:()=>{ui.mys='calc';render()}},'🧮 خصم'),
+      h('button',{class:'cx-s cx-s4',onclick:()=>{try{navigator.clipboard.writeText(rs.textContent);toast('تم نسخ '+rs.textContent)}catch(x){toast('تعذر النسخ')}}},'📋 نسخ')),
+    h('div',{class:'cx-kp'},B('C','cx-c',()=>{e='';show()}),B('⌫','cx-c',()=>{e=e.slice(0,-1);show()},'مسح'),B('%','cx-o',()=>k('%')),B('÷','cx-o',()=>k('÷')),
+      ...['7','8','9'].map(d=>B(d,'cx-d',()=>k(d))),B('×','cx-o',()=>k('×')),...['4','5','6'].map(d=>B(d,'cx-d',()=>k(d))),B('−','cx-o',()=>k('−')),
+      ...['1','2','3'].map(d=>B(d,'cx-d',()=>k(d))),B('+','cx-o',()=>k('+')),B('00','cx-d',()=>k('00')),B('0','cx-d',()=>k('0')),B('.','cx-d',()=>k('.')),B('=','cx-e',eq)),
+    h('div',{class:'cx-hs'},h('div',{class:'cx-hh'},h('span',{},'🕘 آخر العمليات — اضغط لاستخدام النتيجة'),H.length?h('button',{class:'cx-clr',onclick:()=>{H=[];try{localStorage.removeItem('aq_calcH')}catch(x){}drawH()}},'مسح السجل'):''),hs)));
+  show();drawH()}
 /* ===== الخصم والبونص (الخصم النت) ===== */
 const gcdI=(a,b)=>b?gcdI(b,a%b):a;
 const netOf=(d,bq,bf,pd)=>{const k=bq>0&&bf>0?bq/(bq+bf):1;return R2((1-(1-(+d||0)/100)*k*(1-(+pd||0)/100))*100)};
@@ -1020,9 +1060,10 @@ function quickTimes(onPick){const mk=(l,fn)=>h('button',{class:'chip',onclick:()
   return h('div',{},h('div',{class:'chips'},mk('بعد ساعة',inH(1)),mk('بعد 3 ساعات',inH(3)),mk('بكرة 9 ص',()=>at(1,9,0)),mk('بعد يومين',()=>at(2,10,0)),mk('بعد أسبوع',()=>at(7,10,0)),
     h('button',{class:'chip',onclick:()=>{custom.style.display=custom.style.display?'':'none'}},'⌚ وقت آخر')),custom)}
 const fmtAt=s=>{if(!s)return '';const [d,t]=s.split('T');const dd=d===today()?'اليوم':d===addDays(1)?'بكرة':d.split('-').reverse().slice(0,2).join('/');let [H,M]=t.split(':').map(Number);const ap=H<12?'ص':'م';H=H%12||12;return dd+' '+H+':'+pad(M)+' '+ap};
-function viewMine(el){const D=myData();const sec=['team','todo','rems','notes','calc'].includes(ui.mys)?ui.mys:'team';const nI=rqIn().length;
-  el.append(h('div',{class:'seg scroll'},[['team','📨 طلبات الشركة'+(nI?' ('+nI+')':'')],['todo','✅ مهامي'],['rems','🔔 تذكيراتي'],['notes','📝 مفكرتي'],['calc','🧮 حاسبة الخصم']].map(([k,l])=>h('button',{class:'chip'+(sec===k?' on':''),onclick:()=>{ui.mys=k;render()}},l))));
+function viewMine(el){const D=myData();const sec=['team','todo','rems','notes','calc','pad'].includes(ui.mys)?ui.mys:'team';const nI=rqIn().length;
+  el.append(h('div',{class:'seg scroll'},[['team','📨 طلبات الشركة'+(nI?' ('+nI+')':'')],['todo','✅ مهامي'],['rems','🔔 تذكيراتي'],['notes','📝 مفكرتي'],['pad','🔢 الآلة الحاسبة'],['calc','🧮 حاسبة الخصم']].map(([k,l])=>h('button',{class:'chip'+(sec===k?' on':''),onclick:()=>{ui.mys=k;render()}},l))));
   if(sec==='team'){rqSection(el);return}
+  if(sec==='pad'){calcPad(el);return}
   if(sec==='calc'){el.append(h('div',{class:'note'},'اكتب الخصم والبونص وخصم السداد، وهيطلعلك الخصم النت النهائي على طول. مثال: 30% + بونص 10+3 + خصم سداد 5% = خصم نت 48.85%.'),discCalc());return}
   el.append(h('div',{class:'note'},'🔒 هذا القسم خاص بك — محفوظ على جهازك فقط ولا يطلع عليه أحد.'));
   const save=()=>{mySave(D);render()};
