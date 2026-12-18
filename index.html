@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797634615';
+const APP_VER='1797635822';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2582,7 +2582,7 @@ const plRegIds=()=>regions().map(r=>r.id);
 function plGuessReg(name){const n=plNorm(name);const ids=plRegIds();for(const id of ids){const r=regions().find(x=>x.id===id);const ks=(PL_RK[id]||[]).concat(r?[r.name]:[]);if(ks.some(k=>n.includes(plNorm(k))))return id}return null}
 const PL_EXCL=['511','5101','5102','5104','5109','542','544'];
 function plAccDefault(id,a){const c=a.c,nm=a.n,n=plNorm(nm);const all=plRegIds();const west=PL_WEST.filter(x=>all.includes(x));
-  if(PL_EXCL.includes(c))return{on:false,al:'eq',rg:all,sp:1,kd:'exp'};
+  if(PL_EXCL.includes(c)||/^5500[57]/.test(c))return{on:false,al:'eq',rg:all,sp:1,kd:'exp'};
   const isMans=n.includes(plNorm('محمد منصور'))||(n.includes(plNorm('الغربية'))&&!plGuessReg(nm));
   if(/^5500[124]/.test(c)){const r=plGuessReg(nm);return{on:true,al:r?'dir':'eq',rg:r?[r]:all,sp:1,kd:'doc'}}
   if(isMans){const sal=/^5208/.test(c);return{on:true,al:'eq',rg:west.length?west:all,sp:1,kd:'exp'}}
@@ -2635,13 +2635,15 @@ function plBase(){const R=periodRange();const key=JSON.stringify([R,S.lines.leng
   Object.keys(acc).forEach(id=>{const A=plAcc(id);if(!A||!A.on)return;const sp=+A.sp||1;
     if(A.fx){MS.forEach(m=>addEx('a'+id,acc[id].n,acc[id].c,A.kd,'fx',m,plManAmt(A.fx,m),A.al,A.rg));return}
     Object.keys(X).sort().forEach(m0=>{const v=(X[m0]||{})[id];if(!v)return;for(let i=0;i<sp;i++){const m=shiftM(m0,i);if(MS.includes(m))addEx('a'+id,acc[id].n,acc[id].c,A.kd,'df',m,v/sp,A.al,A.rg)}})});
-  (plCfg().items||[]).forEach(it=>MS.forEach(m=>addEx('m'+it.id,it.n,'',it.kd||'exp','man',m,plManAmt(it,m),it.al==='dir'?'dir':'eq',it.rg)));
+  const COL={};Object.values(S.ev||{}).forEach(e=>{if(e.del||e.k!=='pay'||!inR(e.d))return;const r=custReg(e.c)||'';COL[r]=(COL[r]||0)+(+e.amt||0)});
+  (plCfg().items||[]).forEach(it=>{if(it.t==='col'){const by={};let tot=0;(it.rg||[]).forEach(r=>{const v=(COL[r]||0)*(+it.rate||0)/100;by[r]=v;tot+=v});if(tot)EX.push({key:'m'+it.id,name:it.n,code:'',kd:'exp',src:'col',al:(it.rg||[]).length===1?'dir':'eq',rg:it.rg,tot,by,rate:it.rate,base:(it.rg||[]).reduce((s2,r)=>s2+(COL[r]||0),0)});return}
+    MS.forEach(m=>addEx('m'+it.id,it.n,'',it.kd||'exp','man',m,plManAmt(it,m),it.al==='dir'?'dir':'eq',it.rg))});
   // مخصص الديون حسب العمر
   const PV=plProv();const provAt=D=>{const o={};const T=dayNum(D);plFifo(D).open.forEach(({c,it})=>{const st=((S.customers[c]||{}).mx||{}).k;const age=T-dayNum(it.d);
       const rate=(st==='sue'||st==='legal')?PV.s:age>365?PV.c:age>180?PV.b:age>120?PV.a:0;if(!rate)return;const v=it.rem/1.15*rate/100;
       const rs=it.x.k==='inv'?byInv[it.x.inv]||[]:[];const tn=rs.reduce((s,r)=>s+r.n,0);if(rs.length&&tn){rs.forEach(r=>{o[r.reg||'']=(o[r.reg||'']||0)+v*r.n/tn})}else{const r=custReg(c)||'';o[r]=(o[r]||0)+v}});return o};
   const R0=R[0]<'2000-02'?null:R[0];const PE=provAt(R[1]>today()?today():R[1]),PS=R0?provAt(addDaysTo(R0,-1)):{};
-  const v={R,MS,regs,SB,CB,OLD,EX,PE,PS,share,hasX:!!(S.plx&&S.plx.m)};plBase._k=key;plBase._v=v;return v}
+  const v={R,MS,regs,SB,CB,OLD,EX,PE,PS,share,COL,hasX:!!(S.plx&&S.plx.m)};plBase._k=key;plBase._v=v;return v}
 const addDaysTo=(d,n)=>{const t=new Date(Date.parse(d+'T00:00:00Z')+n*864e5);return t.toISOString().slice(0,10)};
 // قائمة الدخل لتركيبة معينة
 function plCalc(B,rb,cm){const cols=B.regs.slice();if(['SB','CB'].some(k=>Object.keys(B[k]['']||{}).some(x=>Math.abs(B[k][''][x])>0.5))||B.EX.some(e=>Math.abs(e.by['']||0)>0.5))cols.push('');
@@ -2668,6 +2670,7 @@ function plView(el){
   if(S.plErr){el.append(h('div',{style:'background:#fff3e0;color:#3e2723;border:2px solid #e65100;border-radius:16px;padding:14px;margin:10px 0;font-size:15.5px;line-height:1.8'},h('div',{style:'font-size:18px;font-weight:900;color:#e65100'},'🔒 محتاج خطوة واحدة في Firebase'),
     'افتح Firebase ← Firestore Database ← Rules، وزوّد السطر ده قبل سطر match /lines، واضغط Publish:',
     h('pre',{style:'direction:ltr;text-align:left;background:#263238;color:#fff;padding:10px;border-radius:10px;font-size:13px;white-space:pre-wrap'},'match /pl/{d} { allow read, write: if owner(); }'),'بعدها اقفل التطبيق وافتحه تاني.'));return}
+  if(!plCfg().seedCol&&S.pl){const it={id:uid(),t:'col',n:'عمولة تحصيل محمد منصور',rate:0.5,rg:['taif','mkj'].filter(x=>plRegIds().includes(x)),kd:'exp'};plSave({seedCol:1,items:(plCfg().items||[]).concat([it])});return}
   plCss();const B=plBase();const rb=ui.plrb||'s',cm=ui.plcm||'inv';const P=plCalc(B,rb,cm);const cols=P.cols,O=P.out;
   const rn=r=>r==='*'?'الشركة كلها':r?regName(r):'بدون منطقة';const C2=cols.concat(['*']);const sr=C2.includes(ui.plr)?ui.plr:'*';const o=O[sr];
   const mg=(a,b)=>b?Math.round(a/b*1000)/10+'%':'—';const rc=r=>r==='*'?'#0b2545':(REGPAL[Math.max(0,regions().findIndex(x=>x.id===r))%REGPAL.length]||['#455a64'])[0];
@@ -2684,7 +2687,7 @@ function plView(el){
   // 2) قائمة الدخل كاملة بالمصروفات
   const share=(e,r)=>r==='*'?cols.reduce((s,x)=>s+(e.by[x]||0),0):e.by[r]||0;
   const tag=e=>{const all=!(e.rg||[]).length||(e.rg||[]).length>=B.regs.length;const t=e.al==='dir'?'📍 '+regName((e.rg||[])[0]):all?'⚖️ مشترك على الكل':'⚖️ '+(e.rg||[]).map(regName).join(' + ');return t};
-  const src=e=>e.src==='man'?'✍️ يدوي':e.src==='fx'?'✍️ رقم ثابت':'🔗 دفترة';
+  const src=e=>e.src==='col'?'💵 '+e.rate+'% من تحصيل '+fmt(e.base):e.src==='man'?'✍️ يدوي':e.src==='fx'?'✍️ رقم ثابت':'🔗 دفترة';
   const line=(l,v,c,bg,bold,pc)=>h('div',{class:'r',style:'background:'+(bg||'#fff')},h('div',{style:'color:'+c+';font-weight:'+(bold?900:800)+';font-size:15px'},l),h('b',{style:'color:'+(bg&&/c62828|2e7d32/.test(bg)?'#fff':v<0?'#c62828':'#1a2433')},fmt(v)),h('div',{class:'p',style:bg&&/c62828|2e7d32/.test(bg)?'color:#fff':''},pc===false?'':mg(v,o.rev)));
   const items=(L,empty)=>{const X=L.map(e=>({e,v:share(e,sr)})).filter(x=>Math.abs(x.v)>0.5).sort((a,b)=>b.v-a.v);if(!X.length)return[h('div',{class:'it',style:'cursor:default'},h('div',{class:'nm',style:'color:#90a4ae'},empty),'','')];
     return X.map(({e,v})=>h('div',{class:'it',onclick:()=>plEdit(e.key)},h('div',{class:'nm'},'✏️ '+e.name,h('div',{style:'margin-top:3px'},h('span',{class:'tg',style:'background:#e3f2fd;color:#0d47a1'},src(e)),h('span',{class:'tg',style:'background:#f3e5f5;color:#6a1b9a'},tag(e)))),h('span',{style:'font-weight:800'},fmt(v)),h('div',{class:'p'},mg(v,o.rev))))};
@@ -2737,6 +2740,7 @@ function plView(el){
 // تعديل / إضافة بند — شاشة واحدة لكل أنواع البنود
 function plEdit(key){const acc=(S.plx&&S.plx.acc)||{};const isA=key&&key[0]==='a',id=key?key.slice(1):null;const isNew=!key;
   const A=isA?plAcc(id):null;const it0=!isA&&key?((plCfg().items||[]).find(x=>x.id===id)):null;if(key&&!A&&!it0){toast('البند مش موجود');return}
+  let ty=it0&&it0.t==='col'?'col':'exp';const rIn=h('input',{type:'number',inputmode:'decimal',step:'any',value:it0&&it0.rate!=null?it0.rate:0.5,style:'font-size:20px;font-weight:900;text-align:center'});
   const fx0=isA?A.fx:it0;const all=plRegIds();
   let mode=isA?(A.on?(A.fx?'fx':'df'):'off'):'fx';let fq=(fx0&&fx0.fq)||'m';let al=(isA?A.al:it0?it0.al:'eq')==='dir'?'dir':'eq';let rg=((isA?A.rg:it0?it0.rg:all)||all).slice();let sp=isA?(+A.sp||1):1;let kd=(isA?A.kd:it0?it0.kd:'exp')||'exp';
   const V=fx0&&fx0.v&&fx0.v.length?fx0.v.slice().sort((a,b)=>a.f.localeCompare(b.f)):[{f:today().slice(0,4)+'-01',a:''}];
@@ -2746,7 +2750,12 @@ function plEdit(key){const acc=(S.plx&&S.plx.acc)||{};const isA=key&&key[0]==='a
   const draw=()=>{body.textContent='';
     if(isA)body.append(h('div',{style:'background:#e3f2fd;color:#0d47a1;border-radius:12px;padding:10px 12px;font-weight:800;margin-bottom:6px'},'🔗 حساب دفترة '+acc[id].c+' — المسجّل في '+periodLabel()+': '+fmt(dfTot)+' ر.س'),
       h('label',{class:'fl'},'الرقم ييجي منين؟'),h('div',{style:'display:grid;grid-template-columns:repeat(3,1fr);gap:6px'},[['df','🔗 من دفترة','#1565c0'],['fx','✍️ رقم ثابت','#00695c'],['off','🚫 مستبعد','#757575']].map(([k,l,c])=>h('button',{style:C(mode===k,c),onclick:()=>{mode=k;draw()}},l))));
-    else body.append(h('label',{class:'fl'},'اسم البند'),f.n);
+    else{if(isNew)body.append(h('label',{class:'fl'},'نوع البند'),h('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:6px'},h('button',{style:C(ty==='exp','#00695c'),onclick:()=>{ty='exp';draw()}},'✍️ مصروف بمبلغ'),h('button',{style:C(ty==='col','#ef6c00'),onclick:()=>{ty='col';if(rg.length>2)rg=[];draw()}},'💵 عمولة تحصيل %')));
+      body.append(h('label',{class:'fl'},'اسم البند'),f.n)}
+    if(!isA&&ty==='col'){const B2=plBase();const base=()=>rg.reduce((s2,r)=>s2+((B2.COL||{})[r]||0),0);const info=h('div',{style:'background:#fff3e0;color:#e65100;border-radius:12px;padding:10px 12px;font-weight:900;margin-top:8px;line-height:1.7'});
+      const up=()=>{info.textContent='التحصيل في '+periodLabel()+': '+fmt(base())+' ر.س × '+(+rIn.value||0)+'% = '+fmt(base()*(+rIn.value||0)/100)+' ر.س'};rIn.oninput=up;
+      const rb3=h('div',{style:'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px'});regions().forEach((r,i2)=>{const sel=rg.includes(r.id);const c=REGPAL[i2%REGPAL.length][0];rb3.append(h('button',{style:'border-radius:18px;padding:7px 13px;font-weight:800;border:2px solid '+c+';'+(sel?'background:'+c+';color:#fff':'background:#fff;color:'+c),onclick:()=>{rg=sel?rg.filter(x=>x!==r.id):rg.concat([r.id]);draw()}},r.name))});
+      body.append(h('label',{class:'fl'},'النسبة % من المبلغ المحصّل'),rIn,h('label',{class:'fl'},'على تحصيل أنهي مناطق؟'),rb3,info,h('div',{style:'font-size:13.5px;color:var(--mute);margin-top:6px'},'كل منطقة بتتحمّل العمولة على تحصيلها هي. المبلغ المحصّل زي ما اتسجل في السند (شامل الضريبة).'));up();return}
     if(mode==='off')return;
     if(mode==='fx'){body.append(h('label',{class:'fl'},'التكرار'),h('div',{style:'display:grid;grid-template-columns:repeat(4,1fr);gap:6px'},Object.entries(PL_FQ).map(([k,l])=>h('button',{style:C(fq===k,'#00695c')+';font-size:13.5px;padding:10px 4px',onclick:()=>{fq=k;draw()}},l))),
       h('label',{class:'fl'},'المبلغ '+(fq==='y'?'في السنة':fq==='q'?'في الربع':fq==='once'?'(مرة واحدة)':'في الشهر')+' — قبل الضريبة'),f.a,
@@ -2760,6 +2769,7 @@ function plEdit(key){const acc=(S.plx&&S.plx.acc)||{};const isA=key&&key[0]==='a
     body.append(h('label',{style:'display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:800;color:#6a1b9a'},h('input',{type:'checkbox',checked:kd==='doc',onchange:e=>{kd=e.target.checked?'doc':'exp'}}),'ده عمولات أطباء (يظهر في «العمولات: المصروفة فعلًا»)'))};
   draw();
   const save=()=>{const v=V.map(x=>Object.assign({},x));const fxo=()=>{let vv=v.slice();vv[0].f=f.from.value||vv[0].f;vv[vv.length-1].a=+f.a.value||0;return{fq,v:vv,to:fq==='once'?'':(f.to.value||'')}};
+    if(!isA&&ty==='col'){const n=f.n.value.trim();if(!n){toast('اكتب اسم البند');return false}if(!rg.length){toast('اختار منطقة');return false}const o={id:it0?it0.id:uid(),t:'col',n,rate:+rIn.value||0,rg,kd:'exp'};plSave({items:(plCfg().items||[]).filter(x=>x.id!==o.id).concat([o])});toast('تم الحفظ ✓');return true}
     if(isA){const cfgA=Object.assign({},plCfg().acc||{});const cur=Object.assign({},cfgA[id]||{});
       if(mode==='off')cur.on=false;else{cur.on=true;cur.al=al;cur.rg=rg;cur.kd=kd;cur.sp=sp;if(mode==='fx'){if(!(+f.a.value)){toast('اكتب المبلغ');return false}cur.fx=fxo()}else delete cur.fx}
       cfgA[id]=cur;plSave({acc:cfgA})}
