@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797688291';
+const APP_VER='1797696838';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2670,7 +2670,7 @@ function plDf(ln,sc,B){const acc=(S.plx&&S.plx.acc)||{};const X=(S.plx&&S.plx.m)
 const plV=()=>{const V=JSON.parse(JSON.stringify(plCfg().V||{}));Object.entries(ui.pld||{}).forEach(([s,o])=>{V[s]=V[s]||{};Object.entries(o).forEach(([k,p])=>V[s][k]=Object.assign({},V[s][k]||{},p))});return V};
 function plAmt(c,n,MS){const v=+c.v||0;const fq=c.fq;if(fq==='m')return v*n;if(fq==='q')return v/3*n;if(fq==='y')return v/12*n;if(fq==='once')return MS.includes(c.f||today().slice(0,7))?v:0;return 0}
 // قيمة بند في نطاق: من دفترة (لو ماتعدّلش) أو الرقم اللي اتكتب بالتكرار
-function plCell(ln,sc,B,V){const c=(V[sc]||{})[ln.k]||{};const d=plDf(ln,sc,B);const dfm=!c.fq&&d.has;const fq=c.fq||(PL_YR.includes(ln.k)?'y':'m');
+function plCell(ln,sc,B,V){const c=(V[sc]||{})[ln.k]||{};const d=plDf(ln,sc,B);const dfm=false;const fq=c.fq||(PL_YR.includes(ln.k)?'y':'m');
   const amt=dfm?d.a:plAmt(Object.assign({},c,{fq}),B.MS.length,B.MS);return{fq,dfm,v:dfm?d.a:(+c.v||0),amt,df:d,f:c.f}}
 const PL_RATE={taif:0.5,mkj:0.5};
 function plCompute(B,rb,cm){const regs=B.regs,NR=regs.length,V=plV(),hide=plCfg().hide||{},hideR=plCfg().hideR||{},acc=(S.plx&&S.plx.acc)||{},X=(S.plx&&S.plx.m)||{};const src=rb==='c'?B.CB:B.SB;
@@ -2693,6 +2693,7 @@ function plCss(){if(document.getElementById('plcss4'))return;document.head.appen
 .pltb,.pltb table{background:#fff!important;color:#1a2433!important}.pltb td,.pltb th{color:inherit;border-color:#e3e8ef!important;background:#fff}.pltb td:first-child,.pltb th:first-child{background:#fff!important;min-width:120px;white-space:normal;font-size:13.5px}.pltb thead th,.pltb thead th:first-child{background:#0b2545!important;color:#fff!important}
 .plrb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.plrb button{border:0;border-radius:14px;padding:12px 8px;font-weight:900;font-size:14.5px;color:#fff;text-align:right;line-height:1.4}.plrb button small{display:block;font-weight:700;font-size:11.5px;opacity:.9}`))}
 function plSetCell(sc,k,p,now){ui.pld=ui.pld||{};ui.pld[sc]=ui.pld[sc]||{};ui.pld[sc][k]=Object.assign({},ui.pld[sc][k]||{},p);if(now)render()}
+function plSaveOne(sc,k){const d=((ui.pld||{})[sc]||{})[k];if(!d){toast('مفيش تعديل في البند ده');return}const V=JSON.parse(JSON.stringify(plCfg().V||{}));V[sc]=V[sc]||{};V[sc][k]=Object.assign({},V[sc][k]||{},d);delete ui.pld[sc][k];plSave({V});toast('تم حفظ البند ✓')}
 function plSaveDraft(){const V=plV();ui.pld={};plSave({V});toast('تم الحفظ ✓')}
 const plNum=s=>parseFloat(String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g,'.').replace(/,/g,''))||0;
 function plView(el){
@@ -2711,24 +2712,27 @@ function plView(el){
   const delBtn=(ln,sc)=>h('button',{class:'ib d',title:'حذف',onclick:()=>{if(!confirm('حذف «'+ln.n+'» من '+(sc==='co'?'مصروفات الشركة':'مصروفات '+regName(sc))+'؟'))return;
     if(ln.custom&&ln.xs===sc)plSave({X:(plCfg().X||[]).filter(x=>x.k!==ln.k)});else if(sc==='co')plSave({hide:Object.assign({},plCfg().hide||{},{[ln.k]:1})});else{const H=JSON.parse(JSON.stringify(plCfg().hideR||{}));H[sc]=Object.assign({},H[sc]||{},{[ln.k]:1});plSave({hideR:H})}}},'🗑️');
   // محرر المبلغ: المربع + التكرار (أو «من دفترة» لو لسه ماتعدّلش)
-  const editor=(x,sc)=>{const ln=x.ln;const inp=h('input',{type:'text',inputmode:'decimal',value:x.v&&Math.abs(x.v)>0.004?String(R2(x.v)):'',placeholder:'0',onfocus:e=>e.target.select(),
-      oninput:e=>{const v=plNum(e.target.value);plSetCell(sc,ln.k,x.dfm?{v,fq:'m'}:{v});sb()}});
-    if(x.dfm)return[h('div',{class:'f'},inp,h('div',{class:'dfc'},'🔗 من دفترة')),h('div',{class:'nt'},'ده المسجّل في دفترة في '+per+'. لو كتبت رقم تاني هتختار تكراره.')];
-    const fs=h('select',{onchange:e=>{const p={fq:e.target.value};if(p.fq==='once')p.f=B.MS[B.MS.length-1]||today().slice(0,7);plSetCell(sc,ln.k,p,1)}},PL_FQ.map(([k,l])=>h('option',{value:k,selected:x.fq===k},l)));
-    const unit=x.fq==='m'?'في الشهر':x.fq==='q'?'في الربع':x.fq==='y'?'في السنة':'مرة واحدة في '+mlabel(x.f||B.MS[B.MS.length-1]||today().slice(0,7));
-    return[h('div',{class:'f'},inp,fs),h('div',{class:'nt'},'المربع = المبلغ '+unit+(x.amt&&x.fq!=='m'?' ← في '+per+': '+fmt(x.amt):'')+(x.df.has?' • دفترة: '+fmt(x.df.a):'')),x.df.has?h('button',{style:'margin-top:4px;background:#e3f2fd;color:#0d47a1;border:0;border-radius:8px;padding:5px 10px;font-weight:800;font-size:12.5px',onclick:()=>{const VV=JSON.parse(JSON.stringify(plCfg().V||{}));if(VV[sc])delete VV[sc][ln.k];if(ui.pld&&ui.pld[sc])delete ui.pld[sc][ln.k];plSave({V:VV})}},'↩️ رجّع رقم دفترة'):'']};
-  const coLine=x=>{const ln=x.ln;const ed=!!((pld.co||{})[ln.k]);return h('div',{class:'plx',style:ed?'background:#fffde7':''},h('div',{class:'t'},h('span',{class:'l'},(ed?'● ':'')+ln.n),h('b',{style:x.amt?'':'color:#b0bec5'},fmt(x.amt)),renameBtn(ln),delBtn(ln,'co')),...editor(x,'co'))};
+  const editor=(x,sc,live)=>{const ln=x.ln;let cur={v:x.v,fq:x.fq,f:x.f};const show=()=>{if(live)live(plAmt(cur,B.MS.length,B.MS))};
+    const inp=h('input',{type:'text',inputmode:'decimal',value:x.v&&Math.abs(x.v)>0.004?String(R2(x.v)):'',placeholder:'0',onfocus:e=>e.target.select(),oninput:e=>{const v=plNum(e.target.value);cur.v=v;plSetCell(sc,ln.k,{v,fq:cur.fq});show();sb()}});
+    const fs=h('select',{onchange:e=>{cur.fq=e.target.value;const p={fq:cur.fq,v:cur.v};if(cur.fq==='once'){cur.f=B.MS[B.MS.length-1]||today().slice(0,7);p.f=cur.f}plSetCell(sc,ln.k,p);show();sb()}},PL_FQ.map(([k,l])=>h('option',{value:k,selected:x.fq===k},l)));
+    return[h('div',{class:'f'},inp,fs),h('div',{class:'nt'},'المربع = المبلغ في الشهر / الربع / السنة حسب اختيارك'+(x.df.has?' • في دفترة ('+per+'): '+fmt(x.df.a):''))]};
+  const okBtn=(sc,k)=>h('button',{class:'ib',style:'background:#e8f5e9;color:#2e7d32;font-weight:900',title:'حفظ البند',onclick:()=>plSaveOne(sc,k)},'✓');
+  const coLine=x=>{const ln=x.ln;const ed=!!((pld.co||{})[ln.k]);const num=h('b',{style:x.amt?'':'color:#b0bec5'},fmt(x.amt));return h('div',{class:'plx',style:ed?'background:#fffde7':''},h('div',{class:'t'},h('span',{class:'l'},ln.n),num,okBtn('co',ln.k),renameBtn(ln),delBtn(ln,'co')),...editor(x,'co',a=>{num.textContent=fmt(a);num.style.color=a?'':'#b0bec5'}))};
   const groupsHd=(g,t,c,tot)=>h('div',{class:'hd',style:'background:'+c+';font-size:15px;padding:9px 14px'},h('span',{style:'flex:1'},t),h('span',{},fmt(tot)));
   const addBtn=sc=>h('button',{class:'btn',style:'width:calc(100% - 24px);margin:10px 12px;background:#00695c;color:#fff;border:0;font-weight:900',onclick:()=>{const n=(prompt('اسم المصروف الجديد'+(sc==='co'?' (على الشركة كلها)':' (خاص بـ '+regName(sc)+')'))||'').trim();if(!n)return;plSave({X:(plCfg().X||[]).concat([{k:'x'+uid(),n,g:'adm',sc}])})}},'+ إضافة بند مصروف'+(sc==='co'?'':' لـ '+regName(sc)));
   // ===== ① مصروفات الشركة العامة =====
   const hidN=Object.keys(plCfg().hide||{}).length;const zc=(V.co||{}).zakat||{};
-  el.append(h('div',{class:'plc',style:'border-color:#283593'},h('div',{class:'hd',style:'background:#283593'},h('span',{style:'flex:1'},'① مصروفات الشركة العامة — '+per),h('span',{style:'font-size:15px'},fmt(P.coTot))),
-    h('div',{style:'padding:9px 14px;font-size:13.5px;color:#37474f;line-height:1.7;background:#e8eaf6;font-weight:700'},'المصروفات اللي على الشركة كلها. كل مصروف هنا بيتقسم على المناطق الأربعة بالتساوي (كل منطقة ليها الربع). البند الخاص بمنطقة بس امسحه من هنا 🗑️ واكتبه في صفحة المنطقة تحت.'),
+  if(!ui.plco)el.append(h('button',{style:'width:100%;border:0;border-radius:18px;padding:16px;margin:8px 0;background:linear-gradient(135deg,#4527a0,#283593);color:#fff;text-align:right;box-shadow:0 4px 12px rgba(40,53,147,.35)',onclick:()=>{ui.plco=1;render()}},
+    h('div',{style:'display:flex;align-items:center;gap:8px'},h('span',{style:'flex:1;font-size:18px;font-weight:900'},'🏢 مصروفات الشركة العامة'),h('span',{style:'font-size:19px;font-weight:900'},fmt(P.coTot))),
+    h('div',{style:'font-size:13.5px;opacity:.9;margin-top:4px;font-weight:700'},per+' • اضغط هنا لعرضها وتعديلها ▼')));
+  else el.append(h('div',{class:'plc',style:'border:3px solid #4527a0'},h('div',{class:'hd',style:'background:linear-gradient(135deg,#4527a0,#283593)'},h('span',{style:'flex:1'},'🏢 مصروفات الشركة العامة — '+per),h('span',{style:'font-size:15px'},fmt(P.coTot)),h('button',{style:'background:#fff;color:#283593;border:0;border-radius:10px;padding:5px 10px;font-weight:900',onclick:()=>{ui.plco=0;render()}},'إخفاء ▲')),
+    h('div',{style:'padding:9px 14px;font-size:13.5px;color:#37474f;line-height:1.7;background:#e8eaf6;font-weight:700'},'المصروفات اللي على الشركة كلها. كل مصروف هنا بيتقسم على المناطق الأربعة بالتساوي (كل منطقة ليها الربع)، وبيظهر في صفحة كل منطقة بنفس الاسم. البند الخاص بمنطقة بس امسحه من هنا 🗑️ واكتبه في صفحة المنطقة تحت. اضغط ✓ جنب البند لحفظه لوحده.'),
     ...PL_G.flatMap(([g,t,c])=>{const G=P.co.filter(x=>x.ln.g===g);if(!G.length)return[];return[groupsHd(g,t,c,G.reduce((s,x)=>s+x.amt,0))].concat(G.map(coLine))}),addBtn('co'),
     hidN?h('details',{style:'border-top:1px solid #edf0f4;padding:8px 14px'},h('summary',{style:'font-weight:800;color:#78909c;cursor:pointer'},'↩️ بنود اتمسحت من هنا ('+hidN+')'),...Object.keys(plCfg().hide||{}).map(k=>{const ln=plLines('co').find(l=>l.k===k);return ln?h('div',{style:'display:flex;gap:8px;align-items:center;padding:6px 0'},h('span',{style:'flex:1;font-weight:700'},ln.n),h('button',{class:'btn',style:'flex:none;padding:6px 12px;background:#e8eaf6;color:#283593;border:0;font-weight:800',onclick:()=>{const H=Object.assign({},plCfg().hide||{});delete H[k];plSave({hide:H})}},'رجّعه')):''})):'',
     h('div',{class:'plx',style:'background:#efebe9'},h('div',{class:'t'},h('span',{class:'l'},'🕌 الزكاة'),h('b',{},fmt(P.zak))),h('div',{class:'f'},
       h('input',{type:'text',inputmode:'decimal',value:zc.v?String(zc.v):'',placeholder:'0',onfocus:e=>e.target.select(),oninput:e=>{plSetCell('co','zakat',{v:plNum(e.target.value)});sb()}}),
-      h('select',{onchange:e=>plSetCell('co','zakat',{fq:e.target.value},1)},PL_FQ.map(([k,l])=>h('option',{value:k,selected:(zc.fq||'y')===k},l)))),h('div',{class:'nt'},'بتظهر تحت في «صافي الربح بعد الزكاة».'))));
+      h('select',{onchange:e=>plSetCell('co','zakat',{fq:e.target.value},1)},PL_FQ.map(([k,l])=>h('option',{value:k,selected:(zc.fq||'y')===k},l)))),h('div',{class:'nt'},'بتظهر تحت في «صافي الربح بعد الزكاة».')),
+    h('div',{style:'display:flex;gap:8px;padding:12px'},h('button',{class:'btn',style:'flex:2;background:#2e7d32;color:#fff;border:0;font-weight:900;font-size:16px',onclick:()=>{ui.plco=0;if(Object.keys((ui.pld||{}).co||{}).length)plSaveDraft();else render()}},'💾 حفظ وإخفاء'),h('button',{class:'btn',style:'flex:1;background:#eceff1;color:#283593;border:0;font-weight:900',onclick:()=>{ui.plco=0;render()}},'إخفاء ▲'))));
   el.append(mkBar());
   // ===== ② التقرير =====
   const btn=(on,c,l,fn)=>h('button',{style:'flex:none;border-radius:20px;padding:8px 14px;font-weight:900;font-size:14.5px;border:2px solid '+c+';'+(on?'background:'+c+';color:#fff':'background:#fff;color:'+c),onclick:fn},l);
@@ -2752,18 +2756,19 @@ function plView(el){
       R('🏢 مصروفات الشركة العامة',P.coTot,'#283593',0,0,'من الجزء ① فوق'),...regs.map(r=>R('📍 مصروفات '+regName(r)+' الخاصة',P.R[r].ownTot,rc(r),0,0,'اختار '+regName(r)+' من فوق علشان تشوفها وتعدّلها'))]}
   else{const x=P.R[sr];const pr=pld[sr]||{};
     const regLine=(ln,own)=>{const co=P.co.find(z=>z.ln.k===ln.k);const share=co&&co.amt?co.amt/NR:0;const ed=!!pr[ln.k];const showOwn=!share||(own&&own.amt)||(ui.plown||{})[sr+ln.k]||ed;
-      return h('div',{class:'plx',style:ed?'background:#fffde7':''},h('div',{class:'t'},h('span',{class:'l'},(ed?'● ':'')+ln.n),h('b',{style:share+(own?own.amt:0)?'':'color:#b0bec5'},fmt(share+(own?own.amt:0))),renameBtn(ln),!share&&own?delBtn(ln,sr):''),
+      const num=h('b',{style:share+(own?own.amt:0)?'':'color:#b0bec5'},fmt(share+(own?own.amt:0)));
+      return h('div',{class:'plx',style:ed?'background:#fffde7':''},h('div',{class:'t'},h('span',{class:'l'},ln.n),num,own?okBtn(sr,ln.k):'',renameBtn(ln),!share&&own?delBtn(ln,sr):''),
         share?h('div',{class:'f'},h('div',{class:'ro'},fmt(share)),h('div',{style:'align-self:center;font-size:12.5px;font-weight:800;color:#283593;line-height:1.4'},'🏢 من مصروفات الشركة',h('div',{style:'font-weight:700;color:#546e7a'},fmt(co.amt)+' ÷ '+NR+' مناطق'))):'',
         share&&!showOwn&&own?h('button',{style:'margin-top:6px;background:none;border:0;color:#ad1457;font-weight:800;font-size:13px;padding:2px 0',onclick:()=>{ui.plown=Object.assign({},ui.plown||{},{[sr+ln.k]:1});render()}},'+ مبلغ زيادة خاص بـ '+regName(sr)):'',
-        showOwn&&own?h('div',{},share?h('div',{style:'font-size:12.5px;color:#ad1457;font-weight:800;margin-top:6px'},'➕ مبلغ زيادة خاص بـ '+regName(sr)+':'):'',...editor(own,sr)):'')};
-    const colEl=()=>{const ed=!!(pr.__colr||pr.__cola);return h('div',{class:'plx',style:ed?'background:#fffde7':''},h('div',{class:'t'},h('span',{class:'l'},(ed?'● ':'')+'💵 عمولة التحصيل'),h('b',{},fmt(x.colc))),
+        showOwn&&own?h('div',{},share?h('div',{style:'font-size:12.5px;color:#ad1457;font-weight:800;margin-top:6px'},'➕ مبلغ زيادة خاص بـ '+regName(sr)+':'):'',...editor(own,sr,a=>{num.textContent=fmt(share+a);num.style.color=share+a?'':'#b0bec5'})):'')};
+    const colEl=()=>{const ed=!!(pr.__colr||pr.__cola);return h('div',{class:'plx',style:ed?'background:#fffde7':''},h('div',{class:'t'},h('span',{class:'l'},'💵 عمولة التحصيل'),h('b',{},fmt(x.colc))),
       h('div',{class:'f',style:'grid-template-columns:1fr 1.4fr'},h('input',{type:'text',inputmode:'decimal',value:x.colRate?String(x.colRate):'',placeholder:'%',onfocus:e=>e.target.select(),oninput:e=>{plSetCell(sr,'__colr',{v:plNum(e.target.value)});plSetCell(sr,'__cola',{v:null});sb()}}),
         h('input',{type:'text',inputmode:'decimal',value:x.colc?String(R2(x.colc)):'',placeholder:'المبلغ',onfocus:e=>e.target.select(),oninput:e=>{const v=e.target.value.trim();plSetCell(sr,'__cola',{v:v===''?null:plNum(v)});sb()}})),
       h('div',{class:'nt'},'يمين: النسبة % • شمال: المبلغ. محسوبة '+x.colRate+'% × تحصيل '+regName(sr)+' في '+per+' ('+fmt(x.colBase)+') = '+fmt(x.colAuto)+(x.colOv!=null?' • إنت كاتب المبلغ بإيدك':'')))};
-    const keys=new Set(x.own.map(z=>z.ln.k));P.co.forEach(z=>{if(z.amt)keys.add(z.ln.k)});
+    const keys=new Set(x.own.map(z=>z.ln.k));P.co.forEach(z=>{if(z.amt||z.ln.custom)keys.add(z.ln.k)});
     const allL=plLines(sr).filter(ln=>keys.has(ln.k));
     mid=[h('div',{class:'hd',style:'background:#ad1457;font-size:15px'},h('span',{style:'flex:1'},'🧾 مصروفات '+regName(sr)+' — '+per),h('span',{},fmt(o.exp))),
-      h('div',{style:'padding:9px 14px;font-size:13.5px;color:#37474f;background:#fce4ec;font-weight:700;line-height:1.7'},'البنود اللي ليها رقم أزرق جاية من مصروفات الشركة (ربعها لـ '+regName(sr)+') ومحسوبة لوحدها. باقي البنود اكتب مبلغها الخاص بـ '+regName(sr)+' واضغط «حفظ».'),
+      h('div',{style:'padding:9px 14px;font-size:13.5px;color:#37474f;background:#fce4ec;font-weight:700;line-height:1.7'},'البنود اللي ليها رقم أزرق جاية من مصروفات الشركة (ربعها لـ '+regName(sr)+') ومحسوبة لوحدها. باقي البنود اكتب مبلغها الخاص بـ '+regName(sr)+' واختار شهري أو سنوي، واضغط ✓ جنب البند أو «💾 حفظ» تحت.'),
       ...PL_G.flatMap(([g,t,c])=>{const G=allL.filter(ln=>ln.g===g);if(!G.length&&g!=='staff')return[];const tot=G.reduce((s,ln)=>{const co=P.co.find(z=>z.ln.k===ln.k);const ow=x.own.find(z=>z.ln.k===ln.k);return s+(co?co.amt/NR:0)+(ow?ow.amt:0)},0)+(g==='staff'?x.colc:0);
         return[groupsHd(g,t,c,tot)].concat(G.map(ln=>regLine(ln,x.own.find(z=>z.ln.k===ln.k)))).concat(g==='staff'?[colEl()]:[])}),addBtn(sr)]}
   el.append(h('div',{class:'plc'},h('div',{class:'hd',style:'background:#0b2545'},h('span',{style:'flex:1'},'📄 '+rn(sr)+' — '+per),h('span',{style:'font-size:12.5px;opacity:.85'},'% من الإيراد')),...head(),...mid,...tail()));
