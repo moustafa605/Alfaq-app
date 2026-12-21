@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797863208';
+const APP_VER='1797877164';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2128,7 +2128,7 @@ async function dfStockPage(){const body=h('div');page('📦 مخزون الشر�
   let view='all',q='',curT=null;const top=h('div'),tb=h('div');const cp=ui.stCP||(ui.stCP={p:'q'});
   const cRng=()=>{const T=today(),D=n=>{const d=new Date(T+'T12:00:00');d.setDate(d.getDate()-n);return ymd(d)};return cp.p==='m'?[D(30),T]:cp.p==='h'?[D(182),T]:cp.p==='y'?[T.slice(0,4)+'-01-01',T]:cp.p==='c'?[cp.f||D(90),cp.t||T]:[D(90),T]};
   const xbar=()=>h('div',{class:'btns',style:'margin:8px 0'},h('button',{class:'btn',onclick:()=>curT&&tableXlsx(curT.title,curT.sub,curT.headers,curT.rows)},'⬇️ Excel'),h('button',{class:'btn',onclick:()=>curT&&tablePdf(curT.title,curT.sub,curT.headers,curT.rows)},'⬇️ PDF'));
-  const P=()=>{const HD=pHid();const L=(d.list||[]).filter(p=>p.track!==false&&!HD.has(normP(p.n)));const cnt={};L.forEach(p=>{cnt[p.n]=(cnt[p.n]||0)+1});
+  const P=()=>{const HD=pHid();const L=(d.list||[]).filter(p=>p.track!==false&&(!HD.has(normP(p.n))||(+p.bal||0)>0));const cnt={};L.forEach(p=>{cnt[p.n]=(cnt[p.n]||0)+1});
     const seen={};return L.map(p=>{if(cnt[p.n]<2)return p;seen[p.n]=(seen[p.n]||0)+1;return Object.assign({},p,{n:p.n+' ('+(p.code?'كود '+p.code:'نوع '+seen[p.n])+')'})})};
   const qOf=(p,keys)=>keys.reduce((a,k)=>a+(p.s?+(p.s[k]||0):0),0);
   const cell=v=>h('td',{class:'n',style:v<=0?'color:var(--bad)':''},v?fmt(v):'—');
