@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797877164';
+const APP_VER='1797877304';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1816,6 +1816,8 @@ const looseK=l=>dfNo(l.inv)+'|'+(l.r?1:0)+'|'+l.p+'|'+Math.abs(R2(+l.q||0));
 const dfCache={};
 async function dfGet(name){if(dfCache[name]&&dfCache[name].at===(S.dftr||{}).at)return dfCache[name].v;if(typeof DB==='undefined'||!DB)return null;
   const sn=await DB.doc('app/'+name).get();const v=sn.exists?cl(sn.data()):null;dfCache[name]={at:(S.dftr||{}).at,v};return v}
+// الأصناف اللي ليها فواتير (بالـ id بتاع دفترة) — علشان الصنف اللي مخزونه صفر ومن غير فواتير يتعتبر مش موجود
+let _usedP=null;async function dfUsedPids(){const at=(S.dftr||{}).at;if(_usedP&&_usedP.at===at)return _usedP.s;const s2=new Set();try{(await dfLoad('inv')).forEach(x=>(x.it||[]).forEach(i=>{if(i&&i[5])s2.add(String(i[5]))}))}catch(e){}_usedP={at,s:s2};return s2}
 async function dfLoad(kind,from){const M=((S.dftr||{}).months||[]).filter(m=>!from||m>=from.slice(0,7));const out=[];for(const m of M){const d=await dfGet('dftr_'+kind+'_'+m);if(d&&d.list)out.push(...d.list)}return out}
 function dfLines(invs,cli){const out=[],seen={};invs.forEach(x=>{const inv=(x.r?x.r+' #':'فاتورة #')+x.no;const cust=(x.cn||((cli||{})[x.num]||{}).n||'عميل')+' #'+x.num;
   (x.it||[]).forEach(([name,q,u,n,tx])=>{const t=R2(n+tx);const base=[inv,normP(name),u,q,t].join('|');seen[base]=(seen[base]||0)+1;
@@ -2122,13 +2124,13 @@ async function stockWarn(){if(!canCoStock())return null;if(_stkWarn&&_stkWarn.at
   const d=await dfGet('dftr_prod');if(!d)return null;const C=stockCover(d.list);const run=Object.values(C).filter(x=>x.rate>0&&x.mo<3).length;
   _stkWarn={at:(S.dftr||{}).at,n:S.lines.length,run};return _stkWarn}
 async function dfStockPage(){const body=h('div');page('📦 مخزون الشركة','من دفترة — إجمالي الشركة ومخزون كل منطقة',body);body.textContent='جارٍ التحميل...';
-  const d=await dfGet('dftr_prod');body.textContent='';if(!d){body.append(h('div',{class:'empty'},'لا توجد بيانات بعد'));return}
+  const d=await dfGet('dftr_prod');const USED=await dfUsedPids();body.textContent='';if(!d){body.append(h('div',{class:'empty'},'لا توجد بيانات بعد'));return}
   const st=Object.entries(d.stores||{});
   const map=()=>{const m={},sv=(S.settings||{}).stReg||{};st.forEach(([k,n])=>{m[k]=(sv[k]===undefined||sv[k]==='')?stGuess(n):stNorm(sv[k])});return m};
   let view='all',q='',curT=null;const top=h('div'),tb=h('div');const cp=ui.stCP||(ui.stCP={p:'q'});
   const cRng=()=>{const T=today(),D=n=>{const d=new Date(T+'T12:00:00');d.setDate(d.getDate()-n);return ymd(d)};return cp.p==='m'?[D(30),T]:cp.p==='h'?[D(182),T]:cp.p==='y'?[T.slice(0,4)+'-01-01',T]:cp.p==='c'?[cp.f||D(90),cp.t||T]:[D(90),T]};
   const xbar=()=>h('div',{class:'btns',style:'margin:8px 0'},h('button',{class:'btn',onclick:()=>curT&&tableXlsx(curT.title,curT.sub,curT.headers,curT.rows)},'⬇️ Excel'),h('button',{class:'btn',onclick:()=>curT&&tablePdf(curT.title,curT.sub,curT.headers,curT.rows)},'⬇️ PDF'));
-  const P=()=>{const HD=pHid();const L=(d.list||[]).filter(p=>p.track!==false&&(!HD.has(normP(p.n))||(+p.bal||0)>0));const cnt={};L.forEach(p=>{cnt[p.n]=(cnt[p.n]||0)+1});
+  const P=()=>{const HD=pHid();const L=(d.list||[]).filter(p=>p.track!==false&&(!HD.has(normP(p.n))||(+p.bal||0)>0)&&((+p.bal||0)!==0||!USED.size||USED.has(String(p.id))));const cnt={};L.forEach(p=>{cnt[p.n]=(cnt[p.n]||0)+1});
     const seen={};return L.map(p=>{if(cnt[p.n]<2)return p;seen[p.n]=(seen[p.n]||0)+1;return Object.assign({},p,{n:p.n+' ('+(p.code?'كود '+p.code:'نوع '+seen[p.n])+')'})})};
   const qOf=(p,keys)=>keys.reduce((a,k)=>a+(p.s?+(p.s[k]||0):0),0);
   const cell=v=>h('td',{class:'n',style:v<=0?'color:var(--bad)':''},v?fmt(v):'—');
