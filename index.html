@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797816358';
+const APP_VER='1797863208';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2770,13 +2770,20 @@ function plView(el){
         h('input',{type:'text',inputmode:'decimal',value:x.colc?String(R2(x.colc)):'',placeholder:'المبلغ',onfocus:e=>e.target.select(),oninput:e=>{const v=e.target.value.trim();plSetCell(sr,'__cola',{v:v===''?null:plNum(v)});sb()}})),
       h('div',{class:'nt'},'يمين: النسبة % • شمال: المبلغ. محسوبة '+x.colRate+'% × تحصيل '+regName(sr)+' في '+per+' ('+fmt(x.colBase)+') = '+fmt(x.colAuto)+(x.colOv!=null?' • إنت كاتب المبلغ بإيدك':'')))};
     secC=()=>SEC('٣','📍 مصروفات '+regName(sr)+' الخاصة','#ad1457',x.ownTot,[h('div',{style:'padding:8px 14px;font-size:13px;color:#ad1457;background:#fce4ec;font-weight:700;line-height:1.7'},'المصروفات اللي على '+regName(sr)+' لوحدها. اكتب المبلغ واختار شهري أو سنوي، واضغط ✓ جنب البند أو «💾 حفظ» تحت.')]
-      .concat(PL_G.flatMap(([g,t,c])=>{const G=x.own.filter(z=>z.ln.g===g);if(!G.length&&g!=='staff')return[];return[groupsHd(g,t,c,G.reduce((s,z)=>s+z.amt,0)+(g==='staff'?x.colc:0))].concat(G.map(regLine)).concat(g==='staff'?[colEl()]:[])}),[addBtn(sr)]))}
+      .concat(x.own.map(regLine),[colEl(),addBtn(sr)]))}
   // د) المكسب والخسارة
-  const secD=()=>SEC('٤','✅ المكسب والخسارة — '+rn(sr),'#0b2545',null,[R(rb==='c'?'الإيراد المحصّل (قبل الضريبة)':'صافي المبيعات (قبل الضريبة)',o.rev,'#0d47a1','#e3f2fd',1),R('− تكلفة البضاعة المباعة',cogsAll,'#e65100'),R('− العينات والإكسترا بونص',o.smp,'#f57f17'),
-    showComm?R('− عمولات الأطباء',o.comm,'#6a1b9a'):'',Math.abs(o.oth||0)>0.5?R('− خصومات على الفواتير',o.oth,'#546e7a'):'',R('= مجمل الربح',o.gp,'#1b5e20','#e8f5e9',1),
-    R(sr==='*'?'− مصروفات الشركة العامة':'− نصيبها من مصروفات الشركة',o.coShare,'#4527a0'),R(sr==='*'?'− مصروفات المناطق الخاصة':'− مصروفات '+regName(sr)+' الخاصة',o.ownTot,'#ad1457'),
-    rb==='s'?R('− مخصص الديون المتأخرة',o.prov,'#b71c1c',0,0,'نسبة من الفواتير المتأخرة حسب عمرها (تلقائي)'):'',
-    R('✅ صافي الربح قبل الزكاة',o.nbz,'#fff',o.nbz<0?'#c62828':'#2e7d32',1),R('− الزكاة',o.zak,'#6d4c41',0,0,sr==='*'?'':'÷ '+NR+' مناطق'),R('✅ صافي الربح بعد الزكاة',o.net,'#fff',o.net<0?'#c62828':'#2e7d32',1)]);
+  const SUB=(t,c)=>h('div',{class:'hd',style:'background:'+c+';font-size:15.5px;padding:9px 14px'},t);
+  const invCost=cogsAll+o.smp+(showComm?o.comm:0)+(o.oth||0);const allExp=invCost+o.coShare+o.ownTot+(rb==='s'?o.prov:0);
+  const secD=()=>SEC('٤','✅ المكسب والخسارة — '+rn(sr),'#0b2545',null,[
+    SUB('💰 الإيرادات','#1565c0'),R(rb==='c'?'الإيراد المحصّل (قبل الضريبة)':'صافي المبيعات (قبل الضريبة)',o.rev,'#0d47a1'),R('إجمالي الإيرادات',o.rev,'#0d47a1','#e3f2fd',1),
+    SUB('🧾 المصروفات','#ad1457'),
+    h('div',{class:'r',style:'background:#e3f2fd;font-weight:900;color:#1565c0;padding:7px 14px'},'١ — تكاليف الفواتير'),R('تكلفة البضاعة المباعة',cogsAll,'#e65100'),R('العينات والإكسترا بونص',o.smp,'#f57f17'),showComm?R('عمولات الأطباء',o.comm,'#6a1b9a'):'',Math.abs(o.oth||0)>0.5?R('خصومات على الفواتير',o.oth,'#546e7a'):'',
+    h('div',{class:'r',style:'background:#ede7f6;font-weight:900;color:#4527a0;padding:7px 14px'},'٢ — '+(sr==='*'?'مصروفات الشركة العامة':'نصيب المنطقة من مصروفات الشركة')),R(sr==='*'?'مصروفات الشركة العامة':'نصيبها من مصروفات الشركة',o.coShare,'#4527a0'),
+    h('div',{class:'r',style:'background:#fce4ec;font-weight:900;color:#ad1457;padding:7px 14px'},'٣ — '+(sr==='*'?'مصروفات المناطق الخاصة':'مصروفات '+regName(sr)+' الخاصة')),R(sr==='*'?'مصروفات المناطق الخاصة':'مصروفات '+regName(sr)+' الخاصة',o.ownTot,'#ad1457'),
+    rb==='s'?h('div',{class:'r',style:'background:#ffebee;font-weight:900;color:#b71c1c;padding:7px 14px'},'٤ — مخصص الديون المتأخرة'):'',rb==='s'?R('مخصص الديون (تلقائي حسب عمر الفواتير المتأخرة)',o.prov,'#b71c1c'):'',
+    R('إجمالي المصروفات',allExp,'#ad1457','#fce4ec',1),
+    SUB('📊 النتيجة','#0b2545'),R('مجمل الربح',o.gp,'#1b5e20','#e8f5e9',1,'الإيرادات − تكاليف الفواتير'),
+    R('✅ صافي الربح قبل الزكاة',o.nbz,'#fff',o.nbz<0?'#c62828':'#2e7d32',1,'الإيرادات − إجمالي المصروفات'),R('− الزكاة',o.zak,'#6d4c41',0,0,sr==='*'?'':'÷ '+NR+' مناطق'),R('✅ صافي الربح بعد الزكاة',o.net,'#fff',o.net<0?'#c62828':'#2e7d32',1)]);
   el.append(secA(),secB(),secC(),secD());
   if(dirty)el.append(h('div',{style:'background:#fff8e1;color:#e65100;border-radius:12px;padding:10px 12px;font-weight:800'},'⚠️ فيه أرقام لسه متحفظتش — اضغط «💾 حفظ» علشان تدخل في الحساب.'));
   el.append(mkBar());
@@ -2790,7 +2797,7 @@ function plView(el){
       rows.push([''],[sr==='*'?'② مصروفات الشركة العامة':'② نصيب المنطقة من مصروفات الشركة']);coL.forEach(z=>t('   · '+z.ln.n,(x,r)=>r==='*'?z.amt:z.amt/NR));t('إجمالي ②',x=>x.coShare);
       rows.push([''],['③ مصروفات المنطقة الخاصة']);const ks=[];(sr==='*'?regs:[sr]).forEach(r=>P.R[r].own.forEach(z=>{if(z.amt&&!ks.some(q=>q.k===z.ln.k))ks.push({k:z.ln.k,n:z.ln.n})}));
       ks.forEach(q=>t('   · '+q.n,(x,r)=>r==='*'?regs.reduce((a,rr)=>a+((P.R[rr].own.find(z=>z.ln.k===q.k)||{}).amt||0),0):((P.R[r].own.find(z=>z.ln.k===q.k)||{}).amt||0)));t('   · عمولة التحصيل',x=>x.colc);t('إجمالي ③',x=>x.ownTot);
-      rows.push([''],['④ المكسب والخسارة']);t('مجمل الربح',x=>x.gp);if(rb==='s')t('مخصص الديون المتأخرة',x=>x.prov);t('صافي الربح قبل الزكاة',x=>x.nbz);t('الزكاة',x=>x.zak);t('صافي الربح بعد الزكاة',x=>x.net);
+      rows.push([''],['④ المكسب والخسارة']);t('إجمالي الإيرادات',x=>x.rev);t('إجمالي المصروفات',x=>x.cogs+x.bon+x.smp+(showComm?x.comm:0)+(x.oth||0)+x.coShare+x.ownTot+(rb==='s'?x.prov:0));t('مجمل الربح',x=>x.gp);if(rb==='s')t('مخصص الديون المتأخرة',x=>x.prov);t('صافي الربح قبل الزكاة',x=>x.nbz);t('الزكاة',x=>x.zak);t('صافي الربح بعد الزكاة',x=>x.net);
       tableXlsx(title+' - '+rn(sr)+' - '+per,sub,hd,rows)}},'⬇️ Excel'),
     h('button',{class:'btn',style:'background:#c62828;color:#fff;border:0;font-weight:900',onclick:()=>exportPdf(title,()=>{const x=sr==='*'?null:P.R[sr];const own=x?x.own.filter(z=>z.amt).map(z=>R(z.ln.n,z.amt,'#37474f')).concat(x.colc?[R('عمولة التحصيل',x.colc,'#37474f')]:[]):[];
       return h('div',{},h('div',{style:'font-size:21px;font-weight:900;color:#0b2545'},'📊 الأرباح والخسائر — '+rn(sr)),h('div',{style:'font-size:14px;margin-bottom:8px'},sub),secA(),secB(),x?SEC('٣','📍 مصروفات '+regName(sr)+' الخاصة','#ad1457',x.ownTot,own):secC(),secD())},sub)},'⬇️ PDF')))}
