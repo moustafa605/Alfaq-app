@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797696838';
+const APP_VER='1797816358';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2677,7 +2677,7 @@ function plCompute(B,rb,cm){const regs=B.regs,NR=regs.length,V=plV(),hide=plCfg(
   const co=plLines('co').filter(ln=>!hide[ln.k]).map(ln=>Object.assign({ln},plCell(ln,'co',B,V)));const coTot=co.reduce((s,x)=>s+x.amt,0);
   const zc=(V.co||{}).zakat||{};const zak=plAmt(Object.assign({fq:'y'},zc),B.MS.length,B.MS);
   const R={};regs.forEach(r=>{const s=src[r]||{};const o=R[r]={rev:s.rev||0,cogs:s.cogs||0,bon:s.bon||0,smp:(B.SB[r]||{}).smp||0,oth:s.oth||0};
-    o.comm=cm==='inv'?((B.SB[r]||{}).doc||0):cm==='col'?((B.CB[r]||{}).doc||0):Object.keys(acc).filter(id=>/^5500[124]/.test(acc[id].c)&&plGuessReg(acc[id].n)===r).reduce((a,id)=>a+B.MS.reduce((b,m)=>b+(((X[m]||{})[id])||0),0),0);
+    o.comm=cm==='inv'?((B.SB[r]||{}).doc||0):cm==='col'?((B.CB[r]||{}).doc||0):0;
     o.gp=o.rev-o.cogs-o.bon-o.smp-o.comm-o.oth;const hr=hideR[r]||{};o.own=plLines(r).filter(ln=>!hr[ln.k]&&ln.xs!=='co').map(ln=>Object.assign({ln},plCell(ln,r,B,V)));
     const vr=V[r]||{};o.colRate=(vr.__colr&&vr.__colr.v!=null)?+vr.__colr.v:(PL_RATE[r]||0);o.colBase=(B.COL||{})[r]||0;o.colAuto=o.colBase*o.colRate/100;o.colOv=vr.__cola&&vr.__cola.v!=null&&vr.__cola.v!==''?+vr.__cola.v:null;o.colc=o.colOv!=null?o.colOv:o.colAuto;
     o.ownTot=o.own.reduce((s,x)=>s+x.amt,0)+o.colc;o.coShare=coTot/NR;o.prov=rb==='s'?((B.PE[r]||0)-(B.PS[r]||0)):0;
@@ -2738,59 +2738,67 @@ function plView(el){
   const btn=(on,c,l,fn)=>h('button',{style:'flex:none;border-radius:20px;padding:8px 14px;font-weight:900;font-size:14.5px;border:2px solid '+c+';'+(on?'background:'+c+';color:#fff':'background:#fff;color:'+c),onclick:fn},l);
   const row=(t,items)=>h('div',{style:'margin:6px 0'},h('div',{style:'font-weight:800;font-size:13.5px;color:var(--mute);margin-bottom:3px'},t),h('div',{style:'display:flex;gap:6px;overflow-x:auto;padding-bottom:2px'},items));
   const p=ui.per;const pk=p.p;
-  el.append(h('div',{style:'background:linear-gradient(135deg,#0b2545,#1b4965);color:#fff;border-radius:18px;padding:12px 16px;margin:16px 0 6px;font-size:20px;font-weight:900'},'② تقرير الأرباح والخسائر'));
+  el.append(h('div',{style:'background:linear-gradient(135deg,#0b2545,#1b4965);color:#fff;border-radius:18px;padding:12px 16px;margin:16px 0 6px;font-size:20px;font-weight:900'},'📊 تقرير الأرباح والخسائر'));
   el.append(row('📍 التقرير لـ',['*'].concat(regs).map(r=>btn(sr===r,rc(r),rn(r),()=>{ui.plr=r;render()}))));
   el.append(row('📅 الفترة',[['m','شهر'],['qt','ربع سنة'],['q','آخر 3 شهور'],['y','سنة']].map(([k,l])=>btn(pk===k,'#00695c',l,()=>{p.p=k;p.m=p.m||today().slice(0,7);render()}))),
     h('div',{class:'mnav'},h('button',{onclick:()=>{p.m=shiftM(p.m||today().slice(0,7),pk==='y'?12:pk==='qt'?3:1);render()}},'التالي ›'),h('b',{},per),h('button',{onclick:()=>{p.m=shiftM(p.m||today().slice(0,7),pk==='y'?-12:pk==='qt'?-3:-1);render()}},'‹ السابق')));
   el.append(row('💰 الإيراد',PL_RB.map(([k,l])=>btn(rb===k,'#1565c0',l,()=>{ui.plrb=k;render()}))),row('👨‍⚕️ عمولات الأطباء',PL_CM.map(([k,l])=>btn(cm===k,'#6a1b9a',l,()=>{ui.plcm=k;render()}))));
   if(!B.hasX)el.append(h('div',{style:'background:#fff8e1;color:#5d4037;border-radius:12px;padding:10px 12px;margin:6px 0;font-weight:700'},'⏳ أرقام دفترة لسه موصلتش — هتظهر بعد أول مزامنة كاملة.'));
   const nc=regs.reduce((s,r)=>s+((B.SB[r]||{}).nc||0),0);if(nc)el.append(h('div',{style:'background:#ffebee;color:#b71c1c;border-radius:12px;padding:10px 12px;margin:6px 0;font-weight:700'},'⚠️ '+nc+' سطر مبيعات لصنف من غير تكلفة — سجّل تكلفته من الإدارة ← الأصناف علشان الربح يتظبط.'));
-  const o=sr==='*'?P.T:P.R[sr];
+  const o=sr==='*'?P.T:P.R[sr];const showComm=cm!=='paid';const cogsAll=o.cogs+o.bon;
   const R=(l,v,c,bg,big,sub)=>h('div',{class:'r',style:'background:'+(bg||'#fff')},h('span',{class:'l',style:'color:'+c},l,sub?h('div',{style:'font-size:11.5px;font-weight:700;opacity:.85'},sub):''),h('b',{style:'color:'+(bg&&/c62828|2e7d32/.test(bg)?'#fff':v<0?'#c62828':'#1a2433')+(big?';font-size:19px':'')},fmt(v)),h('span',{style:'font-size:12px;width:46px;text-align:left;color:'+(bg&&/c62828|2e7d32/.test(bg)?'#fff':'#78909c')},mg(v,o.rev)));
-  const head=()=>[R(rb==='c'?'💰 الإيراد المحصّل (قبل الضريبة)':'💰 صافي المبيعات (قبل الضريبة)',o.rev,'#0d47a1','#e3f2fd',1),R('− تكلفة البضاعة المباعة',o.cogs,'#e65100'),R('− تكلفة البونص',o.bon,'#ef6c00'),R('− العينات والإكسترا بونص',o.smp,'#f57f17'),
-    R('− عمولات الأطباء ('+PL_CM.find(x=>x[0]===cm)[1]+')',o.comm,'#6a1b9a'),Math.abs(o.oth||0)>0.5?R('− خصومات على الفواتير',o.oth,'#546e7a'):'',R('= مجمل الربح',o.gp,'#1b5e20','#e8f5e9',1,'الإيراد ناقص تكلفة البضاعة والبونص والعينات والعمولات')];
-  const tail=()=>[rb==='s'?R('− مخصص الديون المتأخرة (تلقائي)',o.prov,'#b71c1c',0,0,'نسبة من الفواتير المتأخرة حسب عمرها'):'',R('= إجمالي المصروفات',o.exp+o.prov,'#ad1457','#fce4ec',1),
-    R('✅ صافي الربح قبل الزكاة',o.nbz,'#fff',o.nbz<0?'#c62828':'#2e7d32',1,'= مجمل الربح − إجمالي المصروفات اللي فوق'),R('− الزكاة',o.zak,'#6d4c41',0,0,sr==='*'?'':'ربع الزكاة (÷ '+NR+' مناطق)'),R('✅ صافي الربح بعد الزكاة',o.net,'#fff',o.net<0?'#c62828':'#2e7d32',1)];
-  let mid=[];
-  if(sr==='*'){mid=[h('div',{class:'hd',style:'background:#ad1457;font-size:15px'},h('span',{style:'flex:1'},'🧾 المصروفات'),h('span',{},fmt(o.exp))),
-      R('🏢 مصروفات الشركة العامة',P.coTot,'#283593',0,0,'من الجزء ① فوق'),...regs.map(r=>R('📍 مصروفات '+regName(r)+' الخاصة',P.R[r].ownTot,rc(r),0,0,'اختار '+regName(r)+' من فوق علشان تشوفها وتعدّلها'))]}
+  const SEC=(n,t,c,tot,body)=>h('div',{class:'plc',style:'border:3px solid '+c+';margin-top:16px'},h('div',{class:'hd',style:'background:'+c+';font-size:18px;padding:13px 14px'},h('span',{style:'background:#fff;color:'+c+';border-radius:50%;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:16px;flex:none'},n),h('span',{style:'flex:1'},t)),...body,
+    tot!=null?h('div',{class:'r',style:'background:'+c+'1a;border-top:2px solid '+c},h('span',{class:'l',style:'color:'+c+';font-size:16px'},'الإجمالي'),h('b',{style:'font-size:19px;color:'+c},fmt(tot)),h('span',{style:'font-size:12px;width:46px;text-align:left;color:#78909c'},mg(tot,o.rev))):'');
+  // أ) الفواتير
+  const secA=()=>SEC('١','🧾 الفواتير — '+rn(sr),'#1565c0',null,[R(rb==='c'?'الإيراد المحصّل (قبل الضريبة)':'صافي المبيعات (قبل الضريبة)',o.rev,'#0d47a1','#e3f2fd',1),
+    R('تكلفة البضاعة المباعة',cogsAll,'#e65100',0,0,'شاملة البونص اللي في الفواتير'),R('تكلفة العينات والإكسترا بونص',o.smp,'#f57f17',0,0,'فواتير عملاء «العينات والإكسترا بونص» في دفترة'),
+    showComm?R('عمولات الأطباء ('+PL_CM.find(x=>x[0]===cm)[1]+')',o.comm,'#6a1b9a',0,0,cm==='col'?'محسوبة على المحصّل من الفواتير':'محسوبة على فواتير الفترة من نسب العملاء'):'',
+    showComm?'':h('div',{class:'r',style:'background:#f3e5f5;color:#6a1b9a;font-weight:800;font-size:13.5px'},'👨‍⚕️ عمولات الأطباء «المصروفة فعلًا» مش محسوبة هنا — اكتبها في مصروفات المنطقة الخاصة تحت.'),
+    Math.abs(o.oth||0)>0.5?R('خصومات على الفواتير',o.oth,'#546e7a'):'']);
+  // ب) نصيب المنطقة من مصروفات الشركة
+  const coL=P.co.filter(z=>z.amt);
+  const secB=()=>sr==='*'?SEC('٢','🏢 مصروفات الشركة العامة','#4527a0',P.coTot,coL.length?coL.sort((a,b)=>b.amt-a.amt).map(z=>R(z.ln.n,z.amt,'#37474f')):[h('div',{class:'r',style:'color:#90a4ae'},'لسه مفيش — افتح «🏢 مصروفات الشركة العامة» فوق واكتبها')])
+    :SEC('٢','🏢 نصيب '+regName(sr)+' من مصروفات الشركة','#4527a0',P.R[sr].coShare,[h('div',{style:'padding:8px 14px;font-size:13px;color:#4527a0;background:#ede7f6;font-weight:700'},'محسوبة لوحدها: كل مصروف من مصروفات الشركة ÷ '+NR+' مناطق. بتتعدّل من «🏢 مصروفات الشركة العامة» فوق.')].concat(coL.length?coL.sort((a,b)=>b.amt-a.amt).map(z=>R(z.ln.n,z.amt/NR,'#37474f',0,0,fmt(z.amt)+' ÷ '+NR+' مناطق')):[h('div',{class:'r',style:'color:#90a4ae'},'لسه مفيش مصروفات شركة متسجلة')]));
+  // ج) مصروفات المنطقة الخاصة
+  let secC;
+  if(sr==='*')secC=()=>SEC('٣','📍 مصروفات المناطق الخاصة','#ad1457',P.T.ownTot,regs.map(r=>h('div',{class:'r',style:'cursor:pointer',onclick:()=>{ui.plr=r;render()}},h('span',{class:'l',style:'color:'+rc(r)},regName(r)+' ›',h('div',{style:'font-size:11.5px;font-weight:700;color:#78909c'},'اضغط لعرضها وتعديلها')),h('b',{},fmt(P.R[r].ownTot)),h('span',{style:'font-size:12px;width:46px;text-align:left;color:#78909c'},mg(P.R[r].ownTot,o.rev)))));
   else{const x=P.R[sr];const pr=pld[sr]||{};
-    const regLine=(ln,own)=>{const co=P.co.find(z=>z.ln.k===ln.k);const share=co&&co.amt?co.amt/NR:0;const ed=!!pr[ln.k];const showOwn=!share||(own&&own.amt)||(ui.plown||{})[sr+ln.k]||ed;
-      const num=h('b',{style:share+(own?own.amt:0)?'':'color:#b0bec5'},fmt(share+(own?own.amt:0)));
-      return h('div',{class:'plx',style:ed?'background:#fffde7':''},h('div',{class:'t'},h('span',{class:'l'},ln.n),num,own?okBtn(sr,ln.k):'',renameBtn(ln),!share&&own?delBtn(ln,sr):''),
-        share?h('div',{class:'f'},h('div',{class:'ro'},fmt(share)),h('div',{style:'align-self:center;font-size:12.5px;font-weight:800;color:#283593;line-height:1.4'},'🏢 من مصروفات الشركة',h('div',{style:'font-weight:700;color:#546e7a'},fmt(co.amt)+' ÷ '+NR+' مناطق'))):'',
-        share&&!showOwn&&own?h('button',{style:'margin-top:6px;background:none;border:0;color:#ad1457;font-weight:800;font-size:13px;padding:2px 0',onclick:()=>{ui.plown=Object.assign({},ui.plown||{},{[sr+ln.k]:1});render()}},'+ مبلغ زيادة خاص بـ '+regName(sr)):'',
-        showOwn&&own?h('div',{},share?h('div',{style:'font-size:12.5px;color:#ad1457;font-weight:800;margin-top:6px'},'➕ مبلغ زيادة خاص بـ '+regName(sr)+':'):'',...editor(own,sr,a=>{num.textContent=fmt(share+a);num.style.color=share+a?'':'#b0bec5'})):'')};
+    const regLine=own=>{const ln=own.ln;const ed=!!pr[ln.k];const num=h('b',{style:own.amt?'':'color:#b0bec5'},fmt(own.amt));
+      return h('div',{class:'plx',style:ed?'background:#fffde7':''},h('div',{class:'t'},h('span',{class:'l'},ln.n),num,okBtn(sr,ln.k),renameBtn(ln),delBtn(ln,sr)),...editor(own,sr,a=>{num.textContent=fmt(a);num.style.color=a?'':'#b0bec5'}))};
     const colEl=()=>{const ed=!!(pr.__colr||pr.__cola);return h('div',{class:'plx',style:ed?'background:#fffde7':''},h('div',{class:'t'},h('span',{class:'l'},'💵 عمولة التحصيل'),h('b',{},fmt(x.colc))),
       h('div',{class:'f',style:'grid-template-columns:1fr 1.4fr'},h('input',{type:'text',inputmode:'decimal',value:x.colRate?String(x.colRate):'',placeholder:'%',onfocus:e=>e.target.select(),oninput:e=>{plSetCell(sr,'__colr',{v:plNum(e.target.value)});plSetCell(sr,'__cola',{v:null});sb()}}),
         h('input',{type:'text',inputmode:'decimal',value:x.colc?String(R2(x.colc)):'',placeholder:'المبلغ',onfocus:e=>e.target.select(),oninput:e=>{const v=e.target.value.trim();plSetCell(sr,'__cola',{v:v===''?null:plNum(v)});sb()}})),
       h('div',{class:'nt'},'يمين: النسبة % • شمال: المبلغ. محسوبة '+x.colRate+'% × تحصيل '+regName(sr)+' في '+per+' ('+fmt(x.colBase)+') = '+fmt(x.colAuto)+(x.colOv!=null?' • إنت كاتب المبلغ بإيدك':'')))};
-    const keys=new Set(x.own.map(z=>z.ln.k));P.co.forEach(z=>{if(z.amt||z.ln.custom)keys.add(z.ln.k)});
-    const allL=plLines(sr).filter(ln=>keys.has(ln.k));
-    mid=[h('div',{class:'hd',style:'background:#ad1457;font-size:15px'},h('span',{style:'flex:1'},'🧾 مصروفات '+regName(sr)+' — '+per),h('span',{},fmt(o.exp))),
-      h('div',{style:'padding:9px 14px;font-size:13.5px;color:#37474f;background:#fce4ec;font-weight:700;line-height:1.7'},'البنود اللي ليها رقم أزرق جاية من مصروفات الشركة (ربعها لـ '+regName(sr)+') ومحسوبة لوحدها. باقي البنود اكتب مبلغها الخاص بـ '+regName(sr)+' واختار شهري أو سنوي، واضغط ✓ جنب البند أو «💾 حفظ» تحت.'),
-      ...PL_G.flatMap(([g,t,c])=>{const G=allL.filter(ln=>ln.g===g);if(!G.length&&g!=='staff')return[];const tot=G.reduce((s,ln)=>{const co=P.co.find(z=>z.ln.k===ln.k);const ow=x.own.find(z=>z.ln.k===ln.k);return s+(co?co.amt/NR:0)+(ow?ow.amt:0)},0)+(g==='staff'?x.colc:0);
-        return[groupsHd(g,t,c,tot)].concat(G.map(ln=>regLine(ln,x.own.find(z=>z.ln.k===ln.k)))).concat(g==='staff'?[colEl()]:[])}),addBtn(sr)]}
-  el.append(h('div',{class:'plc'},h('div',{class:'hd',style:'background:#0b2545'},h('span',{style:'flex:1'},'📄 '+rn(sr)+' — '+per),h('span',{style:'font-size:12.5px;opacity:.85'},'% من الإيراد')),...head(),...mid,...tail()));
+    secC=()=>SEC('٣','📍 مصروفات '+regName(sr)+' الخاصة','#ad1457',x.ownTot,[h('div',{style:'padding:8px 14px;font-size:13px;color:#ad1457;background:#fce4ec;font-weight:700;line-height:1.7'},'المصروفات اللي على '+regName(sr)+' لوحدها. اكتب المبلغ واختار شهري أو سنوي، واضغط ✓ جنب البند أو «💾 حفظ» تحت.')]
+      .concat(PL_G.flatMap(([g,t,c])=>{const G=x.own.filter(z=>z.ln.g===g);if(!G.length&&g!=='staff')return[];return[groupsHd(g,t,c,G.reduce((s,z)=>s+z.amt,0)+(g==='staff'?x.colc:0))].concat(G.map(regLine)).concat(g==='staff'?[colEl()]:[])}),[addBtn(sr)]))}
+  // د) المكسب والخسارة
+  const secD=()=>SEC('٤','✅ المكسب والخسارة — '+rn(sr),'#0b2545',null,[R(rb==='c'?'الإيراد المحصّل (قبل الضريبة)':'صافي المبيعات (قبل الضريبة)',o.rev,'#0d47a1','#e3f2fd',1),R('− تكلفة البضاعة المباعة',cogsAll,'#e65100'),R('− العينات والإكسترا بونص',o.smp,'#f57f17'),
+    showComm?R('− عمولات الأطباء',o.comm,'#6a1b9a'):'',Math.abs(o.oth||0)>0.5?R('− خصومات على الفواتير',o.oth,'#546e7a'):'',R('= مجمل الربح',o.gp,'#1b5e20','#e8f5e9',1),
+    R(sr==='*'?'− مصروفات الشركة العامة':'− نصيبها من مصروفات الشركة',o.coShare,'#4527a0'),R(sr==='*'?'− مصروفات المناطق الخاصة':'− مصروفات '+regName(sr)+' الخاصة',o.ownTot,'#ad1457'),
+    rb==='s'?R('− مخصص الديون المتأخرة',o.prov,'#b71c1c',0,0,'نسبة من الفواتير المتأخرة حسب عمرها (تلقائي)'):'',
+    R('✅ صافي الربح قبل الزكاة',o.nbz,'#fff',o.nbz<0?'#c62828':'#2e7d32',1),R('− الزكاة',o.zak,'#6d4c41',0,0,sr==='*'?'':'÷ '+NR+' مناطق'),R('✅ صافي الربح بعد الزكاة',o.net,'#fff',o.net<0?'#c62828':'#2e7d32',1)]);
+  el.append(secA(),secB(),secC(),secD());
   if(dirty)el.append(h('div',{style:'background:#fff8e1;color:#e65100;border-radius:12px;padding:10px 12px;font-weight:800'},'⚠️ فيه أرقام لسه متحفظتش — اضغط «💾 حفظ» علشان تدخل في الحساب.'));
   el.append(mkBar());
-  // ===== ③ تقارير إضافية =====
+  // ===== تقارير إضافية =====
   plMore(el,{B,P,rb,cm,sr,regs,rn,rc,mg,per});
-  // تصدير
-  const title='الأرباح والخسائر';const sub=rn(sr)+' • '+per+' • الإيراد: '+PL_RB.find(x=>x[0]===rb)[1]+' • العمولات: '+PL_CM.find(x=>x[0]===cm)[1];const C2=['*'].concat(regs);
+  // تصدير — المنطقة المختارة بس، أو كل المناطق لو «الشركة كلها»
+  const title='الأرباح والخسائر';const sub=rn(sr)+' • '+per+' • الإيراد: '+PL_RB.find(x=>x[0]===rb)[1]+' • العمولات: '+PL_CM.find(x=>x[0]===cm)[1];const C2=sr==='*'?['*'].concat(regs):[sr];
   el.append(h('div',{class:'btns',style:'margin:10px 0 20px'},
-    h('button',{class:'btn',style:'background:#2e7d32;color:#fff;border:0;font-weight:900',onclick:()=>{const g=(r,k)=>R2((r==='*'?P.T:P.R[r])[k]||0);const hd=['البند'].concat(C2.map(rn));const rows=[];const t=(l,k)=>rows.push([l].concat(C2.map(r=>g(r,k))));
-      t('صافي المبيعات / الإيراد','rev');t('تكلفة البضاعة','cogs');t('تكلفة البونص','bon');t('العينات والإكسترا بونص','smp');t('عمولات الأطباء','comm');t('مجمل الربح','gp');t('نصيب من مصروفات الشركة','coShare');t('مصروفات المنطقة الخاصة','ownTot');
-      const ks=new Set();regs.forEach(r=>P.R[r].own.forEach(z=>{if(z.amt)ks.add(z.ln.k)}));ks.forEach(k=>{const v=regs.map(r=>(P.R[r].own.find(z=>z.ln.k===k)||{}).amt||0);const ln=P.R[regs[0]].own.find(z=>z.ln.k===k)||regs.map(r=>P.R[r].own.find(z=>z.ln.k===k)).find(Boolean);rows.push(['   · '+ln.ln.n,R2(v.reduce((a,b)=>a+b,0))].concat(v.map(R2)))});
-      t('عمولة التحصيل','colc');if(rb==='s')t('مخصص الديون المتأخرة','prov');t('إجمالي المصروفات','exp');t('صافي الربح قبل الزكاة','nbz');t('الزكاة','zak');t('صافي الربح بعد الزكاة','net');
-      rows.push([''],['مصروفات الشركة العامة (تفصيل)']);P.co.filter(x=>x.amt).forEach(x=>rows.push(['   · '+x.ln.n,R2(x.amt)].concat(regs.map(()=>R2(x.amt/NR)))));tableXlsx(title+' - '+per,sub,hd,rows)}},'⬇️ Excel'),
-    h('button',{class:'btn',style:'background:#c62828;color:#fff;border:0;font-weight:900',onclick:()=>exportPdf(title,()=>{const x=sr==='*'?null:P.R[sr];return h('div',{},h('div',{style:'font-size:21px;font-weight:900;color:#0b2545'},'📊 الأرباح والخسائر'),h('div',{style:'font-size:14px;margin-bottom:8px'},sub),
-      h('div',{class:'plc'},...head(),...(x?[R('نصيبها من مصروفات الشركة',x.coShare,'#283593')].concat(x.own.filter(z=>z.amt).map(z=>R('· '+z.ln.n,z.amt,'#455a64'))).concat(x.colc?[R('· عمولة التحصيل',x.colc,'#455a64')]:[]):[R('مصروفات الشركة العامة',P.coTot,'#283593')].concat(regs.map(r=>R('مصروفات '+regName(r)+' الخاصة',P.R[r].ownTot,rc(r))))),...tail()))},sub)},'⬇️ PDF')))}
+    h('button',{class:'btn',style:'background:#2e7d32;color:#fff;border:0;font-weight:900',onclick:()=>{const O=r=>r==='*'?P.T:P.R[r];const hd=['البند'].concat(C2.map(rn));const rows=[];const t=(l,f)=>rows.push([l].concat(C2.map(r=>R2(f(O(r),r)||0))));
+      rows.push(['① الفواتير']);t('صافي المبيعات (قبل الضريبة)',x=>x.rev);t('تكلفة البضاعة المباعة (شاملة البونص)',x=>x.cogs+x.bon);t('العينات والإكسترا بونص',x=>x.smp);if(showComm)t('عمولات الأطباء',x=>x.comm);
+      rows.push([''],[sr==='*'?'② مصروفات الشركة العامة':'② نصيب المنطقة من مصروفات الشركة']);coL.forEach(z=>t('   · '+z.ln.n,(x,r)=>r==='*'?z.amt:z.amt/NR));t('إجمالي ②',x=>x.coShare);
+      rows.push([''],['③ مصروفات المنطقة الخاصة']);const ks=[];(sr==='*'?regs:[sr]).forEach(r=>P.R[r].own.forEach(z=>{if(z.amt&&!ks.some(q=>q.k===z.ln.k))ks.push({k:z.ln.k,n:z.ln.n})}));
+      ks.forEach(q=>t('   · '+q.n,(x,r)=>r==='*'?regs.reduce((a,rr)=>a+((P.R[rr].own.find(z=>z.ln.k===q.k)||{}).amt||0),0):((P.R[r].own.find(z=>z.ln.k===q.k)||{}).amt||0)));t('   · عمولة التحصيل',x=>x.colc);t('إجمالي ③',x=>x.ownTot);
+      rows.push([''],['④ المكسب والخسارة']);t('مجمل الربح',x=>x.gp);if(rb==='s')t('مخصص الديون المتأخرة',x=>x.prov);t('صافي الربح قبل الزكاة',x=>x.nbz);t('الزكاة',x=>x.zak);t('صافي الربح بعد الزكاة',x=>x.net);
+      tableXlsx(title+' - '+rn(sr)+' - '+per,sub,hd,rows)}},'⬇️ Excel'),
+    h('button',{class:'btn',style:'background:#c62828;color:#fff;border:0;font-weight:900',onclick:()=>exportPdf(title,()=>{const x=sr==='*'?null:P.R[sr];const own=x?x.own.filter(z=>z.amt).map(z=>R(z.ln.n,z.amt,'#37474f')).concat(x.colc?[R('عمولة التحصيل',x.colc,'#37474f')]:[]):[];
+      return h('div',{},h('div',{style:'font-size:21px;font-weight:900;color:#0b2545'},'📊 الأرباح والخسائر — '+rn(sr)),h('div',{style:'font-size:14px;margin-bottom:8px'},sub),secA(),secB(),x?SEC('٣','📍 مصروفات '+regName(sr)+' الخاصة','#ad1457',x.ownTot,own):secC(),secD())},sub)},'⬇️ PDF')))}
 // ===== تقارير إضافية =====
 const PL_MORE=[['cmp','⚖️ صافي الربح بكل الطرق','على المبيعات/المحصّل × طرق العمولات','#37474f'],['regs','🗺️ مقارنة المناطق','كل منطقة جنب التانية','#1565c0'],['trend','📈 الربح شهر بشهر','آخر 6 شهور','#00695c'],['prod','📦 ربحية الأصناف','أكتر صنف بيكسّب وأقل صنف','#e65100'],
   ['cust','🏪 ربحية العملاء','مين بيكسّبك ومين بيخسّرك','#6a1b9a'],['exp','🧾 تحليل المصروفات','كل مصروف قد إيه من الإيراد','#ad1457'],['be','🎯 نقطة التعادل','لازم تبيع قد إيه علشان متخسرش','#2e7d32'],['cash','💵 المبيعات مقابل التحصيل','اللي اتباع واللي دخل فعلًا','#0d47a1']];
 function plMore(el,c){const {B,P,rb,cm,sr,regs,rn,rc,mg,per}=c;const k=ui.plmore;
-  el.append(h('div',{style:'background:linear-gradient(135deg,#4a148c,#6a1b9a);color:#fff;border-radius:18px;padding:12px 16px;margin:16px 0 6px;font-size:20px;font-weight:900'},'③ تقارير إضافية — '+rn(sr)+' • '+per));
+  el.append(h('div',{style:'background:linear-gradient(135deg,#4a148c,#6a1b9a);color:#fff;border-radius:18px;padding:12px 16px;margin:16px 0 6px;font-size:20px;font-weight:900'},'📑 تقارير إضافية — '+rn(sr)+' • '+per));
   el.append(h('div',{class:'plrb'},PL_MORE.map(([id,l,d,col])=>h('button',{style:'background:'+col+(k===id?';outline:3px solid #ffd166;outline-offset:2px':''),onclick:()=>{ui.plmore=k===id?null:id;render()}},l,h('small',{},d)))));
   if(!k)return;const box=h('div',{class:'plc'});el.append(box);const H=(t,col)=>h('div',{class:'hd',style:'background:'+col},t);const note=t=>h('div',{style:'padding:9px 14px;font-size:13.5px;color:#455a64;background:#fafbfc;line-height:1.7'},t);
   const tbl=(hd,rows,hi)=>h('div',{class:'tw pltb',style:'max-height:none;border:0;border-radius:0'},h('table',{style:'font-size:14px'},h('thead',{},h('tr',{},hd.map(t=>h('th',{},t)))),h('tbody',{},rows.map((r,i)=>h('tr',{style:hi&&hi(i)||''},r.map((v,j)=>h('td',{class:j?'n':'',style:j?'':'font-weight:800'},typeof v==='number'?fmt(v):v)))))));
