@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797881043';
+const APP_VER='1797882026';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2151,7 +2151,7 @@ async function dfStockPage(){const body=h('div');page('📦 مخزون الشر�
   const map=()=>{const m={},sv=(S.settings||{}).stReg||{};st.forEach(([k,n])=>{m[k]=(sv[k]===undefined||sv[k]==='')?stGuess(n):stNorm(sv[k])});return m};
   let view='all',q='',curT=null;const top=h('div'),tb=h('div');const cp=ui.stCP||(ui.stCP={p:'q'});
   const cRng=()=>{const T=today(),D=n=>{const d=new Date(T+'T12:00:00');d.setDate(d.getDate()-n);return ymd(d)};return cp.p==='m'?[D(30),T]:cp.p==='h'?[D(182),T]:cp.p==='y'?[T.slice(0,4)+'-01-01',T]:cp.p==='c'?[cp.f||D(90),cp.t||T]:[D(90),T]};
-  const xbar=()=>h('div',{class:'btns',style:'margin:8px 0'},h('button',{class:'btn',onclick:()=>curT&&tableXlsx(curT.title,curT.sub,curT.headers,curT.rows)},'⬇️ Excel'),h('button',{class:'btn',onclick:()=>curT&&tablePdf(curT.title,curT.sub,curT.headers,curT.rows)},'⬇️ PDF'));
+  const xbar=()=>h('div',{class:'btns',style:'margin:8px 0'},h('button',{class:'btn',onclick:()=>curT&&tableXlsx(curT.title,curT.sub,curT.headers,curT.rows)},'⬇️ Excel'),h('button',{class:'btn',onclick:()=>curT&&tablePdf(curT.title,curT.sub,curT.headers,curT.rows,curT.cc)},'⬇️ PDF'));
   const P=()=>{const HD=pHid();const L=(d.list||[]).filter(p=>p.track!==false&&(!HD.has(normP(p.n))||(+p.bal||0)>0)&&((+p.bal||0)!==0||!USED.size||USED.has(String(p.id))));const cnt={};L.forEach(p=>{cnt[p.n]=(cnt[p.n]||0)+1});
     const seen={};return L.map(p=>{if(cnt[p.n]<2)return p;seen[p.n]=(seen[p.n]||0)+1;return Object.assign({},p,{n:p.n+' ('+(p.code?'كود '+p.code:'نوع '+seen[p.n])+')'})})};
   const qOf=(p,keys)=>keys.reduce((a,k)=>a+(p.s?+(p.s[k]||0):0),0);
@@ -2179,10 +2179,12 @@ async function dfStockPage(){const body=h('div');page('📦 مخزون الشر�
       const F=TH.find(t=>t[0]===ui.stF);if(F)L=L.filter(F[2]);L.sort((a,b)=>F&&F[0]==='run'?(cv(a).mo||0)-(cv(b).mo||0):F?a.bal-b.bal:b.bal-a.bal);
       const pc=(k,l)=>h('button',{class:'chip'+(cp.p===k?' on':''),onclick:()=>{cp.p=k;draw()}},l);
       const sh=x=>x.split('-').reverse().slice(0,2).join('/')+(x.slice(0,4)!==today().slice(0,4)?'/'+x.slice(2,4):'');const HD=['الصنف','إجمالي الشركة','استهلاك آخر 3 شهور','الاستهلاك من '+sh(CF)+' إلى '+sh(CT),'صرف شهري','يكفي','ينفد تقريبًا','القيمة (ر.س)'].concat(GL.map(g=>g.name),SHIP.length?['في الطريق']:[],NONE.length?['غير محدد']:[]);
+      const CC=['','rgba(33,150,243,.14)','rgba(255,152,0,.13)','rgba(255,152,0,.2)','rgba(255,193,7,.16)','rgba(76,175,80,.15)','rgba(76,175,80,.22)','rgba(255,214,0,.28)'].concat(GL.map(()=>'rgba(156,39,176,.12)'),SHIP.length?['rgba(0,150,136,.14)']:[],NONE.length?['rgba(120,144,156,.15)']:[]);
+      const sumRow=A=>{const r=A.map(ROW);const t=['الإجمالي'];for(let i=1;i<HD.length;i++){if(i===5||i===6){t.push('');continue}t.push(R2(r.reduce((a,x)=>a+(typeof x[i]==='number'?x[i]:0),0)))}return t};const VROW=['💰 إجمالي قيمة كل المخزون بسعر التكلفة (قبل الضريبة)','','','','','','',R2(val)];
       const ROW=p=>{const c=cv(p),u=unit(p);return[p.n,+p.bal||0,Math.round(c90(p).used||0),Math.round(c.used||0),Math.round(c.rate||0),moTxt(c.mo),outDate(c.mo),u&&p.bal>0?R2(u*p.bal):'—'].concat(GL.map(g=>qOf(p,g.keys)),SHIP.length?[qOf(p,SHIP)]:[],NONE.length?[qOf(p,NONE)]:[])};
       const OK=F&&F[0]==='run'?all.filter(p=>!F[2](p)).sort((a,b)=>(cv(a).mo==null?1e9:cv(a).mo)-(cv(b).mo==null?1e9:cv(b).mo)):null;
       curT={title:'مخزون الشركة'+(F?' — '+F[1]:''),sub:'رصيد دفترة • الاستهلاك من '+CF.split('-').reverse().join('/')+' إلى '+CT.split('-').reverse().join('/'),headers:HD,
-        rows:OK?{sections:[{title:'⏳ أصناف لا يكفي مخزونها 3 شهور ('+L.length+')',bg:'#fde4d0',c:'#9a3d00',rows:L.map(ROW)},{title:'✅ أصناف مخزونها كافٍ لأكثر من 3 شهور أو بدون حركة ('+OK.length+')',bg:'#dcf1e3',c:'#17643a',rows:OK.map(ROW)}]}:L.map(ROW)};
+        cc:CC,rows:OK?{sections:[{title:'⏳ أصناف لا يكفي مخزونها 3 شهور ('+L.length+')',bg:'#fde4d0',c:'#9a3d00',rows:L.map(ROW).concat([sumRow(L)])},{title:'✅ أصناف مخزونها كافٍ لأكثر من 3 شهور أو بدون حركة ('+OK.length+')',bg:'#dcf1e3',c:'#17643a',rows:OK.map(ROW).concat([sumRow(OK),[''],VROW])}]}:L.map(ROW).concat([sumRow(L),[''],VROW])};
       tb.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(tot)),h('div',{class:'l'},'إجمالي العبوات في الشركة')),
           h('div',{class:'kpi'},h('div',{class:'v'},fmt(val)),h('div',{class:'l'},'قيمة المخزون بسعر الشراء (ر.س)'+(noC?' — '+noC+' صنف بدون تكلفة':'')))),
         h('div',{class:'card',style:'margin-top:8px;padding:10px;border:1.5px solid var(--pri)'},h('b',{style:'font-size:14px'},'📅 استهلاك فترة تحددها'),
@@ -2198,9 +2200,13 @@ async function dfStockPage(){const body=h('div');page('📦 مخزون الشر�
           h('tbody',{},L.map(p=>{const c=cv(p),u=unit(p);return h('tr',{},nm(p),h('td',{class:'n'},h('b',{style:p.bal<=0?'color:var(--bad)':''},fmt(p.bal))),
             h('td',{class:'n'},fmt(c90(p).used||0)),h('td',{class:'n'},fmt(c.used||0)),h('td',{class:'n mute'},c.rate?fmt(c.rate):'—'),
             h('td',{style:'font-weight:700;white-space:nowrap;direction:rtl;color:'+moCol(c.mo)},moTxt(c.mo)),h('td',{style:'white-space:nowrap;color:'+moCol(c.mo)},outDate(c.mo)),
-            h('td',{class:'n mute'},u&&p.bal>0?fmt(u*p.bal):'—'),GL.map(g=>cell(qOf(p,g.keys))),SHIP.length?cell(qOf(p,SHIP)):'',NONE.length?cell(qOf(p,NONE)):'')})))));
+            h('td',{class:'n',style:'font-weight:700'},u&&p.bal>0?fmt(u*p.bal):'—'),GL.map(g=>cell(qOf(p,g.keys))),SHIP.length?cell(qOf(p,SHIP)):'',NONE.length?cell(qOf(p,NONE)):'')}),
+            (()=>{const t=sumRow(L);return h('tr',{},t.map((v,i)=>h('td',{class:i?'n':'',style:'font-weight:900;border-top:3px solid var(--pri)'},typeof v==='number'?fmt(v):v)))})()))));
       if(OK){const sec=curT.rows.sections[1];tb.append(h('div',{style:'margin-top:16px;font-weight:800;padding:8px 12px;border-radius:10px;background:'+sec.bg+';color:'+sec.c},sec.title),
-        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},HD.map(x=>h('th',{},x)))),h('tbody',{},sec.rows.map(r=>h('tr',{},r.map((c,i)=>h('td',{class:typeof c==='number'?'n':'',style:i===5||i===6?'color:#2e7d32;font-weight:700;white-space:nowrap':''},typeof c==='number'?fmt(c):c))))))))}
+        h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},HD.map(x=>h('th',{},x)))),h('tbody',{},sec.rows.filter(r=>r.length>1&&!/^💰/.test(r[0])).map(r=>h('tr',{},r.map((c,i)=>h('td',{class:typeof c==='number'?'n':'',style:(i===5||i===6?'color:#2e7d32;font-weight:700;white-space:nowrap;':'')+(r[0]==='الإجمالي'?'font-weight:900;border-top:3px solid var(--pri)':'')},typeof c==='number'?fmt(c):c))))))))}
+      // تلوين الأعمدة + كارت إجمالي قيمة المخزون
+      tb.querySelectorAll('.tw table').forEach(t=>{t.querySelectorAll('tr').forEach(tr=>[...tr.children].forEach((td,i)=>{if(!CC[i])return;if(td.tagName==='TH')td.style.boxShadow='inset 0 -5px 0 '+CC[i].replace(/[\d.]+\)$/,'.9)');else td.style.background=CC[i]}))});
+      tb.append(h('div',{style:'margin:12px 0;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#ffd54f,#ffb300);color:#3e2100;display:flex;align-items:center;gap:10px;box-shadow:0 4px 0 #b26a00'},h('div',{style:'flex:1;font-weight:900;font-size:15px;line-height:1.5'},'💰 إجمالي قيمة كل المخزون',h('div',{style:'font-size:12.5px;font-weight:700'},'بسعر التكلفة قبل الضريبة'+(noC?' • '+noC+' صنف من غير تكلفة مش محسوب':''))),h('b',{style:'font-size:23px;white-space:nowrap'},fmt(val)+' ر.س')));
       return}
     const g=view==='ship'?{name:'🚚 بضاعة في الطريق',keys:SHIP}:G[view];if(!g){view='all';draw();return}
     const SS=st.filter(([k])=>g.keys.includes(k));L=L.map(p=>Object.assign({},p,{rq:qOf(p,g.keys)})).sort((a,b)=>b.rq-a.rq);const tot=L.reduce((a,p)=>a+p.rq,0);
@@ -3056,7 +3062,7 @@ async function tableXlsx(title,sub,headers,rows){try{toast('جارٍ تجهيز 
   const body=rows.sections?rows.sections.reduce((a,sec,i)=>a.concat(i?[[],[sec.title]]:[[sec.title]],[headers],sec.rows),[]):[headers].concat(rows);
   const ws=XLSX.utils.aoa_to_sheet([[title],[sub],[]].concat(body));ws['!cols']=headers.map((x,i)=>({wch:i===0?32:Math.max(12,String(x).length+2)}));
   XLSX.utils.book_append_sheet(wb,ws,title.replace(/[\[\]:*?\/\\]/g,'').slice(0,31));await saveFile(title+' - '+today()+'.xlsx',new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})))}catch(e){toast('تعذر إنشاء ملف Excel')}}
-function tablePdf(title,sub,headers,rows){const T=(rs,col)=>h('table',{},h('thead',{},h('tr',{},headers.map(x=>h('th',{style:col?'background:'+col.bg+';color:'+col.c:''},x)))),h('tbody',{},rs.map(r=>h('tr',{},r.map((c,i)=>h('td',{class:typeof c==='number'?'n':''},typeof c==='number'?fmt(c):c))))));
+function tablePdf(title,sub,headers,rows,cc){const B=r=>/^(الإجمالي|💰)/.test(String(r[0]||''));const T=(rs,col)=>h('table',{},h('thead',{},h('tr',{},headers.map(x=>h('th',{style:col?'background:'+col.bg+';color:'+col.c:''},x)))),h('tbody',{},rs.map(r=>h('tr',{},r.map((c,i)=>h('td',{class:typeof c==='number'?'n':'',style:(cc&&cc[i]&&r.length>1?'background:'+cc[i]+';':'')+(B(r)?'font-weight:900;font-size:1.05em;':'')},typeof c==='number'?fmt(c):c))))));
   return exportPdf(title,()=>rows.sections?h('div',{},rows.sections.map((sec,i)=>h('div',{style:i?'margin-top:22px':''},h('div',{style:'font-weight:800;font-size:16px;padding:8px 12px;border-radius:8px;margin-bottom:6px;background:'+sec.bg+';color:'+sec.c},sec.title),T(sec.rows,sec)))):T(rows),sub)}
 function exportBar(onX,onP,tsv){
   return h('div',{class:'expbar'},h('button',{class:'btn',onclick:onX},'⬇️ Excel'),h('button',{class:'btn',onclick:onP},'⬇️ PDF'),
