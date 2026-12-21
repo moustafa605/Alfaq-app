@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797878695';
+const APP_VER='1797880457';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2670,7 +2670,7 @@ function plBase(Rx){const R0p=Rx||periodRange();const R=R0p[0]<'2000-02'?R0p:[R0
   const v={R,MS,regs,SB,CB,OLD,EX,PE,PS,share,COL,hasX:!!(S.plx&&S.plx.m)};const ks=Object.keys(plBase._c);if(ks.length>14)delete plBase._c[ks[0]];plBase._c[key]=v;return v}
 const addDaysTo=(d,n)=>{const t=new Date(Date.parse(d+'T00:00:00Z')+n*864e5);return t.toISOString().slice(0,10)};
 // ===== الأرباح والخسائر — مصروفات الشركة فوق، وتحتها التقرير لكل منطقة =====
-const PL_RB=[['s','على المبيعات'],['c','على المحصّل']],PL_CM=[['inv','على الفاتورة'],['col','على التحصيل'],['paid','المصروفة فعلًا']];
+const PL_RB=[['s','على المبيعات'],['c','على المحصّل']],PL_CM=[['paid','المصروفة فعلًا'],['inv','على الفاتورة']];
 const PL_FQ=[['m','شهري'],['q','ربع سنوي'],['y','سنوي'],['once','مرة واحدة']];
 const PL_G=[['staff','👥 الموظفين','#ad1457'],['sell','🚚 البيع والتوزيع','#e65100'],['adm','🏢 إدارية وعمومية','#283593'],['oth','🔗 حسابات تانية من دفترة','#455a64']];
 const PL_TPL=[['sal','رواتب الموظفين','staff',['5208*']],['alw','بدلات الموظفين','staff',['5209*']],['eos','مكافأة نهاية الخدمة','staff',[]],['tix','تذاكر وإجازات سنوية','staff',['5211']],['gosi','التأمينات الاجتماعية','staff',['5212']],
@@ -2724,7 +2724,7 @@ function plView(el){
   el.append(h('button',{class:'back',style:'margin-top:10px',onclick:()=>{ui.rep=null;render()}},'‹ جميع التقارير'));
   if(S.plErr){el.append(h('div',{style:'background:#fff3e0;color:#3e2723;border:2px solid #e65100;border-radius:16px;padding:14px;margin:10px 0;font-size:15.5px;line-height:1.8'},h('div',{style:'font-size:18px;font-weight:900;color:#e65100'},'🔒 محتاج خطوة واحدة في Firebase'),'زوّد السطر ده في Rules قبل سطر match /lines واضغط Publish:',h('pre',{style:'direction:ltr;text-align:left;background:#263238;color:#fff;padding:10px;border-radius:10px;font-size:13px;white-space:pre-wrap'},'match /pl/{d} { allow read, write: if owner(); }')));return}
   if(['c','all'].includes(ui.per.p)){ui.per.p='m';ui.per.m=ui.per.m||today().slice(0,7)}
-  plCss();const B=plBase();const rb=ui.plrb||'s',cm=ui.plcm||'inv';const P=plCompute(B,rb,cm);const regs=B.regs,NR=regs.length;const sr=['*'].concat(regs).includes(ui.plr)?ui.plr:'*';
+  plCss();const B=plBase();const rb=ui.plrb||'s',cm=(ui.plcm==='col'?null:ui.plcm)||'paid';const P=plCompute(B,rb,cm);const regs=B.regs,NR=regs.length;const sr=['*'].concat(regs).includes(ui.plr)?ui.plr:'*';
   const rn=r=>r==='*'?'الشركة كلها':regName(r);const rc=r=>r==='*'?'#0b2545':(REGPAL[Math.max(0,regions().findIndex(x=>x.id===r))%REGPAL.length]||['#455a64'])[0];const mg=(a,b)=>b?Math.round(a/b*1000)/10+'%':'—';
   const pld=ui.pld||{};const dirty=Object.values(pld).some(o=>Object.keys(o).length);const V=plV();
   const bars=[];const mkBar=()=>{const b=h('div',{style:'position:sticky;bottom:70px;z-index:5;display:'+(dirty?'flex':'none')+';gap:8px;background:#263238;padding:10px;border-radius:16px;margin:8px 0;box-shadow:0 4px 14px rgba(0,0,0,.35)'},
@@ -2762,7 +2762,7 @@ function plView(el){
   const btn=(on,c,l,fn)=>h('button',{style:'flex:none;border-radius:20px;padding:8px 14px;font-weight:900;font-size:14.5px;border:2px solid '+c+';'+(on?'background:'+c+';color:#fff':'background:#fff;color:'+c),onclick:fn},l);
   const row=(t,items)=>h('div',{style:'margin:6px 0'},h('div',{style:'font-weight:800;font-size:13.5px;color:var(--mute);margin-bottom:3px'},t),h('div',{style:'display:flex;gap:6px;overflow-x:auto;padding-bottom:2px'},items));
   const p=ui.per;const pk=p.p;
-  el.append(h('div',{style:'background:linear-gradient(135deg,#0b2545,#1b4965);color:#fff;border-radius:18px;padding:12px 16px;margin:16px 0 6px;font-size:20px;font-weight:900'},'📊 تقرير الأرباح والخسائر'));
+  el.append(h('div',{style:'background:linear-gradient(180deg,#ffd54f 0%,#ffb300 55%,#ff8f00 100%);color:#3e2100;border-radius:20px;padding:16px;margin:18px 0 12px;font-size:23px;font-weight:900;text-align:center;box-shadow:0 7px 0 #b26a00,0 12px 22px rgba(0,0,0,.35);text-shadow:0 1px 0 rgba(255,255,255,.6)'},'📊 تقرير الأرباح والخسائر'));
   el.append(row('📍 التقرير لـ',['*'].concat(regs).map(r=>btn(sr===r,rc(r),rn(r),()=>{ui.plr=r;render()}))));
   el.append(row('📅 الفترة',[['m','شهر'],['qt','ربع سنة'],['q','آخر 3 شهور'],['y','سنة']].map(([k,l])=>btn(pk===k,'#00695c',l,()=>{p.p=k;p.m=p.m||today().slice(0,7);render()}))),
     h('div',{class:'mnav'},h('button',{onclick:()=>{p.m=shiftM(p.m||today().slice(0,7),pk==='y'?12:pk==='qt'?3:1);render()}},'التالي ›'),h('b',{},per),h('button',{onclick:()=>{p.m=shiftM(p.m||today().slice(0,7),pk==='y'?-12:pk==='qt'?-3:-1);render()}},'‹ السابق')));
@@ -3099,7 +3099,7 @@ function viewStats(el){
   if(ui.rep==='invp'&&isAdmin()){invpView(el);return}
   const X=statData();
   if(isAdmin()&&!S.me.lim)el.append(h('button',{class:'btn',style:'width:100%;margin:8px 0;background:linear-gradient(135deg,#4a148c,#1565c0);color:#fff;border:0;font-size:17px;font-weight:900;padding:14px',onclick:()=>{ui.rep='invp';render()}},'💹 ربحية الفواتير — تفصيلي بالأصناف والعمولات'));
-  if(S.me.owner)el.append(h('button',{class:'btn',style:'width:100%;margin:0 0 8px;background:linear-gradient(135deg,#0b2545,#1b4965);color:#fff;border:0;font-size:17px;font-weight:900;padding:14px',onclick:()=>{ui.rep='pl';window.scrollTo(0,0);render()}},'📊 الأرباح والخسائر — لكل منطقة وللشركة'));
+  if(S.me.owner)el.append(h('button',{style:'width:100%;margin:4px 0 14px;background:linear-gradient(180deg,#ffd54f 0%,#ffb300 55%,#ff8f00 100%);color:#3e2100;border:0;border-radius:20px;font-size:22px;font-weight:900;padding:18px 14px;box-shadow:0 7px 0 #b26a00,0 12px 22px rgba(0,0,0,.35);text-shadow:0 1px 0 rgba(255,255,255,.6);transform:translateY(-2px);cursor:pointer',onpointerdown:e=>{e.currentTarget.style.transform='translateY(4px)';e.currentTarget.style.boxShadow='0 2px 0 #b26a00,0 4px 10px rgba(0,0,0,.3)'},onclick:()=>{ui.rep='pl';window.scrollTo(0,0);render()}},'📊 الأرباح والخسائر',h('div',{style:'font-size:14.5px;font-weight:800;margin-top:3px;opacity:.85'},'لكل منطقة وللشركة كلها ›')));
   if(!X.rows.length){el.append(h('div',{class:'empty'},'لا توجد مبيعات في هذه الفترة.'));return}
   const reps=reports(X);
   const cur=reps.find(r=>r.k===ui.rep);
