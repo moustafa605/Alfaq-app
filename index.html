@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797880457';
+const APP_VER='1797880721';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -2670,7 +2670,7 @@ function plBase(Rx){const R0p=Rx||periodRange();const R=R0p[0]<'2000-02'?R0p:[R0
   const v={R,MS,regs,SB,CB,OLD,EX,PE,PS,share,COL,hasX:!!(S.plx&&S.plx.m)};const ks=Object.keys(plBase._c);if(ks.length>14)delete plBase._c[ks[0]];plBase._c[key]=v;return v}
 const addDaysTo=(d,n)=>{const t=new Date(Date.parse(d+'T00:00:00Z')+n*864e5);return t.toISOString().slice(0,10)};
 // ===== الأرباح والخسائر — مصروفات الشركة فوق، وتحتها التقرير لكل منطقة =====
-const PL_RB=[['s','على المبيعات'],['c','على المحصّل']],PL_CM=[['paid','المصروفة فعلًا'],['inv','على الفاتورة']];
+const PL_RB=[['s','على المبيعات (الاستحقاق)'],['c','على المحصّل (البيع بالتقسيط)']],PL_CM=[['paid','المصروفة فعلًا'],['inv','على الفاتورة']];
 const PL_FQ=[['m','شهري'],['q','ربع سنوي'],['y','سنوي'],['once','مرة واحدة']];
 const PL_G=[['staff','👥 الموظفين','#ad1457'],['sell','🚚 البيع والتوزيع','#e65100'],['adm','🏢 إدارية وعمومية','#283593'],['oth','🔗 حسابات تانية من دفترة','#455a64']];
 const PL_TPL=[['sal','رواتب الموظفين','staff',['5208*']],['alw','بدلات الموظفين','staff',['5209*']],['eos','مكافأة نهاية الخدمة','staff',[]],['tix','تذاكر وإجازات سنوية','staff',['5211']],['gosi','التأمينات الاجتماعية','staff',['5212']],
@@ -2806,7 +2806,11 @@ function plView(el){
     h('div',{class:'r',style:'background:#fce4ec;font-weight:900;color:#ad1457;padding:7px 14px'},'٣ — '+(sr==='*'?'مصروفات المناطق الخاصة':'مصروفات '+regName(sr)+' الخاصة')),R(sr==='*'?'مصروفات المناطق الخاصة':'مصروفات '+regName(sr)+' الخاصة',o.ownTot,'#ad1457'),
     R('إجمالي المصروفات',allExp,'#ad1457','#fce4ec',1),
     SUB('📊 النتيجة','#0b2545'),R('مجمل الربح',o.gp,'#1b5e20','#e8f5e9',1,'الإيرادات − تكاليف الفواتير'),
-    R('✅ صافي الربح قبل الزكاة',o.nbz,'#fff',o.nbz<0?'#c62828':'#2e7d32',1,'الإيرادات − إجمالي المصروفات'),R('− الزكاة',o.zak,'#6d4c41',0,0,sr==='*'?'':'÷ '+NR+' مناطق'),R('✅ صافي الربح بعد الزكاة',o.net,'#fff',o.net<0?'#c62828':'#2e7d32',1)]);
+    R('✅ صافي الربح قبل الزكاة',o.nbz,'#fff',o.nbz<0?'#c62828':'#2e7d32',1,'الإيرادات − إجمالي المصروفات'),R('− الزكاة',o.zak,'#6d4c41',0,0,sr==='*'?'':'÷ '+NR+' مناطق'),R('✅ صافي الربح بعد الزكاة',o.net,'#fff',o.net<0?'#c62828':'#2e7d32',1),
+    (()=>{const Q=plCompute(B,rb==='s'?'c':'s',cm);const q=sr==='*'?Q.T:Q.R[sr];const ns=rb==='s'?o.nbz:q.nbz,nc=rb==='s'?q.nbz:o.nbz;
+      return h('div',{style:'padding:10px 14px;background:#fff8e1;color:#5d4037;font-size:13.5px;line-height:1.8;border-top:2px solid #f9a825'},h('div',{style:'font-weight:900;color:#e65100;font-size:14.5px'},'📘 المقارنة المحاسبية (قبل الزكاة)'),
+        h('div',{},'أساس الاستحقاق (على المبيعات): ',h('b',{},fmt(ns))),h('div',{},'طريقة البيع بالتقسيط (على المحصّل): ',h('b',{},fmt(nc))),
+        h('div',{style:'font-weight:900'},(ns-nc>=0?'⏳ ربح مؤجل لسه عند العملاء: ':'💵 ربح اتحصّل من فواتير فترات قبلها: '),h('b',{style:'color:'+(ns-nc>=0?'#e65100':'#2e7d32')},fmt(Math.abs(ns-nc)))))})()]);
   el.append(secA(),secB(),secC(),secD());
   if(dirty)el.append(h('div',{style:'background:#fff8e1;color:#e65100;border-radius:12px;padding:10px 12px;font-weight:800'},'⚠️ فيه أرقام لسه متحفظتش — اضغط «💾 حفظ» علشان تدخل في الحساب.'));
   el.append(mkBar());
