@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797880721';
+const APP_VER='1797881043';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -3040,8 +3040,11 @@ async function exportPdf(title,contentFn,sub){
     const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:land?'l':'p',unit:'mm',format:'a4'});
     const pw=land?297:210,ph=land?210:297,m=8,iw=pw-2*m,pxPerMm=canvas.width/iw,sliceH=Math.floor((ph-2*m)*pxPerMm);
     const pv=h('div');
-    for(let y=0,pg=0;y<canvas.height;y+=sliceH,pg++){
-      const c=document.createElement('canvas');c.width=canvas.width;c.height=Math.min(sliceH,canvas.height-y);
+    // نقط قطع آمنة بين الصفوف علشان الصفحة متقطعش سطر من النص
+    const bt=box.getBoundingClientRect().top,k=canvas.height/box.scrollHeight;const BR=[...new Set([...box.querySelectorAll('tr,.r,.plx,.hd,.card,.row,h2,h3,.ptitle,.psub,table,.plc,.note')].map(e=>Math.round((e.getBoundingClientRect().bottom-bt)*k)))].filter(v=>v>0).sort((a,b)=>a-b);
+    for(let y=0,pg=0,step;y<canvas.height-2;y+=step,pg++){
+      step=sliceH;if(y+sliceH<canvas.height){const cand=BR.filter(v=>v>y+sliceH*0.55&&v<=y+sliceH);if(cand.length)step=cand[cand.length-1]-y}
+      const c=document.createElement('canvas');c.width=canvas.width;c.height=Math.min(step,canvas.height-y);
       c.getContext('2d').drawImage(canvas,0,y,canvas.width,c.height,0,0,canvas.width,c.height);
       const du=c.toDataURL('image/jpeg',0.92);if(pg)pdf.addPage();pdf.addImage(du,'JPEG',m,m,iw,c.height/pxPerMm);
       pv.append(h('img',{src:du,style:'width:100%;display:block;border-bottom:2px dashed #bbb;margin-bottom:6px'}));
