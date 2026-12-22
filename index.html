@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797920737';
+const APP_VER='1797921385';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -3314,6 +3314,18 @@ function prompt2(label,val,fn){const i=h('input',{type:'number',value:val});cons
 function setColCust(colId,c,on){const cfg=cl(collCfg());cfg.list.forEach(x=>{x.custs=(x.custs||[]).filter(y=>y!==c)});if(on){const x=cfg.list.find(y=>y.id===colId);if(x)x.custs.push(c)}S.coll=cfg;put('app/coll',cfg);resolveRole()}
 
 /* ---- شاشات ---- */
+/* مطابقة التحصيل مع سندات القبض في دفترة — بتتحدّث لوحدها مع كل مزامنة */
+function collRecon(PR,PL){const inP=d=>d&&d>=PR[0]&&d<=PR[1];let dp=0,mp=0,own=0,nOwn=0,nD=0,nM=0;const NX={};const ex=[];
+  Object.values(S.ev||{}).forEach(e=>{if(e.del||!inP(e.d))return;const a=+e.amt||0;if(e.k==='pay'){if(e.src==='daftra'){dp+=a;nD++}else{mp+=a;nM++;ex.push(e)}}else if(e.k==='own'){own+=a;nOwn++}else if(e.k==='nx'){const k=e.acc||'بدون حساب';(NX[k]=NX[k]||{a:0,n:0,L:[]});NX[k].a+=a;NX[k].n++;NX[k].L.push(e)}});
+  const nxT=Object.values(NX).reduce((s2,x)=>s2+x.a,0);const dft=dp+own+nxT,app=dp+mp+own;const ok=Math.abs(dft-app)<0.5;const expl=!ok;
+  const R=(l,v,c,sub,fn)=>h('div',{class:'row',style:'gap:8px;padding:7px 0;border-top:1px solid var(--line);'+(fn?'cursor:pointer':''),onclick:fn||null},h('span',{class:'grow',style:'font-weight:700;color:'+(c||'inherit')},l,sub?h('div',{class:'mute',style:'font-size:12px;font-weight:600'},sub):''),h('b',{},fmt2(v)));
+  const show=(t,L)=>{const body=h('div');L.sort((a,b)=>a.d.localeCompare(b.d)).forEach(e=>body.append(h('div',{class:'card',style:'padding:8px 10px'},h('div',{class:'row'},h('b',{class:'grow'},e.d.split('-').reverse().join('/')),h('b',{},fmt2(+e.amt||0))),h('div',{class:'mute',style:'font-size:12.5px'},(e.note||'')+(e.rep?' • '+e.rep:'')))));page(t,PL,body)};
+  return h('div',{class:'card',style:'border:2px solid '+(ok?'#2e7d32':'#e65100')},h('div',{class:'row'},h('b',{class:'grow',style:'font-size:16px'},'🔄 مطابقة التحصيل مع دفترة — '+PL),h('span',{style:'font-weight:900;color:'+(ok?'#2e7d32':'#e65100')},ok?'✅ متطابق':'ℹ️ الفرق متوضّح تحت')),
+    R('إجمالي سندات القبض في دفترة',dft,'#0d47a1',(nD+nOwn+Object.values(NX).reduce((s2,x)=>s2+x.n,0))+' سند'),
+    ...Object.entries(NX).sort((a,b)=>Math.abs(b[1].a)-Math.abs(a[1].a)).map(([k,x])=>R('🚫 '+k+' ›',x.a,'#e65100',x.n+' سند في دفترة مش على عميل — مش محسوب في التحصيل',()=>show('🧾 '+k,x.L))),
+    mp?R('+ سندات متسجلة في التطبيق بس ›',mp,'#6a1b9a',nM+' سند مش موجودة في دفترة',()=>show('سندات متسجلة في التطبيق بس',ex)):'',
+    R('= التحصيل في التطبيق',app,'#2e7d32',own?'منه '+fmt(own)+' على جاري المالك ('+nOwn+' سند)':''),
+    h('div',{class:'mute',style:'font-size:12px;margin-top:6px;line-height:1.6'},'بتتحسب لوحدها من دفترة مع كل مزامنة. لو المحاسب نقل سند من «جاري المالك» لحساب عميل، هيتنقل هنا لوحده ومديونية العميل هتنزل، من غير ما يتحسب مرتين.'))}
 function viewColl(el){
   const secs=isCol()?[['ov','نظرة عامة'],['cust','عملائي'],['fc','Forecast'],['mt','📑 المطابقات'],['stk','📦 Stock']]:isRep()?[['ov','نظرة عامة'],['cust','العملاء'],['fc','Forecast'],['mt','📑 المطابقات'],['st','📊 الإحصائيات']]:isAdmin()?[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','Forecast'],['mt','📑 المطابقات'],['stk','📦 Stock'],['al','تنبيهات التحصيل']].concat(S.me.lim?[]:[['set','الإعدادات']]):[['ov','نظرة عامة'],['st','📊 الإحصائيات'],['cust','العملاء'],['fc','Forecast'],['stk','📦 Stock']];
   if(!secs.some(s=>s[0]===ui.csec))ui.csec=secs[0][0];
@@ -3334,7 +3346,8 @@ function viewColl(el){
     Object.values(S.ev||{}).forEach(e=>{if(e.del||!inP(e.d))return;if(e.k==='own'){const r=plGuessReg(e.rep||'')||'';pay['']+=+e.amt||0;own['']+=+e.amt||0;if(r in pay){pay[r]+=+e.amt||0;own[r]+=+e.amt||0}return}if(e.k!=='pay')return;const r=custReg(e.c);pay['']+=+e.amt||0;if(r in pay)pay[r]+=+e.amt||0});
     MC.forEach(c=>{const r=custReg(c),b=(LG[c]||{}).bal||0;bal['']+=b;if(r in bal)bal[r]+=b});
     const tb=(k,label)=>h('button',{class:(ui.creg||'')===k?'on':'',onclick:()=>{ui.creg=k;window.scrollTo(0,0);render()}},label,h('small',{style:'font-weight:700'},'💵 محصَّل '+PL+': '+fmt(pay[k])),own[k]?h('small',{style:'font-size:11px;opacity:.85'},'منها '+fmt(own[k])+' على جاري المالك'):'',h('small',{},'المديونية: '+fmt(bal[k])));
-    el.append(h('div',{class:'regtabs wrap'},tb('','📊 الكل'),cr.map(id=>tb(id,'📍 '+regName(id)))))}
+    el.append(h('div',{class:'regtabs wrap'},tb('','📊 الكل'),cr.map(id=>tb(id,'📍 '+regName(id)))))
+    if(isAdmin()&&ui.csec==='ov')el.append(collRecon(PR,PL))}
   else if(isCol())ui.creg='';
   window._debtSlot=null;if(ui.csec==='ov'){window._debtSlot=h('div');el.append(window._debtSlot)}
   if((isCol()||canNote())&&ui.csec!=='mt'){const LGm=ledger();const lt=myCusts().filter(c=>((LGm[c]&&Math.abs(LGm[c].bal)>0.5)||(S.customers[c]||{}).mt)&&!['ok','na'].includes(mtInfo(c).st));const nl=lt.filter(c=>mtInfo(c).st==='late').length;
