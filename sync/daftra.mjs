@@ -68,6 +68,7 @@ const JE={},JT={},JALL={},EXP={};let jEmpty=0,jFetched=0,jaLook=0,jaHit=0;const 
       (JE[ym(d)]=JE[ym(d)]||{})['dfj'+t.id]={id:'dfj'+t.id,k:isOpen&&amt>0?'open':'adj',dfob:isOpen?1:0,c:num,amt,d,note:(String(j.description||t.description||'قيد').slice(0,80))+(j.number?' — قيد #'+j.number:''),src:'daftra',by:'daftra',at:1};
       sum[num]=(sum[num]||0)+amt;if(!first[num]||d<first[num])first[num]=d}}}catch(e){errs.push('journals:'+e.message)}
 if(jaNew)await jaRef.set({m:JA});N.jtypes=JT;N.opj=OPJ;
+try{const kn=Object.keys(C).filter(n=>/الخليل/.test(String((C[n]||{}).n||'')));N.obCheck=kn.map(n=>({n:Object.values(JE).reduce((a2,m)=>a2+Object.values(m).filter(e=>e.c===n&&e.dfob).length,0),adj:Object.values(JE).reduce((a2,m)=>a2+Object.values(m).filter(e=>e.c===n&&!e.dfob).length,0)}))}catch(e){}
 // تشخيص: الرصيد الافتتاحي متخزن فين؟ (أسماء حقول وأعداد فقط)
 if(!QUICK)try{const D={};const nz=s=>String(s||'').replace(/[إأآا]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,'');
   const dc=cli.find(c=>nz(c.business_name).includes('دلتاالذهبيه'));D.found=!!dc;
