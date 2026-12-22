@@ -64,7 +64,7 @@ const JE={},JT={},JALL={},EXP={};let jEmpty=0,jFetched=0,jaLook=0,jaHit=0;const 
       const isOpen=/افتتاح/.test(String(j.description||''));
       if(!num&&jid&&known&&isOpen){if(JA[jid]===undefined){const jj=await get('/journal_accounts/'+jid+'.json');const a=jj&&jj.data&&(jj.data.JournalAccount||jj.data);JA[jid]=a&&a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)]?byId[String(a.entity_id)]:'';jaNew++}num=JA[jid]}
       if(!num)continue;const tk=(known&&!isOpen?'skip:':'')+(et||'manual')+(isOpen?':open':'');JT[tk]=(JT[tk]||0)+1;if(known&&!isOpen)continue;
-      const amt=R2(f(t.debit)-f(t.credit));if(Math.abs(amt)<0.005||!j.date)continue;if(known&&isOpen){OPJ[amt>0?'pos':'neg']=(OPJ[amt>0?'pos':'neg']||0)+1;if(amt<=0)continue}const d=String(j.date).slice(0,10);
+      const amt=R2(f(t.debit)-f(t.credit));if(Math.abs(amt)<0.005||!j.date)continue;if(known&&isOpen){OPJ[amt>0?'pos':'neg']=(OPJ[amt>0?'pos':'neg']||0)+1}const d=String(j.date).slice(0,10);
       (JE[ym(d)]=JE[ym(d)]||{})['dfj'+t.id]={id:'dfj'+t.id,k:isOpen&&amt>0?'open':'adj',dfob:isOpen?1:0,c:num,amt,d,note:(String(j.description||t.description||'قيد').slice(0,80))+(j.number?' — قيد #'+j.number:''),src:'daftra',by:'daftra',at:1};
       sum[num]=(sum[num]||0)+amt;if(!first[num]||d<first[num])first[num]=d}}}catch(e){errs.push('journals:'+e.message)}
 if(jaNew)await jaRef.set({m:JA});N.jtypes=JT;N.opj=OPJ;
