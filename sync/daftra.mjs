@@ -19,7 +19,7 @@ cli.forEach(c=>{const num=String(c.client_number||'').padStart(6,'0');byId[Strin
 const items=x=>(x.InvoiceItem||[]).map(i=>{const q=f(i.quantity),u=f(i.unit_price),disc=f(i.calculated_discount),tx=f(i.summary_tax1)+f(i.summary_tax2);return[i.item||'',q,u,R2(q*u-disc),R2(tx),String(i.product_id||'')]});
 const IDS={inv:new Set(),cn:new Set(),rr:new Set(),inc:new Set()};
 const sum={},first={};
-const docs={};const push=(m,k,v)=>{(docs[m]=docs[m]||{inv:[],pay:[]})[k].push(v)};
+const docs={};const push=(m,k,v)=>{const x=docs[m]=docs[m]||{inv:[],pay:[],own:[]};(x[k]=x[k]||[]).push(v)};
 const inv=await all('/invoices.json?recursive=1&date_from='+FROM,'Invoice');
 const SP={};inv.forEach(x=>{const n=byId[String(x.client_id)],sp=String(x.sales_person_id||'');if(n&&sp&&sp!=='0'){const o=SP[n]=SP[n]||{};o[sp]=(o[sp]||0)+1}});
 Object.entries(SP).forEach(([n,o])=>{if(C[n])C[n].sp=Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]});
@@ -34,9 +34,9 @@ N.rr=await returns('/refund_receipts.json','RefundReceipt','فاتورة مرت�
 const jaRef=db.doc('app/dftr_ja');const jaSnap=await jaRef.get();const JA=jaSnap.exists?(jaSnap.data().m||{}):{};let jaNew=0;
 let incs=[];try{incs=await all('/incomes.json','Income')}catch(e){errs.push('incomes:'+e.message)}
 incs.forEach(i=>IDS.inc.add(String(i.id)));
-let np=0,nNo=0;for(const i of incs){if(!i.date||i.date<FROM||i.status!=='issued')continue;const ja=String(i.journal_account_id||'');
-  if(ja&&JA[ja]===undefined){const j=await get('/journal_accounts/'+ja+'.json');const a=j&&j.data&&(j.data.JournalAccount||j.data);JA[ja]=a&&a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)]?byId[String(a.entity_id)]:'';jaNew++}
-  const num=(ja&&JA[ja])||byId[String(i.client_id||'')]||'';if(!num){nNo++;continue}
+const JAN={};let nOwn=0;let np=0,nNo=0;for(const i of incs){if(!i.date||i.date<FROM||i.status!=='issued')continue;const ja=String(i.journal_account_id||'');
+  if(ja&&JA[ja]===undefined){const j=await get('/journal_accounts/'+ja+'.json');const a=j&&j.data&&(j.data.JournalAccount||j.data);JA[ja]=a&&a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)]?byId[String(a.entity_id)]:'';JAN[ja]=String((a&&a.name)||'');jaNew++}
+  const num=(ja&&JA[ja])||byId[String(i.client_id||'')]||'';if(!num){nNo++;if(/جار.*المالك/.test(JAN[ja]||'')&&f(i.amount)>0){push(ym(i.date),'own',{id:String(i.id),d:i.date,amt:f(i.amount),by:i.category||'',no:i.expense_number||'',tr:String(i.treasury_name||i.treasury_id||'')});nOwn++}continue}
   push(ym(i.date),'pay',{id:String(i.id),d:i.date,num,amt:f(i.amount),by:i.category||'',no:i.expense_number||'',at:Date.parse(String(i.modified||i.created||i.date).replace(' ','T'))||Date.parse(i.date)});np++}
 N.pay=np;N.payNoClient=nNo;if(jaNew)await jaRef.set({m:JA});
 // المخزون
@@ -48,7 +48,7 @@ N.prod=prod.length;
 const BAL={},JAC={},ACC={};if(!QUICK)try{const ja=await all('/journal_accounts.json','JournalAccount');const JK={};ja.forEach(a=>{if(/^5/.test(String(a.code||'')))ACC[String(a.id)]={c:String(a.code),n:String(a.name||'').trim()};Object.keys(a).forEach(k=>{if(/open|start/i.test(k)&&f(a[k]))JK[k]=(JK[k]||0)+1});N.jaOpen=JK;const num=a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)];if(num)JAC[String(a.id)]=num;if(num)BAL[num]=(BAL[num]||0)+f(a.total_debit)-f(a.total_credit)})}catch(e){errs.push('balances:'+e.message)}
 N.bal=Object.keys(BAL).length;
 // فحص تلقائي: مجموع أصناف كل فاتورة لازم يساوي إجماليها في دفترة
-const CHK={inv:0,bad:[]};Object.values(docs).forEach(x=>x.inv.forEach(v=>{CHK.inv++;const s2=R2(v.it.reduce((a,[p,q,u,n,tx])=>a+n+tx,0));if(Math.abs(s2-v.t)>0.05){CHK.bad.push((v.r?v.r+' ':'')+v.no+' ('+s2+' ≠ '+v.t+')');v.it.push(['خصم على إجمالي الفاتورة',0,0,R2(v.t-s2),0])}}));CHK.fixed=CHK.bad.length;CHK.bad=CHK.bad.slice(0,30);CHK.payNoClient=nNo;N.chk=CHK;
+const CHK={inv:0,bad:[]};Object.values(docs).forEach(x=>x.inv.forEach(v=>{CHK.inv++;const s2=R2(v.it.reduce((a,[p,q,u,n,tx])=>a+n+tx,0));if(Math.abs(s2-v.t)>0.05){CHK.bad.push((v.r?v.r+' ':'')+v.no+' ('+s2+' ≠ '+v.t+')');v.it.push(['خصم على إجمالي الفاتورة',0,0,R2(v.t-s2),0])}}));CHK.fixed=CHK.bad.length;CHK.bad=CHK.bad.slice(0,30);CHK.payNoClient=nNo;CHK.ownRcpt=nOwn;N.chk=CHK;
 // قيود دفترة على حسابات العملاء (أرصدة افتتاحية، تسويات، سداد بقيد...) بتواريخها الحقيقية
 const JE={},JT={},JALL={},EXP={};let jEmpty=0,jFetched=0,jaLook=0,jaHit=0;const OPJ={n:0,et:{},tr:0,hit:0,num:[]};if(!QUICK&&N.bal)try{const js=await all('/journals.json','Journal');N.jr=js.length;
   for(const j of js){if(j.draft==='1')continue;const et=String(j.entity_type||''),eid=String(j.entity_id||'');
@@ -96,6 +96,7 @@ const LIVE=!!(((await db.doc('app/settings').get()).data()||{}).dfLive);N.live=L
 const months=Object.keys(docs).sort();const ops=[];
 months.forEach(m=>{const x=docs[m];if(LIVE)ops.push(['lines/df_'+m,{list:lines[m]||[]}]);
   const ev={};x.pay.forEach(p=>{ev['df'+p.id]={id:'df'+p.id,k:'pay',c:p.num,amt:p.amt,d:p.d,meth:'دفترة',note:'سند قبض'+(p.no?' '+p.no:'')+(p.by?' — '+p.by:''),src:'daftra',by:'daftra',at:p.at||0}});
+  (x.own||[]).forEach(p=>{ev['dfo'+p.id]={id:'dfo'+p.id,k:'own',amt:p.amt,d:p.d,rep:p.by,note:'سند قبض على جاري المالك'+(p.no?' '+p.no:'')+(p.tr?' — '+p.tr:''),src:'daftra',by:'daftra',at:1}});
   ops.push(['ev/daftra_'+m,{m:ev}])});
 const meta=(await db.doc('app/dftr_meta').get()).data()||{};
 if(!QUICK)(meta.months||[]).filter(m=>!docs[m]).forEach(m=>{if(LIVE)ops.push(['lines/df_'+m,{list:[]}]);ops.push(['ev/daftra_'+m,{m:{}}])});
