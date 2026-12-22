@@ -36,7 +36,7 @@ let incs=[];try{incs=await all('/incomes.json','Income')}catch(e){errs.push('inc
 incs.forEach(i=>IDS.inc.add(String(i.id)));
 const JAN={};let nOwn=0;let np=0,nNo=0;for(const i of incs){if(!i.date||i.date<FROM||i.status!=='issued')continue;const ja=String(i.journal_account_id||'');
   if(ja&&JA[ja]===undefined){const j=await get('/journal_accounts/'+ja+'.json');const a=j&&j.data&&(j.data.JournalAccount||j.data);JA[ja]=a&&a.entity_id&&(!a.entity_type||/client/i.test(a.entity_type))&&byId[String(a.entity_id)]?byId[String(a.entity_id)]:'';JAN[ja]=String((a&&a.name)||'');jaNew++}
-  const num=(ja&&JA[ja])||byId[String(i.client_id||'')]||'';if(!num){nNo++;if(ja&&JAN[ja]===undefined){try{const j=await get('/journal_accounts/'+ja+'.json');const a=j&&j.data&&(j.data.JournalAccount||j.data);JAN[ja]=String((a&&a.name)||'')}catch(e){JAN[ja]=''}}const rec={id:String(i.id),d:i.date,amt:f(i.amount),by:i.category||'',no:i.expense_number||'',tr:String(i.treasury_name||i.treasury_id||''),acc:JAN[ja]||(i.client_id?'عميل غير موجود':'بدون حساب')};if(/جار.*المالك/.test(JAN[ja]||'')&&f(i.amount)>0){push(ym(i.date),'own',rec);nOwn++}else push(ym(i.date),'nx',rec);continue}
+  const num=(ja&&JA[ja])||byId[String(i.client_id||'')]||'';if(!num){nNo++;if(ja&&JAN[ja]===undefined){try{const j=await get('/journal_accounts/'+ja+'.json');const a=j&&j.data&&(j.data.JournalAccount||j.data);JAN[ja]=String((a&&a.name)||'')}catch(e){JAN[ja]=''}}const rec={id:String(i.id),d:i.date,amt:f(i.amount),by:i.category||'',no:i.expense_number||'',tr:String(i.treasury_name||i.treasury_id||''),acc:JAN[ja]||(i.client_id?'عميل غير موجود':'بدون حساب')};if(/جار.*المالك|^\s*المبيعات/.test(JAN[ja]||'')&&f(i.amount)>0){push(ym(i.date),'own',rec);nOwn++}else push(ym(i.date),'nx',rec);continue}
   push(ym(i.date),'pay',{id:String(i.id),d:i.date,num,amt:f(i.amount),by:i.category||'',no:i.expense_number||'',at:Date.parse(String(i.modified||i.created||i.date).replace(' ','T'))||Date.parse(i.date)});np++}
 N.pay=np;N.payNoClient=nNo;if(jaNew)await jaRef.set({m:JA});
 // المخزون
@@ -96,7 +96,7 @@ const LIVE=!!(((await db.doc('app/settings').get()).data()||{}).dfLive);N.live=L
 const months=Object.keys(docs).sort();const ops=[];
 months.forEach(m=>{const x=docs[m];if(LIVE)ops.push(['lines/df_'+m,{list:lines[m]||[]}]);
   const ev={};x.pay.forEach(p=>{ev['df'+p.id]={id:'df'+p.id,k:'pay',c:p.num,amt:p.amt,d:p.d,meth:'دفترة',note:'سند قبض'+(p.no?' '+p.no:'')+(p.by?' — '+p.by:''),src:'daftra',by:'daftra',at:p.at||0}});
-  (x.own||[]).forEach(p=>{ev['dfo'+p.id]={id:'dfo'+p.id,k:'own',amt:p.amt,d:p.d,rep:p.by,note:'سند قبض على جاري المالك'+(p.no?' '+p.no:'')+(p.tr?' — '+p.tr:''),src:'daftra',by:'daftra',at:1}});
+  (x.own||[]).forEach(p=>{ev['dfo'+p.id]={id:'dfo'+p.id,k:'own',amt:p.amt,d:p.d,rep:p.by,acc:p.acc,note:'سند قبض على '+(p.acc||'جاري المالك')+(p.no?' '+p.no:'')+(p.tr?' — '+p.tr:''),src:'daftra',by:'daftra',at:1}});
   (x.nx||[]).forEach(p=>{ev['dfx'+p.id]={id:'dfx'+p.id,k:'nx',amt:p.amt,d:p.d,rep:p.by,acc:p.acc,note:'سند قبض مش على عميل — '+p.acc+(p.no?' • سند '+p.no:''),src:'daftra',by:'daftra',at:1}});
   ops.push(['ev/daftra_'+m,{m:ev}])});
 const meta=(await db.doc('app/dftr_meta').get()).data()||{};
