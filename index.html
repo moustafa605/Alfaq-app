@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1798084669';
+const APP_VER='1798086450';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -4082,7 +4082,7 @@ function startData(){
   DB.collection('ev').onSnapshot(s=>{S.gotE=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().m||{})});S.evDocs=c;mergeEv();ok('ev');R();try{fqWatch()}catch(e){}try{rqWatch()}catch(e){}},err);
   DB.collection('fc').onSnapshot(s=>{S.gotC=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().m||{})});S.fcDocs=c;mergeEv();R();try{fcWatch()}catch(e){}},err);
   DB.collection('fill').onSnapshot(s=>{S.gotF=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().m||{})});S.fillDocs=c;mergeFills();R()},err);
-  if(S.me.owner){DB.doc('pl/main').onSnapshot(s=>{S.pl=s.exists?cl(s.data()):{};S.plErr=null;R()},e=>{S.plErr=(e&&e.code)||'err';render()});DB.doc('pl/dftr_exp').onSnapshot(s=>{S.plx=s.exists?cl(s.data()):null;R()},()=>{});DB.doc('pl/alerts').onSnapshot(s=>{S.alerts=s.exists?cl(s.data()):null;R()},()=>{})}
+  if(S.me.owner){DB.doc('pl/main').onSnapshot(s=>{S.pl=s.exists?cl(s.data()):{};S.plErr=null;R()},e=>{S.plErr=(e&&e.code)||'err';render()});DB.doc('pl/dftr_exp').onSnapshot(s=>{S.plx=s.exists?cl(s.data()):null;R()},()=>{});DB.doc('pl/alerts').onSnapshot(s=>{S.alerts=s.exists?cl(s.data()):null;R()},()=>{});DB.doc('pl/notes').onSnapshot(s=>{S.alnotes=s.exists?cl(s.data().m||{}):{};R()},()=>{})}
   if(isAdmin())DB.collection('roles').onSnapshot(s=>{const r={};s.docs.forEach(d=>r[d.id]=cl(d.data()));S.roles=r;try{syncDir()}catch(e){}render()},()=>{});
   setTimeout(()=>{if(!S.loaded){S.loaded=true;S.partial=[...need];render()}},20000);
 }
@@ -4187,6 +4187,7 @@ function alPage(){const L=alList();try{localStorage.setItem('alSeen',String(Date
       h('div',{},'🧾 '+a.inv+' بـ ',h('b',{},fmt(a.amt)),' ريال — '+dmy(a.d)),
       h('div',{},'⏰ متأخر +120 يوم: ',h('b',{style:'color:#b91c1c'},fmt(a.od)),' — أقدم فاتورة متأخرة '+dmy(a.oldest)),
       h('div',{},'💵 آخر سداد: '+dmy(a.lastPay)+' • الرصيد: '+fmt(a.bal)),
+      (((S.alnotes||{})[a.c])||[]).length?h('div',{style:'background:#fef9c3;border-radius:10px;padding:6px 10px;margin-top:6px'},h('b',{},'📝 ملاحظاتك من تيليجرام'),((S.alnotes||{})[a.c]).slice(-5).map(n=>h('div',{},'• '+dmy(new Date(n.at).toISOString().slice(0,10))+': '+n.t+(n.due?' (⏰ '+dmy(n.due)+(n.rem?' ✓ اتفكّرت':'')+')':'')))):'',
       h('button',{class:'btn',style:'margin-top:6px;background:#1e3a8a;color:#fff;border:0',onclick:()=>openStmt(a.c)},'📄 كشف الحساب')))));
   page('🚨 تنبيهات العملاء المتأخرين','من أ. فيصل — فواتير جديدة لعملاء متأخرين جدًا',body);render()}
 

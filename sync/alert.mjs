@@ -12,7 +12,8 @@ const dmy=d=>d?d.split('-').reverse().join('/'):'—';
 const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 
 // ===== تحميل البيانات (نفس مصادر التطبيق) =====
-const [lSnap,eSnap,cuS,setS,regS,colS,stS,tgS,alS]=await Promise.all([db.collection('lines').get(),db.collection('ev').get(),db.doc('app/customers').get(),db.doc('app/settings').get(),db.doc('app/regions').get(),db.doc('app/coll').get(),db.doc('pl/alstate').get(),db.doc('pl/tg').get(),db.doc('pl/alerts').get()]);
+const [lSnap,eSnap,cuS,setS,regS,colS,stS,tgS,alS,ntS,mpS]=await Promise.all([db.collection('lines').get(),db.collection('ev').get(),db.doc('app/customers').get(),db.doc('app/settings').get(),db.doc('app/regions').get(),db.doc('app/coll').get(),db.doc('pl/alstate').get(),db.doc('pl/tg').get(),db.doc('pl/alerts').get(),db.doc('pl/notes').get(),db.doc('pl/tgmap').get()]);
+const NOTES=(ntS.exists&&ntS.data().m)||{},MAP=(mpS.exists&&mpS.data().m)||{};let notesCh=false,mapCh=false;
 const CU=(cuS.exists&&cuS.data().m)||{},SET=(setS.exists&&setS.data())||{};
 const REGS=(regS.exists&&regS.data().list)||[{id:'taif',name:'الطائف',rep:'د/ محمود جابر'},{id:'mkj',name:'مكة وجدة',rep:'د/ أحمد الشاذلي'},{id:'south',name:'المنطقة الجنوبية',rep:'د/ مصطفى موسى'},{id:'riyadh',name:'الرياض',rep:'د/ حسام'}];
 const COLL=(colS.exists&&colS.data())||{};const TERMS0=COLL.termsV2?(+COLL.terms||120):120;
@@ -58,8 +59,8 @@ const alerts=[];
 for(const o of fresh){const x=led(o.c);const k=cat(x,o.amt);if(!k)continue;alerts.push({o,x,k})}
 
 // ===== تيليجرام =====
-async function tg(method,body,isForm){const r=await fetch('https://api.telegram.org/bot'+TG+'/'+method,isForm?{method:'POST',body}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});try{return await r.json()}catch(e){return{ok:false}}}
-let chat=tgS.exists?tgS.data().chat:null,newChat=false;
+async function tg(method,body,isForm){let r;try{r=await fetch('https://api.telegram.org/bot'+TG+'/'+method,isForm?{method:'POST',body}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch(e){return{ok:false}}try{return await r.json()}catch(e){return{ok:false}}}
+let chat=tgS.exists?tgS.data().chat:null,newChat=false,OFF=tgS.exists?(tgS.data().off||0):0;
 if(TG&&!chat){const u=await tg('getUpdates',{});const m=(u.result||[]).map(x=>x.message||x.my_chat_member).filter(x=>x&&x.chat&&x.chat.type==='private').pop();if(m){chat=m.chat.id;newChat=true;await db.doc('pl/tg').set({chat,at:Date.now()})}}
 function stmtHtml(x,o,k){const R=regOf(x.c);const open=x.open.slice().sort((a,b)=>a.d.localeCompare(b.d));
   const pays=x.L.filter(r=>r.x.k==='pay'&&r.d>=addD(-182)).reverse();const mv=x.L.slice(-40).reverse();
@@ -81,10 +82,11 @@ h3{margin:16px 0 6px;padding:6px 10px;border-radius:8px;color:#fff}table{width:1
 function msg(x,o,k,test){const R=regOf(x.c);return (test?'🧪 <b>تنبيه تجريبي</b>\n\n':'')+'🚨 <b>فاتورة جديدة لعميل متأخر</b>\n\n'+
   '🏥 <b>'+esc(nameOf(x.c))+'</b>\n📍 '+esc(R.name)+(R.rep?' — '+esc(R.rep):'')+'\n'+esc(k.t)+'\n\n'+
   '🧾 الفاتورة الجديدة: <b>'+esc(o.inv)+'</b> بـ <b>'+fmt(o.amt)+'</b> ريال ('+dmy(o.d)+')\n'+
-  '⏰ متأخر +'+x.terms+' يوم: <b>'+fmt(x.od)+'</b> ريال\n📅 أقدم فاتورة متأخرة: '+dmy(x.oldest)+'\n💵 آخر سداد: '+dmy(x.lastPay)+'\n💰 الرصيد كله: '+fmt(x.bal)+'\n\nكشف الحساب مرفق 👇'}
-async function send(x,o,k,test){if(!TG||!chat)return false;const a=await tg('sendMessage',{chat_id:chat,text:msg(x,o,k,test),parse_mode:'HTML'});
+  '⏰ متأخر +'+x.terms+' يوم: <b>'+fmt(x.od)+'</b> ريال\n📅 أقدم فاتورة متأخرة: '+dmy(x.oldest)+'\n💵 آخر سداد: '+dmy(x.lastPay)+'\n💰 الرصيد كله: '+fmt(x.bal)+noteTxt(x.c)+'\n\nكشف الحساب مرفق 👇\n↩️ رد على الرسالة دي لو عايز تسجّل ملاحظة (مثلًا: وعد يسدد 5000 يوم 30/12)'}
+function noteTxt(c){const L=(NOTES[c]||[]).slice(-3);if(!L.length)return '';return '\n\n📝 <b>ملاحظاتك:</b>\n'+L.map(n=>'• '+dmy(new Date(n.at+3*3600e3).toISOString().slice(0,10))+': '+esc(n.t)+(n.due?' (⏰ '+dmy(n.due)+')':'')).join('\n')}
+async function send(x,o,k,test){if(!TG||!chat)return false;const a=await tg('sendMessage',{chat_id:chat,text:msg(x,o,k,test),parse_mode:'HTML'});if(a.ok){MAP[a.result.message_id]={c:x.c,at:Date.now()};mapCh=true}
   const fd=new FormData();fd.append('chat_id',String(chat));fd.append('document',new Blob([stmtHtml(x,o,k)],{type:'text/html'}),'كشف حساب '+String(nameOf(x.c)).replace(/[\\/:*?"<>|]/g,' ').slice(0,60)+'.html');
-  await tg('sendDocument',fd,true);return !!a.ok}
+  const b=await tg('sendDocument',fd,true);if(b&&b.ok){MAP[b.result.message_id]={c:x.c,at:Date.now()};mapCh=true}return !!a.ok}
 const rec=(x,o,k,sent,test)=>({id:o.inv+'_'+o.c,at:Date.now(),c:o.c,n:nameOf(o.c),reg:(CU[o.c]||{}).reg||'',inv:o.inv,d:o.d,amt:R2(o.amt),cat:k.k,ct:k.t,od:x.od,oldest:x.oldest,lastPay:x.lastPay,bal:x.bal,sent:!!sent,test:!!test});
 const prev=(alS.exists&&alS.data().list)||[];const out=[];
 if(!st||newChat||process.env.ALERT_TEST){// أول تشغيل أو أول ما تيليجرام يتربط: رسالة ترحيب + تنبيه تجريبي بنفس الشكل
@@ -93,9 +95,36 @@ if(!st||newChat||process.env.ALERT_TEST){// أول تشغيل أو أول ما �
   if(cand){const ok=await send(cand.x,cand.o,cand.k,true);out.push(rec(cand.x,cand.o,cand.k,ok,true))}
 }
 if(st)for(const a of alerts){const ok=await send(a.x,a.o,a.k,false);out.push(rec(a.x,a.o,a.k,ok,false))}
+
+// ===== ملاحظات مصطفى من تيليجرام (رد على رسالة التنبيه) + التذكير =====
+const AD={'٠':0,'١':1,'٢':2,'٣':3,'٤':4,'٥':5,'٦':6,'٧':7,'٨':8,'٩':9};const toEn=t=>String(t).replace(/[٠-٩]/g,d=>AD[d]);
+function parseDue(t){t=toEn(t);let m=t.match(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})(?:\s*[\/\-.]\s*(\d{2,4}))?/);const Y=+T.slice(0,4),M=+T.slice(5,7),D=+T.slice(8,10);
+  const mk=(y,mo,d)=>{const s=new Date(Date.UTC(y,mo-1,d)).toISOString().slice(0,10);return s};
+  if(m){let d=+m[1],mo=+m[2],y=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):Y;if(mo>=1&&mo<=12&&d>=1&&d<=31){let r=mk(y,mo,d);if(!m[3]&&r<T)r=mk(y+1,mo,d);return{due:r,rest:t.replace(m[0],' ')}}}
+  if(/بكر[هة]/.test(t))return{due:addD(1),rest:t};if(/النهارد[هة]|اليوم/.test(t))return{due:T,rest:t};
+  m=t.match(/يوم\s*(\d{1,2})(?!\d)/);if(m){const d=+m[1];if(d>=1&&d<=31){let r=mk(Y,M,d);if(d<D)r=mk(M===12?Y+1:Y,M===12?1:M+1,d);return{due:r,rest:t.replace(m[0],' ')}}}
+  return{due:'',rest:t}}
+const amtOf=t=>{const m=toEn(t).replace(/,/g,'').match(/(\d{3,7})(?!\s*[\/\-.]\s*\d)/);return m?+m[1]:0};
+if(TG&&chat){const u=await tg('getUpdates',{offset:OFF+1,timeout:0});
+  for(const up of (u.result||[])){OFF=Math.max(OFF,up.update_id);const m=up.message;if(!m||!m.chat||String(m.chat.id)!==String(chat)||!m.text)continue;
+    const txt=m.text.trim();if(/^\/start/.test(txt))continue;
+    const rp=m.reply_to_message&&MAP[m.reply_to_message.message_id];
+    if(!rp){await tg('sendMessage',{chat_id:chat,text:'↩️ علشان أعرف العميل، اعمل «رد» على رسالة التنبيه بتاعته واكتب ملاحظتك.',reply_to_message_id:m.message_id});continue}
+    const {due,rest}=parseDue(txt);const amt=amtOf(rest);
+    (NOTES[rp.c]=NOTES[rp.c]||[]).push({t:txt.slice(0,300),at:Date.now(),d:T,due,amt,rem:0});NOTES[rp.c]=NOTES[rp.c].slice(-20);notesCh=true;
+    await tg('sendMessage',{chat_id:chat,text:'✅ اتسجّلت على <b>'+esc(nameOf(rp.c))+'</b>'+(due?'\n⏰ هفكّرك يوم '+dmy(due)+(amt?' بوعد سداد '+fmt(amt)+' ريال':''):''),parse_mode:'HTML',reply_to_message_id:m.message_id})}
+  const H=+new Date(Date.now()+3*3600e3).toISOString().slice(11,13);
+  if(H>=9)for(const c in NOTES)for(const n of NOTES[c]){if(!n.due||n.rem||n.due>T)continue;
+    const x=led(c);const paid=x.L.filter(r=>r.x.k==='pay'&&r.d>=n.d).reduce((s,r)=>s+r.cr,0);
+    const st2=paid>0.5?'💵 نزل سداد <b>'+fmt(paid)+'</b> ريال في دفترة من يوم الملاحظة'+(n.amt?(paid+0.5>=n.amt?' ✅ (الوعد اتنفّذ)':' — أقل من الوعد ('+fmt(n.amt)+')'):''):'❌ لسه مفيش ولا سداد نزل في دفترة من يوم الملاحظة';
+    const a=await tg('sendMessage',{chat_id:chat,text:'⏰ <b>تذكير</b> — '+esc(nameOf(c))+'\n📝 '+esc(n.t)+'\n\n'+st2+'\n⏰ متأخر +120: '+fmt(x.od)+' • الرصيد: '+fmt(x.bal),parse_mode:'HTML'});
+    if(a.ok){n.rem=Date.now();notesCh=true;MAP[a.result.message_id]={c,at:Date.now()};mapCh=true}}}
 cur.forEach(o=>seen.add(o.inv));
 const keep=[...seen].filter(id=>cur.some(o=>o.inv===id));
 const ops=[db.doc('pl/alstate').set({seen:keep,at:Date.now()})];
+if(TG&&chat)ops.push(db.doc('pl/tg').set({chat,off:OFF,at:Date.now()},{merge:true}));
+if(notesCh)ops.push(db.doc('pl/notes').set({m:NOTES,at:Date.now()}));
+if(mapCh){const lim=Date.now()-120*864e5;Object.keys(MAP).forEach(k=>{if(MAP[k].at<lim)delete MAP[k]});ops.push(db.doc('pl/tgmap').set({m:MAP}))}
 if(out.length)ops.push(db.doc('pl/alerts').set({list:out.concat(prev.filter(p=>!out.some(q=>q.id===p.id))).slice(0,200),at:Date.now()}));
 await Promise.all(ops);
-console.log('alert ok','first',!st,'new',fresh.length,'alerts',out.length,'tg',TG?(chat?'ready':'no-chat'):'no-token');
+console.log('alert ok','notes',notesCh?1:0,'first',!st,'new',fresh.length,'alerts',out.length,'tg',TG?(chat?'ready':'no-chat'):'no-token');
