@@ -10,7 +10,7 @@ on:
         default: ''
   push:
     branches: [main]
-    paths: ['sync/daftra.mjs']
+    paths: ['sync/daftra.mjs','sync/alert.mjs']
   schedule:
     - cron: '7 3-20 * * *'
     - cron: '*/10 3-20 * * *'
@@ -38,3 +38,10 @@ jobs:
           MODE: ${{ (github.event.schedule == '*/10 3-20 * * *' || github.event.inputs.mode == 'quick') && 'quick' || 'full' }}
         run: |
           cd sync && npm i firebase-admin@12 --silent >/dev/null 2>&1 && cd .. && node sync/daftra.mjs
+      - name: alerts
+        if: ${{ github.event.inputs.mode != 'probe' }}
+        continue-on-error: true
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: node sync/alert.mjs

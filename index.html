@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1797966685';
+const APP_VER='1798084669';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1277,6 +1277,7 @@ function render(){
   if(ui.as)el.append(h('div',{class:'preview'},h('span',{class:'grow'},'👁️ معاينة: أنت تشاهد التطبيق بحساب '+(ui.as.indexOf('u:')===0?(S.me.name||'حساب'):ui.as==='view'?'الإدارة':ui.as.indexOf('col:')===0?'مندوب التحصيل '+(S.me.name||''):'مندوب '+regName(ui.as))+'. التعديلات هنا فعلية.'),h('button',{class:'chip',onclick:()=>{ui.as=null;S.me.realAdmin=false;resolveRole();ui.tab='more';render()}},'العودة لحساب المسؤول')));
   {const n=S.me.role!=='join'?rqIn().length:0;if(n&&!(ui.tab==='mine'&&(ui.mys||'team')==='team'))el.append(h('div',{class:'rqbar',onclick:()=>{ui.tab='mine';ui.mys='team';ui.rqs='in';window.scrollTo(0,0);render()}},'📨 لديك '+n+(n===1?' طلب':' طلبات')+' من الزملاء/الإدارة — اضغط للعرض'))}
   try{dfBanner(el)}catch(e){}
+  try{alBanner(el)}catch(e){}
   if(S.denied)el.append(h('div',{class:'sample',style:'color:var(--bad)'},'⚠️ بعض البيانات لا يتم تحميلها بسبب الصلاحيات — تأكد من إعداد قواعد الحماية (Rules) في Firebase.'));
   ({today:viewToday,docs:viewDocs,sales:viewSales,stats:viewStats,more:viewMore,coll:viewColl,mine:viewMine})[ui.tab](el);
   if(tabs.length>1)el.append(h('nav',{},h('div',{class:'in'},tabs.map(([k,l])=>{
@@ -3113,6 +3114,7 @@ function viewStats(el){
   const X=statData();
   if(isAdmin()&&!S.me.lim)el.append(h('button',{class:'btn',style:'width:100%;margin:8px 0;background:linear-gradient(135deg,#4a148c,#1565c0);color:#fff;border:0;font-size:17px;font-weight:900;padding:14px',onclick:()=>{ui.rep='invp';render()}},'💹 ربحية الفواتير — تفصيلي بالأصناف والعمولات'));
   if(S.me.owner)el.append(h('button',{style:'width:100%;margin:4px 0 14px;background:linear-gradient(180deg,#ffd54f 0%,#ffb300 55%,#ff8f00 100%);color:#3e2100;border:0;border-radius:20px;font-size:22px;font-weight:900;padding:18px 14px;box-shadow:0 7px 0 #b26a00,0 12px 22px rgba(0,0,0,.35);text-shadow:0 1px 0 rgba(255,255,255,.6);transform:translateY(-2px);cursor:pointer',onpointerdown:e=>{e.currentTarget.style.transform='translateY(4px)';e.currentTarget.style.boxShadow='0 2px 0 #b26a00,0 4px 10px rgba(0,0,0,.3)'},onclick:()=>{ui.rep='pl';window.scrollTo(0,0);render()}},'📊 الأرباح والخسائر',h('div',{style:'font-size:14.5px;font-weight:800;margin-top:3px;opacity:.85'},'لكل منطقة وللشركة كلها ›')));
+  if(S.me.owner)el.append(h('button',{style:'width:100%;margin:0 0 14px;background:#b91c1c;color:#fff;border:0;border-radius:16px;font-size:17px;font-weight:900;padding:13px;box-shadow:0 3px 0 #7f1d1d',onclick:alPage},'🚨 تنبيهات العملاء المتأخرين'+(alList().length?' ('+alList().length+')':'')));
   if(!X.rows.length){el.append(h('div',{class:'empty'},'لا توجد مبيعات في هذه الفترة.'));return}
   const reps=reports(X);
   const cur=reps.find(r=>r.k===ui.rep);
@@ -4080,7 +4082,7 @@ function startData(){
   DB.collection('ev').onSnapshot(s=>{S.gotE=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().m||{})});S.evDocs=c;mergeEv();ok('ev');R();try{fqWatch()}catch(e){}try{rqWatch()}catch(e){}},err);
   DB.collection('fc').onSnapshot(s=>{S.gotC=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().m||{})});S.fcDocs=c;mergeEv();R();try{fcWatch()}catch(e){}},err);
   DB.collection('fill').onSnapshot(s=>{S.gotF=true;const c={};s.docs.forEach(d=>{c[d.id]=cl(d.data().m||{})});S.fillDocs=c;mergeFills();R()},err);
-  if(S.me.owner){DB.doc('pl/main').onSnapshot(s=>{S.pl=s.exists?cl(s.data()):{};S.plErr=null;R()},e=>{S.plErr=(e&&e.code)||'err';render()});DB.doc('pl/dftr_exp').onSnapshot(s=>{S.plx=s.exists?cl(s.data()):null;R()},()=>{})}
+  if(S.me.owner){DB.doc('pl/main').onSnapshot(s=>{S.pl=s.exists?cl(s.data()):{};S.plErr=null;R()},e=>{S.plErr=(e&&e.code)||'err';render()});DB.doc('pl/dftr_exp').onSnapshot(s=>{S.plx=s.exists?cl(s.data()):null;R()},()=>{});DB.doc('pl/alerts').onSnapshot(s=>{S.alerts=s.exists?cl(s.data()):null;R()},()=>{})}
   if(isAdmin())DB.collection('roles').onSnapshot(s=>{const r={};s.docs.forEach(d=>r[d.id]=cl(d.data()));S.roles=r;try{syncDir()}catch(e){}render()},()=>{});
   setTimeout(()=>{if(!S.loaded){S.loaded=true;S.partial=[...need];render()}},20000);
 }
@@ -4170,6 +4172,23 @@ function syncDir(){if(!S.me||!S.me.realAdmin||!S.roles||S.dir===undefined)return
   if(JSON.stringify(L)!==JSON.stringify(S.dir||[])){S.dir=L;put('app/dir',{list:L})}}
 
 if(typeof document!=='undefined')init();
+
+/* ===== تنبيهات أ. فيصل: فواتير جديدة لعملاء متأخرين (للمالك فقط) ===== */
+const alSeenAt=()=>{try{return +localStorage.getItem('alSeen')||0}catch(e){return 0}};
+const alList=()=>((S.alerts||{}).list||[]);
+function alBanner(el){if(!S.me.owner)return;const n=alList().filter(a=>a.at>alSeenAt()).length;if(!n)return;
+  el.append(h('div',{style:'background:#b91c1c;color:#fff;border-radius:16px;padding:14px 16px;margin:8px 0;font-size:16.5px;font-weight:900;cursor:pointer;box-shadow:0 3px 0 #7f1d1d',onclick:alPage},'🚨 '+n+(n===1?' فاتورة جديدة لعميل متأخر':' فواتير جديدة لعملاء متأخرين')+' — اضغط للعرض'))}
+function alPage(){const L=alList();try{localStorage.setItem('alSeen',String(Date.now()))}catch(e){}
+  const C={A:'#dc2626',B:'#ea580c',D:'#ea580c'};const body=h('div',{});
+  if(!L.length)body.append(h('div',{class:'mute',style:'padding:20px;text-align:center'},'مفيش تنبيهات لسه'));
+  L.forEach(a=>body.append(h('div',{style:'border:2px solid '+(C[a.cat]||'#dc2626')+';border-radius:14px;margin:10px 0;overflow:hidden'},
+    h('div',{style:'background:'+(C[a.cat]||'#dc2626')+';color:#fff;padding:8px 12px;font-weight:900'},(a.test?'🧪 تجريبي — ':'')+a.n),
+    h('div',{style:'padding:8px 12px;line-height:1.9'},h('div',{},a.ct+' • '+regName(a.reg)),
+      h('div',{},'🧾 '+a.inv+' بـ ',h('b',{},fmt(a.amt)),' ريال — '+dmy(a.d)),
+      h('div',{},'⏰ متأخر +120 يوم: ',h('b',{style:'color:#b91c1c'},fmt(a.od)),' — أقدم فاتورة متأخرة '+dmy(a.oldest)),
+      h('div',{},'💵 آخر سداد: '+dmy(a.lastPay)+' • الرصيد: '+fmt(a.bal)),
+      h('button',{class:'btn',style:'margin-top:6px;background:#1e3a8a;color:#fff;border:0',onclick:()=>openStmt(a.c)},'📄 كشف الحساب')))));
+  page('🚨 تنبيهات العملاء المتأخرين','من أ. فيصل — فواتير جديدة لعملاء متأخرين جدًا',body);render()}
 
 </script>
 </body>
