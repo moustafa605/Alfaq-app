@@ -12,7 +12,7 @@ const dmy=d=>d?d.split('-').reverse().join('/'):'—';
 const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 
 // ===== تحميل البيانات (نفس مصادر التطبيق) =====
-const [lSnap,eSnap,cuS,setS,regS,colS,stS,tgS,alS,ntS,mpS]=await Promise.all([db.collection('lines').get(),db.collection('ev').get(),db.doc('app/customers').get(),db.doc('app/settings').get(),db.doc('app/regions').get(),db.doc('app/coll').get(),db.doc('pl/alstate').get(),db.doc('pl/tg').get(),db.doc('pl/alerts').get(),db.doc('pl/notes').get(),db.doc('pl/tgmap').get()]);
+const [lSnap,eSnap,cuS,setS,regS,colS,stS,tgS,alS,ntS,mpS,wS,prS,dpS]=await Promise.all([db.collection('lines').get(),db.collection('ev').get(),db.doc('app/customers').get(),db.doc('app/settings').get(),db.doc('app/regions').get(),db.doc('app/coll').get(),db.doc('pl/alstate').get(),db.doc('pl/tg').get(),db.doc('pl/alerts').get(),db.doc('pl/notes').get(),db.doc('pl/tgmap').get(),db.doc('pl/watch').get(),db.doc('app/products').get(),db.doc('app/dftr_prod').get()]);
 const NOTES=(ntS.exists&&ntS.data().m)||{},MAP=(mpS.exists&&mpS.data().m)||{};let notesCh=false,mapCh=false;
 const CU=(cuS.exists&&cuS.data().m)||{},SET=(setS.exists&&setS.data())||{};
 const REGS=(regS.exists&&regS.data().list)||[{id:'taif',name:'الطائف',rep:'د/ محمود جابر'},{id:'mkj',name:'مكة وجدة',rep:'د/ أحمد الشاذلي'},{id:'south',name:'المنطقة الجنوبية',rep:'د/ مصطفى موسى'},{id:'riyadh',name:'الرياض',rep:'د/ حسام'}];
@@ -26,7 +26,7 @@ const ev=Object.values(E).filter(e=>!e.del);
 const ovr={};ev.filter(e=>e.k==='ovr').forEach(e=>{if(!ovr[e.inv]||e.at>ovr[e.inv].at)ovr[e.inv]=e});
 const LSof=c=>(CU[c]||{}).ls||SET.ledgerStart||'';
 const items={},add=(c,x)=>{(items[c]=items[c]||[]).push(x)};
-const INV={};LINES.forEach(l=>{if(/عينات/.test(l.cn||''))return;const o=INV[l.inv]=INV[l.inv]||{k:'inv',inv:l.inv,c:l.c,cn:l.cn,d:l.d,amt:0,ret:l.r};o.amt+=(+l.n||0)+(+l.tx||0)});
+const INV={};LINES.forEach(l=>{if(/عينات/.test(l.cn||''))return;const o=INV[l.inv]=INV[l.inv]||{k:'inv',inv:l.inv,c:l.c,cn:l.cn,d:l.d,amt:0,net:0,ret:l.r};o.amt+=(+l.n||0)+(+l.tx||0);o.net+=(+l.n||0)});
 Object.values(INV).forEach(o=>{const LS=LSof(o.c);if(LS&&o.d<LS)return;const v=ovr[o.inv];if(v){if(v.amt!=null&&v.amt!=='')o.amt=+v.amt;if(v.d)o.d=v.d}o.amt=R2(o.amt);if(Math.abs(o.amt)>0.004)add(o.c,o)});
 ev.forEach(e=>{if(e.src==='daftra'&&!e.dfob&&LSof(e.c)&&e.d<LSof(e.c))return;if(e.k==='pay'||e.k==='disc'||e.k==='open'||e.k==='adj')add(e.c,e)});
 function led(c){const terms=+((CU[c]||{}).terms)||TERMS0;
@@ -119,12 +119,97 @@ if(TG&&chat){const u=await tg('getUpdates',{offset:OFF+1,timeout:0});
     const st2=paid>0.5?'💵 نزل سداد <b>'+fmt(paid)+'</b> ريال في دفترة من يوم الملاحظة'+(n.amt?(paid+0.5>=n.amt?' ✅ (الوعد اتنفّذ)':' — أقل من الوعد ('+fmt(n.amt)+')'):''):'❌ لسه مفيش ولا سداد نزل في دفترة من يوم الملاحظة';
     const a=await tg('sendMessage',{chat_id:chat,text:'⏰ <b>تذكير</b> — '+esc(nameOf(c))+'\n📝 '+esc(n.t)+'\n\n'+st2+'\n⏰ متأخر +120: '+fmt(x.od)+' • الرصيد: '+fmt(x.bal),parse_mode:'HTML'});
     if(a.ok){n.rem=Date.now();notesCh=true;MAP[a.result.message_id]={c,at:Date.now()};mapCh=true}}}
+
+// ===== عين أ. فيصل: أخطاء فورية + أخبار حلوة + تقرير يومي وأسبوعي =====
+const W=wS.exists?wS.data():{};const first=!wS.exists;const ERR=[],GOOD=[];
+const nP=t=>String(t==null?'':t).toLowerCase().replace(/\s+/g,' ').trim();
+const PRODS=((prS.exists&&prS.data().list)||[]);const PCOST={};PRODS.forEach(p=>{const cs=(p.costs&&p.costs.length)?p.costs:(p.cost!=null&&p.cost!==''?[{f:'2000-01-01',c:+p.cost}]:[]);if(cs.length&&p.n)PCOST[nP(p.n)]=cs});
+const costAt=(p,d)=>{const cs=PCOST[p];if(!cs)return null;let c=null;cs.slice().sort((a,b)=>a.f.localeCompare(b.f)).forEach(x=>{if(x.f<=d)c=+x.c});return c==null?+cs[0].c:c};
+const LPR={};((dpS.exists&&dpS.data().list)||[]).forEach(x=>{if(+x.pr>0)LPR[nP(x.n)]=+x.pr});
+const regName=id=>{const r=REGS.find(y=>y.id===id);return r?r.name:'بدون منطقة'};
+const repReg=t=>/محمود/.test(t||'')?'taif':/شاذل/.test(t||'')?'mkj':/مصطف/.test(t||'')?'south':/حسام/.test(t||'')?'riyadh':'';
+const RG=['taif','mkj','south','riyadh'];
+const linesOf={};LINES.forEach(l=>{(linesOf[l.inv]=linesOf[l.inv]||[]).push(l)});
+const recent=Object.values(INV).filter(o=>!o.ret&&o.amt>0&&o.d>=addD(-45));
+const prevInv=W.inv||{};const nowInv={};recent.forEach(o=>{nowInv[o.inv]={c:o.c,a:R2(o.amt),d:o.d}});
+if(!first){
+  // فواتير اتمسحت أو اتعدّلت
+  const gone=Object.keys(prevInv).filter(k=>!nowInv[k]&&prevInv[k].d>=addD(-40));
+  if(gone.length<=5&&Object.keys(nowInv).length>=0.8*Object.keys(prevInv).length)gone.forEach(k=>ERR.push('🗑️ <b>فاتورة اختفت من دفترة</b>: '+esc(k)+' — '+esc(nameOf(prevInv[k].c))+' بـ '+fmt(prevInv[k].a)+' ('+dmy(prevInv[k].d)+')'));
+  Object.keys(nowInv).forEach(k=>{const a=prevInv[k];if(a&&Math.abs(a.a-nowInv[k].a)>1)ERR.push('✏️ <b>فاتورة اتعدّلت</b>: '+esc(k)+' — '+esc(nameOf(nowInv[k].c))+': كانت '+fmt(a.a)+' وبقت '+fmt(nowInv[k].a))});
+  const freshW=recent.filter(o=>!prevInv[o.inv]);
+  // مقارنة الأسعار
+  const maxU={};LINES.forEach(l=>{if(l.d>=addD(-365)&&+l.u>(maxU[l.p]||0)&&!l.r)maxU[l.p]=+l.u});
+  const DUPS=new Set();for(const o of freshW){const L=(linesOf[o.inv]||[]).filter(l=>!l.r);
+    // مكررة
+    const dup=recent.find(z=>z.inv!==o.inv&&z.c===o.c&&z.d===o.d&&Math.abs(z.amt-o.amt)<0.5);if(dup&&!DUPS.has(dup.inv)){DUPS.add(o.inv);ERR.push('👯 <b>فاتورة شكلها مكررة</b>: '+esc(o.inv)+' و'+esc(dup.inv)+' — '+esc(nameOf(o.c))+' بنفس المبلغ '+fmt(o.amt)+' في نفس اليوم')}
+    // أقل من التكلفة
+    const low=L.filter(l=>+l.q>0&&+l.n>0&&costAt(l.p,l.d)!=null&&(+l.n/+l.q)<costAt(l.p,l.d)-0.01);
+    if(low.length)ERR.push('📉 <b>سعر أقل من التكلفة</b>: '+esc(o.inv)+' — '+esc(nameOf(o.c))+': '+low.map(l=>esc(l.pn||l.p)+' بـ '+R2(l.n/l.q)+' والتكلفة '+costAt(l.p,l.d)).join('، '));
+    // خصم مختلف عن المتفق
+    const ag=(CU[o.c]||{}).ag;if(ag){const G={};L.forEach(l=>{if(/خصم على إجمالي/.test(l.pn||''))return;const it=G[l.p]=G[l.p]||{p:l.p,pn:l.pn,q:0,n:0,fr:0};if(Math.abs(+l.n)<0.005&&+l.q>0){it.fr+=+l.q;return}if(+l.n>0&&+l.q>0){it.q+=+l.q;it.n+=+l.n}});
+      const bad=[];Object.values(G).forEach(it=>{if(!(it.q>0))return;const a=ag[it.p]||ag['*'];if(!a||(a.at&&o.d<a.at))return;const ref=LPR[it.p]||maxU[it.p];if(!(ref>0))return;
+        const d0=R2((1-it.n/(it.q*ref))*100);const expF=+a.bf>0&&+a.bq>0?Math.floor(it.q/a.bq)*a.bf:0,expMax=+a.bf>0&&+a.bq>0?Math.ceil(it.q*a.bf/a.bq):0;
+        if(Math.abs(d0-(+a.d||0))>0.5||it.fr<expF-0.01||it.fr>expMax+0.01)bad.push(esc(it.pn||it.p)+': خصم '+d0+'% وبونص '+it.fr+' (المتفق '+(+a.d||0)+'%'+(+a.bq>0?' و'+a.bq+'+'+a.bf:'')+')')});
+      if(bad.length)ERR.push('🏷️ <b>خصم/بونص مختلف عن المتفق</b>: '+esc(o.inv)+' — '+esc(nameOf(o.c))+'\n   '+bad.join('\n   '))}
+    // عميل رجع يشتري / عميل جديد
+    const before=Object.values(INV).filter(z=>z.c===o.c&&!z.ret&&z.inv!==o.inv&&z.d<=o.d).sort((a,b)=>b.d.localeCompare(a.d))[0];
+    if(!before)GOOD.push('🆕 <b>عميل جديد</b>: '+esc(nameOf(o.c))+' ('+esc(regName((CU[o.c]||{}).reg))+') — أول فاتورة بـ '+fmt(o.amt));
+    else{const gap=dn(o.d)-dn(before.d);if(gap>=90)GOOD.push('🔄 <b>عميل رجع يشتري</b> بعد '+gap+' يوم: '+esc(nameOf(o.c))+' — فاتورة بـ '+fmt(o.amt))}}
+  // سندات جديدة
+  const prevRc=new Set(W.rc||[]);
+  const newRc=ev.filter(e=>e.src==='daftra'&&(e.k==='pay'||e.k==='own'||e.k==='nx')&&e.d>=addD(-7)&&!prevRc.has(e.id||''));
+  for(const e of newRc){
+    if(e.k==='own'||e.k==='nx')ERR.push('🏦 <b>سند قبض مش على حساب عميل</b>: '+fmt(e.amt)+' ريال على «'+esc(e.acc||'جاري المالك')+'»'+(e.rep?' — '+esc(e.rep):'')+' ('+dmy(e.d)+') — اتأكد إنه يتسجل على العميل');
+    else if(e.c){const x=led(e.c);const prevPays=x.L.filter(r=>r.x.k==='pay'&&r.d<e.d);const lastP=prevPays.length?prevPays[prevPays.length-1].d:'';
+      const avg=prevPays.filter(r=>r.d>=addD(-180)).reduce((a,r)=>a+r.cr,0)/6;
+      if((!lastP||dn(e.d)-dn(lastP)>=90)&&+e.amt>=500)GOOD.push('💚 <b>عميل كان متوقف دفع</b>: '+esc(nameOf(e.c))+' سدد '+fmt(e.amt)+(lastP?' (آخر سداد كان '+dmy(lastP)+')':''));
+      else if(avg>0&&+e.amt>=2*avg&&+e.amt>=2000)GOOD.push('💚 <b>سداد كبير</b>: '+esc(nameOf(e.c))+' سدد '+fmt(e.amt)+' (ضعف متوسطه الشهري أو أكتر)')}}
+  // تعديل بأثر رجعي (مقارنة برصيد ثابت التاريخ)
+  if(W.snap&&W.snap.d){const sd=W.snap.d;const b=W.snap.b||{};const all=new Set([...Object.keys(b),...Object.keys(items)]);
+    for(const c of all){const x=led(c);const v=R2(x.L.filter(r=>r.d<=sd).reduce((a,r)=>a+r.dr-r.cr,0));const old=b[c]||0;
+      if(Math.abs(v-old)>1){ERR.push('⚠️ <b>تعديل بتاريخ قديم في دفترة</b>: '+esc(nameOf(c))+' — رصيده يوم '+dmy(sd)+' كان '+fmt(old)+' وبقى '+fmt(v)+' (فرق '+fmt(v-old)+')');b[c]=v}}}
+}
+// تحديث اللقطة الثابتة كل 7 أيام
+if(!W.snap||!W.snap.at||Date.now()-W.snap.at>7*864e5){const sd=addD(-30),b={};Object.keys(items).forEach(c=>{const x=led(c);const v=R2(x.L.filter(r=>r.d<=sd).reduce((a,r)=>a+r.dr-r.cr,0));if(Math.abs(v)>0.5)b[c]=v});W.snap={d:sd,b,at:Date.now()}}
+W.inv=nowInv;W.rc=ev.filter(e=>e.src==='daftra'&&(e.k==='pay'||e.k==='own'||e.k==='nx')&&e.d>=addD(-14)).map(e=>e.id||'').filter(Boolean);
+async function sendLong(txt){if(!TG||!chat)return;const parts=[];let cur2='';for(const ln of txt.split('\n')){if((cur2+ln).length>3800){parts.push(cur2);cur2=''}cur2+=ln+'\n'}if(cur2.trim())parts.push(cur2);for(const p2 of parts)await tg('sendMessage',{chat_id:chat,text:p2,parse_mode:'HTML'})}
+if(ERR.length||GOOD.length){let t='💼 <b>أ. فيصل</b>\n';if(ERR.length)t+='\n🚨 <b>محتاج انتباهك</b>\n'+ERR.map(x=>'• '+x).join('\n')+'\n';if(GOOD.length)t+='\n🟢 <b>أخبار حلوة</b>\n'+GOOD.map(x=>'• '+x).join('\n');await sendLong(t)}
+// ---- التقارير ----
+const HR=+new Date(Date.now()+3*3600e3).toISOString().slice(11,13);
+const salesBy=(a,b)=>{const o={};RG.forEach(r=>o[r]=0);o.x=0;Object.values(INV).forEach(z=>{if(z.d>=a&&z.d<b){const r=(CU[z.c]||{}).reg;if(r in o)o[r]+=z.net;else o.x+=z.net}});return o};
+const collBy=(a,b)=>{const o={};RG.forEach(r=>o[r]=0);o.x=0;ev.forEach(e=>{if(e.src!=='daftra'||!(e.d>=a&&e.d<b))return;if(e.k==='pay'){const r=(CU[e.c]||{}).reg;if(r in o)o[r]+=+e.amt;else o.x+=+e.amt}else if(e.k==='own'){const r=repReg(e.rep);if(r)o[r]+=+e.amt;else o.x+=+e.amt}});return o};
+const sumO=o=>Object.values(o).reduce((a,b)=>a+b,0);
+const arrow=(a,b)=>b<=0?'':a>=b*1.1?' 🟢↑'+Math.round((a/b-1)*100)+'%':a<=b*0.9?' 🔴↓'+Math.round((1-a/b)*100)+'%':' ↔️';
+if(HR>=22&&W.daily!==T&&TG&&chat){const s1=salesBy(T,addD(1)),c1=collBy(T,addD(1));
+  let t='🌙 <b>تقرير النهارده — '+dmy(T)+'</b>\n\n🧾 <b>البيع</b> (بدون ضريبة): <b>'+fmt(sumO(s1))+'</b>\n'+RG.map(r=>'• '+regName(r)+': '+fmt(s1[r])).join('\n')+(s1.x>0.5?'\n• أخرى: '+fmt(s1.x):'')+
+  '\n\n💵 <b>التحصيل</b>: <b>'+fmt(sumO(c1))+'</b>\n'+RG.map(r=>'• '+regName(r)+': '+fmt(c1[r])).join('\n')+(c1.x>0.5?'\n• غير محدد: '+fmt(c1.x):'');
+  await sendLong(t);W.daily=T}
+const dow=new Date((TN)*864e5).getUTCDay();// 6 = السبت
+if(dow===6&&HR>=9&&W.weekly!==T&&TG&&chat){const a=addD(-7),b=addD(0),pa=addD(-14);const sN2=salesBy(a,b),sP2=salesBy(pa,a),cN2=collBy(a,b),cP2=collBy(pa,a);
+  let t='📊 <b>التقرير الأسبوعي</b> ('+dmy(a)+' – '+dmy(addD(-1))+')\n\n🧾 <b>البيع</b>: '+fmt(sumO(sN2))+arrow(sumO(sN2),sumO(sP2))+'\n'+RG.map(r=>'• '+regName(r)+': '+fmt(sN2[r])+arrow(sN2[r],sP2[r])).join('\n')+
+  '\n\n💵 <b>التحصيل</b>: '+fmt(sumO(cN2))+arrow(sumO(cN2),sumO(cP2))+'\n'+RG.map(r=>'• '+regName(r)+': '+fmt(cN2[r])+arrow(cN2[r],cP2[r])).join('\n');
+  // الجنوب قصاد الخطة
+  const TGT={'01':33000,'02':37000,'03':42000,'04':46000};const mo=T.slice(5,7);const m0=T.slice(0,8)+'01';const sm=salesBy(m0,addD(1)).south;
+  const dim=new Date(Date.UTC(+T.slice(0,4),+mo,0)).getUTCDate();const day=+T.slice(8,10);
+  if(TGT[mo])t+='\n\n🎯 <b>خطة الجنوب</b>: الشهر لحد دلوقتي '+fmt(sm)+' من هدف '+fmt(TGT[mo])+' (المفروض حوالي '+fmt(TGT[mo]*day/dim)+' لحد النهارده)'+(sm>=TGT[mo]*day/dim?' ✅':' ⚠️');
+  const naso=LINES.filter(l=>l.d>=m0&&/nasocare/i.test(l.p||'')&&(CU[l.c]||{}).reg==='south'&&!l.r).reduce((s2,l)=>s2+(+l.q||0),0);
+  t+='\n💊 Nasocare في الجنوب الشهر ده: <b>'+fmt(naso)+'</b> علبة (الهدف حوالي 260)';
+  // عدّوا 120 الأسبوع ده + أصناف زادت
+  const crossed=[];Object.keys(items).forEach(c=>{const x=led(c);const o=x.open.find(q=>q.age>x.terms&&q.age<=x.terms+7);if(o)crossed.push([nameOf(c),o.rem])});
+  if(crossed.length)t+='\n\n⏰ <b>عدّوا الـ 120 يوم الأسبوع ده</b>:\n'+crossed.sort((p,q)=>q[1]-p[1]).slice(0,8).map(z=>'• '+esc(z[0])+': '+fmt(z[1])).join('\n');
+  const pq=(x0,x1)=>{const o={};LINES.forEach(l=>{if(l.r||!(l.d>=x0&&l.d<x1))return;const r=(CU[l.c]||{}).reg;if(!r)return;const k=r+'|'+(l.pn||l.p);o[k]=(o[k]||0)+(+l.q||0)});return o};
+  const q1=pq(addD(-28),b),q0=pq(addD(-56),addD(-28));const up=Object.keys(q1).map(k=>[k,q1[k],q0[k]||0]).filter(z=>z[1]>=20&&z[1]>=1.3*z[2]).sort((p,q)=>(q[1]-q[2])-(p[1]-p[2])).slice(0,5);
+  if(up.length)t+='\n\n🟢 <b>أصناف زادت</b> (آخر 4 أسابيع):\n'+up.map(z=>{const [r,n]=z[0].split('|');return '• '+esc(n)+' — '+regName(r)+': '+fmt(z[1])+' علبة'+(z[2]?' (كانت '+fmt(z[2])+')':' (جديد)')}).join('\n');
+  const better=[];Object.keys(items).forEach(c=>{const x=led(c);if(x.od<1000&&x.bal<1000)return;const cN=x.dueN>0?x.payN/x.dueN:null,cP=x.dueP>0?x.payP/x.dueP:null;if(cN!=null&&cP!=null&&cP<0.7&&cN>=0.9)better.push(nameOf(c))});
+  if(better.length)t+='\n\n💚 <b>عملاء الدفع عندهم اتحسّن</b>:\n'+better.slice(0,8).map(n=>'• '+esc(n)).join('\n');
+  await sendLong(t);W.weekly=T}
 cur.forEach(o=>seen.add(o.inv));
 const keep=[...seen].filter(id=>cur.some(o=>o.inv===id));
-const ops=[db.doc('pl/alstate').set({seen:keep,at:Date.now()})];
+const ops=[db.doc('pl/alstate').set({seen:keep,at:Date.now()}),db.doc('pl/watch').set(W)];
 if(TG&&chat)ops.push(db.doc('pl/tg').set({chat,off:OFF,at:Date.now()},{merge:true}));
 if(notesCh)ops.push(db.doc('pl/notes').set({m:NOTES,at:Date.now()}));
 if(mapCh){const lim=Date.now()-120*864e5;Object.keys(MAP).forEach(k=>{if(MAP[k].at<lim)delete MAP[k]});ops.push(db.doc('pl/tgmap').set({m:MAP}))}
 if(out.length)ops.push(db.doc('pl/alerts').set({list:out.concat(prev.filter(p=>!out.some(q=>q.id===p.id))).slice(0,200),at:Date.now()}));
 await Promise.all(ops);
-console.log('alert ok','notes',notesCh?1:0,'first',!st,'new',fresh.length,'alerts',out.length,'tg',TG?(chat?'ready':'no-chat'):'no-token');
+console.log('alert ok','watch',first?'init':ERR.length+'/'+GOOD.length,'notes',notesCh?1:0,'first',!st,'new',fresh.length,'alerts',out.length,'tg',TG?(chat?'ready':'no-chat'):'no-token');
