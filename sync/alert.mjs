@@ -181,12 +181,13 @@ const salesBy=(a,b)=>{const o={};RG.forEach(r=>o[r]=0);o.x=0;Object.values(INV).
 const collBy=(a,b)=>{const o={};RG.forEach(r=>o[r]=0);o.x=0;ev.forEach(e=>{if(e.src!=='daftra'||!(e.d>=a&&e.d<b))return;if(e.k==='pay'){const r=(CU[e.c]||{}).reg;if(r in o)o[r]+=+e.amt;else o.x+=+e.amt}else if(e.k==='own'){const r=repReg(e.rep);if(r)o[r]+=+e.amt;else o.x+=+e.amt}});return o};
 const sumO=o=>Object.values(o).reduce((a,b)=>a+b,0);
 const arrow=(a,b)=>b<=0?'':a>=b*1.1?' 🟢↑'+Math.round((a/b-1)*100)+'%':a<=b*0.9?' 🔴↓'+Math.round((1-a/b)*100)+'%':' ↔️';
-if(HR>=22&&W.daily!==T&&TG&&chat){const s1=salesBy(T,addD(1)),c1=collBy(T,addD(1));
+const RT=!!process.env.REPORT_TEST;
+if(((HR>=22&&W.daily!==T)||RT)&&TG&&chat){const s1=salesBy(T,addD(1)),c1=collBy(T,addD(1));
   let t='🌙 <b>تقرير النهارده — '+dmy(T)+'</b>\n\n🧾 <b>البيع</b> (بدون ضريبة): <b>'+fmt(sumO(s1))+'</b>\n'+RG.map(r=>'• '+regName(r)+': '+fmt(s1[r])).join('\n')+(s1.x>0.5?'\n• أخرى: '+fmt(s1.x):'')+
   '\n\n💵 <b>التحصيل</b>: <b>'+fmt(sumO(c1))+'</b>\n'+RG.map(r=>'• '+regName(r)+': '+fmt(c1[r])).join('\n')+(c1.x>0.5?'\n• غير محدد: '+fmt(c1.x):'');
-  await sendLong(t);W.daily=T}
+  await sendLong((RT?'🧪 <b>تجربة</b>\n':'')+t);if(!RT)W.daily=T}
 const dow=new Date((TN)*864e5).getUTCDay();// 6 = السبت
-if(dow===6&&HR>=9&&W.weekly!==T&&TG&&chat){const a=addD(-7),b=addD(0),pa=addD(-14);const sN2=salesBy(a,b),sP2=salesBy(pa,a),cN2=collBy(a,b),cP2=collBy(pa,a);
+if(((dow===6&&HR>=9&&W.weekly!==T)||RT)&&TG&&chat){const a=addD(-7),b=addD(0),pa=addD(-14);const sN2=salesBy(a,b),sP2=salesBy(pa,a),cN2=collBy(a,b),cP2=collBy(pa,a);
   let t='📊 <b>التقرير الأسبوعي</b> ('+dmy(a)+' – '+dmy(addD(-1))+')\n\n🧾 <b>البيع</b>: '+fmt(sumO(sN2))+arrow(sumO(sN2),sumO(sP2))+'\n'+RG.map(r=>'• '+regName(r)+': '+fmt(sN2[r])+arrow(sN2[r],sP2[r])).join('\n')+
   '\n\n💵 <b>التحصيل</b>: '+fmt(sumO(cN2))+arrow(sumO(cN2),sumO(cP2))+'\n'+RG.map(r=>'• '+regName(r)+': '+fmt(cN2[r])+arrow(cN2[r],cP2[r])).join('\n');
   // الجنوب قصاد الخطة
@@ -203,7 +204,7 @@ if(dow===6&&HR>=9&&W.weekly!==T&&TG&&chat){const a=addD(-7),b=addD(0),pa=addD(-1
   if(up.length)t+='\n\n🟢 <b>أصناف زادت</b> (آخر 4 أسابيع):\n'+up.map(z=>{const [r,n]=z[0].split('|');return '• '+esc(n)+' — '+regName(r)+': '+fmt(z[1])+' علبة'+(z[2]?' (كانت '+fmt(z[2])+')':' (جديد)')}).join('\n');
   const better=[];Object.keys(items).forEach(c=>{const x=led(c);if(x.od<1000&&x.bal<1000)return;const cN=x.dueN>0?x.payN/x.dueN:null,cP=x.dueP>0?x.payP/x.dueP:null;if(cN!=null&&cP!=null&&cP<0.7&&cN>=0.9)better.push(nameOf(c))});
   if(better.length)t+='\n\n💚 <b>عملاء الدفع عندهم اتحسّن</b>:\n'+better.slice(0,8).map(n=>'• '+esc(n)).join('\n');
-  await sendLong(t);W.weekly=T}
+  await sendLong((RT?'🧪 <b>تجربة</b>\n':'')+t);if(!RT)W.weekly=T}
 cur.forEach(o=>seen.add(o.inv));
 const keep=[...seen].filter(id=>cur.some(o=>o.inv===id));
 const ops=[db.doc('pl/alstate').set({seen:keep,at:Date.now()}),db.doc('pl/watch').set(W)];
