@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1798086450';
+const APP_VER='1798133504';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -299,7 +299,8 @@ const ui={creg:'',as:null,rep:null,crep:null,csec:null,clv:-1,ccol:'',cq:'',fcm:
   per:{p:'m',m:null,f:'',t:''},sreg:'',adm:'prod',more:{}};
 let DB=null,USER=null,DL=null,qq=Promise.resolve();
 const enqueue=fn=>{qq=qq.then(fn).catch(()=>toast('تعذر الحفظ — تأكد من صلاحية التعديل'));return qq};
-const put=(path,data)=>{if(!DB)return 0;if(!S.loaded&&/^app\/(settings|customers|products|doctors|templates|complexes|regions)$/.test(path)){console.warn('save before full load skipped:',path);return 0}return enqueue(()=>DB.doc(path).set(data))};
+var _led=null;
+const put=(path,data)=>{_led=null;if(!DB)return 0;if(!S.loaded&&/^app\/(settings|customers|products|doctors|templates|complexes|regions)$/.test(path)){console.warn('save before full load skipped:',path);return 0}return enqueue(()=>DB.doc(path).set(data))};
 const saveDoctors=()=>put('app/doctors',{list:S.doctors});
 const saveTpl=()=>put('app/templates',{list:S.templates});
 const saveSettings=()=>put('app/settings',S.settings);
@@ -3187,7 +3188,8 @@ function acctSum(x){let drawn=0,open=0,ret=0,disc=0,paid=0,first='',lastInv=null
   return{first,drawn:R2(drawn),open:R2(open),ret:R2(ret),disc:R2(disc),paid:R2(paid),bal:x.bal,od:[4,5,6,7,8,9,10,11,12].map(n=>({n,v:cum(n)})),lastInv,lastPay,md,mp,mon:x.bal>0.5&&mp>0?Math.ceil(x.bal/mp):null}}
 const odLbl=n=>n===12?'أكثر من سنة':'أكثر من '+MO_AR(n);
 const dmy=d=>d?d.split('-').reverse().join('/'):'—';
-function ledger(){
+function ledger(){const T=today();if(_led&&_led.e===S.ev&&_led.l===S.lines&&_led.c===S.customers&&_led.s===S.settings&&_led.T===T&&Date.now()-_led.t<5000)return _led.v;const v=ledger0();_led={e:S.ev,l:S.lines,c:S.customers,s:S.settings,T,t:Date.now(),v};return v}
+function ledger0(){
   const items={};const add=(c,x)=>{(items[c]=items[c]||[]).push(x)};
   const ev=Object.values(S.ev||{}).filter(e=>!e.del);
   const ovr={};ev.filter(e=>e.k==='ovr').forEach(e=>{if(!ovr[e.inv]||e.at>ovr[e.inv].at)ovr[e.inv]=e});
@@ -3266,7 +3268,8 @@ function noteCust(c){
     h('div',{class:'btns'},h('button',{class:'btn pri',onclick:()=>{if(!t.value.trim())return;saveEv({id:uid(),k:'note',c,d:today(),t:t.value.trim()});close();refreshStmt();render()}},'حفظ'))));
 }
 function openStmt(c){
-  const body=h('div');let close;
+  if(openStmt._t&&Date.now()-openStmt._t<700)return;openStmt._t=Date.now();
+  const body=h('div',{},h('div',{class:'mute',style:'padding:24px;text-align:center'},'⏳ جاري فتح كشف الحساب...'));let close;
   const draw=()=>{
     body.textContent='';const x=ledger()[c]||{c,name:custName2(c),L:[],open:[],bal:0,odAmt:0,maxOd:0,lvl:0,terms:termsOf(c),commit:null,avgDays:null,bk:LVL.map(()=>0)};
     const ed=canColl(c);
@@ -3304,8 +3307,10 @@ function openStmt(c){
         if(ed)tr.addEventListener('click',()=>{if(k==='inv'){if(isAdmin())invEdit(r)}else if(r.x.src==='daftra')toast('سند قبض من دفترة — يُعدَّل من دفترة');else if(isAdmin()||k==='pay'||k==='disc')payForm(c,r.x)});return tr})))));
     if(DL)body.append(h('div',{class:'btns'},h('button',{class:'btn',onclick:()=>exportStmt(x)},'⬇️ كشف الحساب Excel'),h('button',{class:'btn',onclick:()=>exportPdf('كشف حساب '+x.name,()=>stmtPrint(x))},'⬇️ PDF')));
   };
-  stmtRefresh=draw;draw();
+  const safeDraw=()=>{try{draw()}catch(e){console.error(e);body.textContent='';body.append(h('div',{class:'sample'},'⚠️ حصل خطأ في فتح كشف الحساب: '+(e&&e.message||e)))}};
+  stmtRefresh=safeDraw;
   close=page('كشف حساب',custName2(c),body);
+  setTimeout(safeDraw,30);
   const _c=close;close=()=>{stmtRefresh=null;_c()};
 }
 function stmtPrint(x){return h('div',{},h('div',{class:'kpis'},[['الرصيد',fmt2(x.bal)],['المتأخر',fmt2(x.odAmt)],['أقدم تأخير',x.maxOd>0?x.maxOd+' يوم':'—'],['الحالة',stTxt(x)]].map(([l,v])=>h('div',{class:'kpi'},h('div',{class:'v'},v),h('div',{class:'l'},l)))),
