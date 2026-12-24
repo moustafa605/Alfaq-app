@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1798133504';
+const APP_VER='1798135070';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -1949,13 +1949,29 @@ function dfCard(el){const M=S.dftr;const box=h('div',{class:'card',style:'border
     n.chk&&n.chk.payNoClient?h('div',{class:'note'},'ℹ️ '+n.chk.payNoClient+' سند قبض في دفترة غير مسجل على حساب عميل (إيرادات أخرى أو حساب غير صحيح) — غير محتسب في أرصدة العملاء.'):'',
     h('div',{class:'note',style:'color:'+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?'#2e7d32':'var(--warn)')},S.settings.dfCmpAt?'🧮 آخر مطابقة مع تقارير المناديب: '+S.settings.dfCmpAt.split('-').reverse().join('/')+((S.settings.dfCmpAt||'')>=shiftM(today().slice(0,7),-1)+today().slice(7)?' ✓':' — يُفضّل تعيدها (مرة كل شهر)'):'🧮 لم تتم المطابقة مع تقارير المناديب بعد'),
     n.jtypes?h('details',{},h('summary',{class:'mute',style:'font-size:12px'},'قيود دفترة على حسابات العملاء'),h('div',{class:'mute',style:'font-size:12px',dir:'ltr'},Object.entries(n.jtypes).map(([k,v])=>k+': '+v).join(' • ')+(n.jall?' | كل القيود: '+Object.entries(n.jall).map(([k,v])=>k+': '+v).join(' • '):'')+(n.jempty?' | بدون سطور: '+n.jempty:'')+(n.jaLook?' | حسابات: '+n.jaLook+' • bal '+(n.bal||0):'')+(n.cliOpen?' | cli: '+JSON.stringify(n.cliOpen):'')+(n.jaOpen?' | ja: '+JSON.stringify(n.jaOpen):''))):'');
-  obImport(box);
+  obLiveBox(box);
+  if(!S.settings.obOff)obImport(box);
   if(S.settings.dfLive)box.append(h('div',{class:'note',style:'color:#2e7d32'},'✅ الفواتير والمرتجعات والتحصيل وأرصدة العملاء تنزل من دفترة تلقائيًا كل ساعة.'+(n.live?'':' (في انتظار أول مزامنة بعد إعادة البناء)')));
   else box.append(h('div',{class:'sample'},h('b',{},'♻️ إعادة بناء البيانات من دفترة'),h('div',{},'يمسح الفواتير والأرصدة والتحصيل القديم وينزلها كلها من دفترة بدلًا منها، وكشف حساب كل عميل يطابق رصيده في دفترة. الأطباء والعمولات والمناطق والفروع وبيانات الاستكمال تبقى كما هي. يتم تنزيل نسخة احتياطية على جهازك أولًا.'),
     twoStep('♻️ ابدأ إعادة البناء',()=>dfRebuild(),'pri')));
   box.append(h('div',{class:'grid2',style:'margin-top:8px'},
     h('button',{class:'btn',onclick:()=>dfPayPage()},'💰 التحصيل'),canCoStock()?h('button',{class:'btn',onclick:()=>dfStockPage()},'📦 المخزون'):'',
     h('button',{class:'btn pri',onclick:()=>dfCompare()},'🧮 مقارنة بتقرير دفترة')))}
+/* كشف الحساب من دفترة بس: نشيل أرصدة ملف 10 ديسمبر ونعتمد على الأرصدة الافتتاحية اللي بتنزل من دفترة أول بأول */
+function obLiveBox(box){const on=!!S.settings.obOff;
+  const L={};Object.values(S.ev||{}).forEach(e=>{if(e.del||e.src!=='ob')return;L[e.c]=R2((L[e.c]||0)+(+e.amt||0))});
+  const rows=Object.entries(L).filter(([c,v])=>Math.abs(v)>0.004).map(([c,v])=>({c,v,n:custName2(c)})).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));
+  const tot=R2(rows.reduce((a,x)=>a+x.v,0));
+  const wrap=h('div',{style:'margin:10px 0;padding:12px;border-radius:12px;background:'+(on?'#e8f5e9':'#fff3e0')+';border:2px solid '+(on?'#2e7d32':'#e08a00')});box.append(wrap);
+  if(on){wrap.append(h('b',{style:'color:#1b5e20;font-size:16px'},'✅ كشف الحساب بقى من دفترة بس'),
+    h('div',{class:'note'},'أرصدة ملف 10 ديسمبر متشالة. الأرصدة الافتتاحية والفواتير والتحصيل وأي تعديل بيتعمل في دفترة بيتحدث هنا تلقائيًا كل 10 دقايق.'),
+    twoStep('↩️ رجّع أرصدة ملف 10 ديسمبر',()=>{S.settings.obOff=false;saveSettings();render();toast('رجعت أرصدة ملف 10 ديسمبر')}));return}
+  wrap.append(h('b',{style:'color:#8a4b00;font-size:16px'},'🔗 خلّي كشف الحساب من دفترة بس'),
+    h('div',{class:'note'},'دلوقتي فيه '+rows.length+' عميل لسه شايلين رصيد قديم من ملف 10 ديسمبر (إجمالي '+fmt2(tot)+' ر.س). لو دفترة اتعدّل فيها الرصيد الافتتاحي، التطبيق مش بيشوف التعديل لأنه ماسك الرقم القديم. بعد التفعيل، الأرصدة دي هتتشال، والأرصدة الافتتاحية هتنزل من دفترة نفسها زي باقي العملاء. راجع القائمة الأول: الرقم ده هيتخصم من رصيد كل عميل في التطبيق.'),
+    rows.length?h('details',{},h('summary',{style:'cursor:pointer;font-weight:700'},'📋 العملاء اللي هيتغير رصيدهم ('+rows.length+')'),
+      h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['العميل','رصيد ملف 10 ديسمبر'].map(t=>h('th',{},t)))),
+        h('tbody',{},rows.map(x=>h('tr',{style:'cursor:pointer',onclick:()=>openStmt(x.c)},h('td',{},x.n),h('td',{class:'n'},fmt2(x.v)))))))):'',
+    twoStep('🔗 فعّل: كشف الحساب من دفترة بس',()=>{S.settings.obOff=true;saveSettings();render();toast('تم ✓ كشف الحساب بقى من دفترة بس')},'pri'))}
 /* مقارنة بتقرير دفترة (مفصل إيرادات حسب مندوب المبيعات) */
 const invKey=s=>{s=String(s==null?'':s).trim();const n=(s.match(/\d+/)||[''])[0].replace(/^0+/,'');return(/إشعار دائن/.test(s)?'C':/مرتجع/.test(s)?'R':'I')+n};
 function appInvs(){const g={};S.lines.forEach(l=>{const k=invKey(l.inv);const o=g[k]=g[k]||{k,inv:l.inv,d:l.d,c:l.c,cn:l.cn,t:0,reg:lineRegion(l)||'',sp:l.sp||''};o.t+=l.n+(l.tx||0)});Object.values(g).forEach(o=>o.t=R2(o.t));return g}
@@ -3191,7 +3207,7 @@ const dmy=d=>d?d.split('-').reverse().join('/'):'—';
 function ledger(){const T=today();if(_led&&_led.e===S.ev&&_led.l===S.lines&&_led.c===S.customers&&_led.s===S.settings&&_led.T===T&&Date.now()-_led.t<5000)return _led.v;const v=ledger0();_led={e:S.ev,l:S.lines,c:S.customers,s:S.settings,T,t:Date.now(),v};return v}
 function ledger0(){
   const items={};const add=(c,x)=>{(items[c]=items[c]||[]).push(x)};
-  const ev=Object.values(S.ev||{}).filter(e=>!e.del);
+  const obOff=!!(S.settings||{}).obOff;const ev=Object.values(S.ev||{}).filter(e=>!e.del&&!(obOff&&e.src==='ob'));
   const ovr={};ev.filter(e=>e.k==='ovr').forEach(e=>{if(!ovr[e.inv]||e.at>ovr[e.inv].at)ovr[e.inv]=e});
   const inv={};S.lines.forEach(l=>{if(isSample(l))return;const o=inv[l.inv]=inv[l.inv]||{k:'inv',id:'inv:'+l.inv,inv:l.inv,c:l.c,d:l.d,amt:0,ret:l.r};o.amt+=l.n+l.tx});
   const LSof=c=>(S.customers[c]||{}).ls||S.settings.ledgerStart||'';
