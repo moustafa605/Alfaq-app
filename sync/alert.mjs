@@ -87,8 +87,8 @@ async function send(x,o,k,test){if(!TG||!chat)return false;const a=await tg('sen
   await tg('sendDocument',fd,true);return !!a.ok}
 const rec=(x,o,k,sent,test)=>({id:o.inv+'_'+o.c,at:Date.now(),c:o.c,n:nameOf(o.c),reg:(CU[o.c]||{}).reg||'',inv:o.inv,d:o.d,amt:R2(o.amt),cat:k.k,ct:k.t,od:x.od,oldest:x.oldest,lastPay:x.lastPay,bal:x.bal,sent:!!sent,test:!!test});
 const prev=(alS.exists&&alS.data().list)||[];const out=[];
-if(!st||newChat){// أول تشغيل أو أول ما تيليجرام يتربط: رسالة ترحيب + تنبيه تجريبي بنفس الشكل
-  if(TG&&chat){await tg('sendMessage',{chat_id:chat,text:'✅ <b>أ. فيصل الحربي متصل</b>\nمن دلوقتي هبلّغك هنا أول ما تتطبع فاتورة لعميل متأخر جدًا، ومعاها كشف حسابه.',parse_mode:'HTML'})}
+if(!st||newChat||process.env.ALERT_TEST){// أول تشغيل أو أول ما تيليجرام يتربط: رسالة ترحيب + تنبيه تجريبي بنفس الشكل
+  if(TG&&chat&&!process.env.ALERT_TEST){await tg('sendMessage',{chat_id:chat,text:'✅ <b>أ. فيصل الحربي متصل</b>\nمن دلوقتي هبلّغك هنا أول ما تتطبع فاتورة لعميل متأخر جدًا، ومعاها كشف حسابه.',parse_mode:'HTML'})}
   const cand=cur.map(o=>({o,x:led(o.c)})).map(v=>Object.assign(v,{k:cat(v.x,v.o.amt)})).filter(v=>v.k).sort((a,b)=>b.o.d.localeCompare(a.o.d))[0];
   if(cand){const ok=await send(cand.x,cand.o,cand.k,true);out.push(rec(cand.x,cand.o,cand.k,ok,true))}
 }

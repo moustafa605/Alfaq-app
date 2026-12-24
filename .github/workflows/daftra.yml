@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: sync | quick | probe
+        description: sync | quick | probe | alerttest
         default: sync
       from:
         description: from date YYYY-MM-DD (optional, default all history)
@@ -29,7 +29,7 @@ jobs:
           DAFTRA_API_KEY: ${{ secrets.DAFTRA_API_KEY || secrets.DAFTARA_API_KEY }}
         run: node sync/probe.mjs
       - name: sync
-        if: ${{ github.event.inputs.mode != 'probe' }}
+        if: ${{ github.event.inputs.mode != 'probe' && github.event.inputs.mode != 'alerttest' }}
         env:
           DAFTRA_SUBDOMAIN: ${{ secrets.DAFTRA_SUBDOMAIN }}
           DAFTRA_API_KEY: ${{ secrets.DAFTRA_API_KEY || secrets.DAFTARA_API_KEY }}
@@ -44,4 +44,7 @@ jobs:
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-        run: node sync/alert.mjs
+          ALERT_TEST: ${{ github.event.inputs.mode == 'alerttest' && '1' || '' }}
+        run: |
+          [ -d sync/node_modules/firebase-admin ] || (cd sync && npm i firebase-admin@12 --silent >/dev/null 2>&1)
+          node sync/alert.mjs
