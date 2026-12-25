@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1798162545';
+const APP_VER='1798163416';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -3203,7 +3203,7 @@ function acctSum(x){let drawn=0,open=0,ret=0,disc=0,paid=0,first='',lastInv=null
   return{first,drawn:R2(drawn),open:R2(open),ret:R2(ret),disc:R2(disc),paid:R2(paid),bal:x.bal,od:[4,5,6,7,8,9,10,11,12].map(n=>({n,v:cum(n)})),lastInv,lastPay,md,mp,mon:x.bal>0.5&&mp>0?Math.ceil(x.bal/mp):null}}
 const odLbl=n=>n===12?'أكثر من سنة':'أكثر من '+MO_AR(n);
 const dmy=d=>d?d.split('-').reverse().join('/'):'—';
-function ledger(){const T=today();if(_led&&_led.e===S.ev&&_led.l===S.lines&&_led.c===S.customers&&_led.s===S.settings&&_led.T===T&&Date.now()-_led.t<5000)return _led.v;const v=ledger0();_led={e:S.ev,l:S.lines,c:S.customers,s:S.settings,T,t:Date.now(),v};return v}
+function ledger(){const T=today();if(_led&&_led.e===S.ev&&_led.l===S.lines&&_led.c===S.customers&&_led.s===S.settings&&_led.T===T&&Date.now()-_led.t<5000)return Object.assign({},_led.v);const v=ledger0();_led={e:S.ev,l:S.lines,c:S.customers,s:S.settings,T,t:Date.now(),v};return Object.assign({},v)}
 function ledger0(){
   const items={};const add=(c,x)=>{(items[c]=items[c]||[]).push(x)};
   const obOff=(S.settings||{}).obOff!==false;const ev=Object.values(S.ev||{}).filter(e=>!e.del&&!(obOff&&e.src==='ob'));
@@ -3370,8 +3370,8 @@ function viewColl(el){
   else if(cr.length>1){if(ui.creg&&!cr.includes(ui.creg))ui.creg='';
     const mo=today().slice(0,7),MC=myCusts(),LG=ledger();const pay={'':0},bal={'':0};cr.forEach(id=>{pay[id]=0;bal[id]=0});
     const own={'':0};cr.forEach(id=>own[id]=0);
-    Object.values(S.ev||{}).forEach(e=>{if(e.del||!inP(e.d))return;if(e.k==='own'){const r=plGuessReg(e.rep||'')||'';pay['']+=+e.amt||0;own['']+=+e.amt||0;if(r&&r in pay){pay[r]+=+e.amt||0;own[r]+=+e.amt||0}return}if(e.k!=='pay')return;const r=custReg(e.c);pay['']+=+e.amt||0;if(r in pay)pay[r]+=+e.amt||0});
-    MC.forEach(c=>{const r=custReg(c),b=(LG[c]||{}).bal||0;bal['']+=b;if(r in bal)bal[r]+=b});
+    Object.values(S.ev||{}).forEach(e=>{if(e.del||!inP(e.d))return;if(e.k==='own'){const r=plGuessReg(e.rep||'')||'';pay['']+=+e.amt||0;own['']+=+e.amt||0;if(r&&r in pay){pay[r]+=+e.amt||0;own[r]+=+e.amt||0}return}if(e.k!=='pay')return;const r=custReg(e.c);pay['']+=+e.amt||0;if(r&&r in pay)pay[r]+=+e.amt||0});
+    MC.forEach(c=>{const r=custReg(c),b=(LG[c]||{}).bal||0;bal['']+=b;if(r&&r in bal)bal[r]+=b});
     const tb=(k,label)=>h('button',{class:(ui.creg||'')===k?'on':'',onclick:()=>{ui.creg=k;window.scrollTo(0,0);render()}},label,h('small',{style:'font-weight:700'},'💵 محصَّل '+PL+': '+fmt(pay[k])),own[k]?h('small',{style:'font-size:11px;opacity:.85'},'منها '+fmt(own[k])+' مش على عميل'):'',h('small',{},'المديونية: '+fmt(bal[k])));
     el.append(h('div',{class:'regtabs wrap'},tb('','📊 الكل'),cr.map(id=>tb(id,'📍 '+regName(id)))))
     if(isAdmin()&&ui.csec==='ov'){el.append(collRecon(PR,PL));el.append(agingCmpCard())}}
