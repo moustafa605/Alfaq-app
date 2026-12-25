@@ -19,7 +19,7 @@ const REGS=(regS.exists&&regS.data().list)||[{id:'taif',name:'الطائف',rep:
 const COLL=(colS.exists&&colS.data())||{};const TERMS0=COLL.termsV2?(+COLL.terms||120):120;
 const LINES=[];lSnap.docs.forEach(d=>(d.data().list||[]).forEach(l=>LINES.push(l)));
 const E={};eSnap.docs.forEach(d=>{const m=d.data().m||{};for(const id in m){const e=m[id];if(!E[id]||(e.at||0)>(E[id].at||0))E[id]=e}});
-{const DO=new Set();Object.values(E).forEach(e=>{if(e.dfob&&!e.del)DO.add(e.c)});const obOff=!!SET.obOff;Object.keys(E).forEach(id=>{const e=E[id];if(e.src==='ob'&&(obOff||DO.has(e.c)))delete E[id]})}
+{const DO=new Set();Object.values(E).forEach(e=>{if(e.dfob&&!e.del)DO.add(e.c)});const obOff=SET.obOff!==false;Object.keys(E).forEach(id=>{const e=E[id];if(e.src==='ob'&&(obOff||DO.has(e.c)))delete E[id]})}
 
 // ===== كشف الحساب (نفس منطق التطبيق: FIFO) =====
 const ev=Object.values(E).filter(e=>!e.del);
