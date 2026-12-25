@@ -239,7 +239,7 @@ html,body,button,a,.chip,.btn,input,select,textarea,label,.custrow,.card,.kpi,td
 <div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const APP_VER='1798163416';
+const APP_VER='1798163554';
 "use strict";
 /* ================= ثوابت ================= */
 const SPECS=["جلدية","نساء وتوليد","أنف وأذن وحنجرة","أطفال","أسنان","عظام وعلاج طبيعي","باطنة","ممارس عام"];
@@ -994,7 +994,7 @@ function mtForm(c,after,mode){const m=mtInfo(c);const A=!mode,MD=k=>A||mode===k;
     MD('mx')?mxBox(c,()=>{close();render();if(after)after()}):'',
     ''))}
 function collMt(el,LG){
-  const cs=myCusts().filter(c=>!ui.creg||custReg(c)===ui.creg).filter(c=>(LG[c]&&Math.abs(LG[c].bal)>0.5)||(S.customers[c]||{}).mt);
+  const cs=myCusts().filter(c=>regOk(c)).filter(c=>(LG[c]&&Math.abs(LG[c].bal)>0.5)||(S.customers[c]||{}).mt);
   const I=cs.map(c=>({c,m:mtInfo(c)})).filter(x=>x.m.st!=='na').sort((a,b)=>a.m.left-b.m.left);
   const n=k=>I.filter(x=>x.m.st===k).length;const F=ui.mtf||'all';
   el.append(h('div',{class:'note'},'المطابقة تبقى سارية 4 أشهر من تاريخ تسجيلها. العميل بدون مطابقة سارية يظهر بالأحمر إلا إذا سُجّل له استثناء (كاش، مشكلة، إجراء قانوني...). يصل تنبيه قبل انتهاء المطابقة بأسبوع، وبعدها تنبيه أسبوعي لمندوب التحصيل ومديره والإدارة.'));
@@ -3177,6 +3177,7 @@ const inScope=c=>isCol()?isMine(c):isRep()?!!(S.me.regs&&S.me.regs.has(custReg(c
 const canNote=()=>isAdmin()||(isRep()&&!isCol());
 const collOf=c=>{const L=collCfg().list;return L.find(x=>(x.custs||[]).includes(c))||L.find(x=>(x.regs||[]).includes(custReg(c)))};
 const isMine=c=>S.me.custs&&(S.me.custs.has(c)||(S.me.cregs&&S.me.cregs.has(custReg(c))));
+const regOk=c=>!ui.creg||(ui.creg==='_none'?!custReg(c):custReg(c)===ui.creg);
 const myCusts=()=>{const cs=Object.keys(S.customers).filter(c=>!/عينات/.test(custName2(c)));return cs.filter(inScope)};
 const canColl=c=>isAdmin()||(isCol()&&isMine(c));
 function mergeEv(){const E={};Object.values(S.evDocs).forEach(m=>{for(const id in m){const e=m[id];if(!E[id]||(e.at||0)>(E[id].at||0))E[id]=e}});
@@ -3367,13 +3368,14 @@ function viewColl(el){
       el.append(h('div',{class:'card',style:'border:2px solid var(--pri)'},h('b',{},'📊 إجمالي كل مناطقك'),h('div',{class:'grid2',style:'margin-top:6px'},
         h('div',{},h('div',{class:'mute'},'💵 المحصَّل '+PL),h('b',{style:'font-size:20px;color:#2e7d32'},fmt(tp))),h('div',{},h('div',{class:'mute'},'إجمالي المديونية'),h('b',{style:'font-size:20px'},fmt(tb))))));
       el.append(h('div',{class:'regtabs'},cr.map(id=>h('button',{class:ui.creg===id?'on':'',onclick:()=>{ui.creg=id;window.scrollTo(0,0);render()}},'📍 '+regName(id),h('small',{},MC.filter(c=>custReg(c)===id).length+' عميل'),h('small',{style:'font-weight:700'+(ui.creg===id?'':';color:#2e7d32')},'💵 محصَّل '+PL+': '+fmt(pay[id]))))))}}
-  else if(cr.length>1){if(ui.creg&&!cr.includes(ui.creg))ui.creg='';
+  else if(cr.length>1){if(ui.creg&&!cr.includes(ui.creg)&&!(ui.creg==='_none'&&isAdmin()))ui.creg='';
     const mo=today().slice(0,7),MC=myCusts(),LG=ledger();const pay={'':0},bal={'':0};cr.forEach(id=>{pay[id]=0;bal[id]=0});
     const own={'':0};cr.forEach(id=>own[id]=0);
     Object.values(S.ev||{}).forEach(e=>{if(e.del||!inP(e.d))return;if(e.k==='own'){const r=plGuessReg(e.rep||'')||'';pay['']+=+e.amt||0;own['']+=+e.amt||0;if(r&&r in pay){pay[r]+=+e.amt||0;own[r]+=+e.amt||0}return}if(e.k!=='pay')return;const r=custReg(e.c);pay['']+=+e.amt||0;if(r&&r in pay)pay[r]+=+e.amt||0});
     MC.forEach(c=>{const r=custReg(c),b=(LG[c]||{}).bal||0;bal['']+=b;if(r&&r in bal)bal[r]+=b});
     const tb=(k,label)=>h('button',{class:(ui.creg||'')===k?'on':'',onclick:()=>{ui.creg=k;window.scrollTo(0,0);render()}},label,h('small',{style:'font-weight:700'},'💵 محصَّل '+PL+': '+fmt(pay[k])),own[k]?h('small',{style:'font-size:11px;opacity:.85'},'منها '+fmt(own[k])+' مش على عميل'):'',h('small',{},'المديونية: '+fmt(bal[k])));
-    el.append(h('div',{class:'regtabs wrap'},tb('','📊 الكل'),cr.map(id=>tb(id,'📍 '+regName(id)))))
+    let nb=0,nn=0;if(isAdmin())MC.forEach(c=>{if(!custReg(c)){const b=(LG[c]||{}).bal||0;if(Math.abs(b)>0.5){nb+=b;nn++}}});
+    el.append(h('div',{class:'regtabs wrap'},tb('','📊 الكل'),cr.map(id=>tb(id,'📍 '+regName(id))),nn?h('button',{class:ui.creg==='_none'?'on':'',style:'border:2px solid #e08a00',onclick:()=>{ui.creg='_none';window.scrollTo(0,0);render()}},'⚠️ بدون منطقة',h('small',{},nn+' عميل'),h('small',{style:'font-weight:700'},'المديونية: '+fmt(nb))):''))
     if(isAdmin()&&ui.csec==='ov'){el.append(collRecon(PR,PL));el.append(agingCmpCard())}}
   else if(isCol())ui.creg='';
   window._debtSlot=null;if(ui.csec==='ov'){window._debtSlot=h('div');el.append(window._debtSlot)}
@@ -3386,7 +3388,8 @@ function viewColl(el){
   if((isCol()||canNote())&&typeof Notification!=='undefined'&&Notification.permission==='default')el.append(notifCard());
   const LG=ledger();
   Object.keys(LG).forEach(c=>{if(!inScope(c))delete LG[c]});
-  if(ui.creg)Object.keys(LG).forEach(c=>{if(custReg(c)!==ui.creg)delete LG[c]});
+  if(ui.creg==='_none')Object.keys(LG).forEach(c=>{if(custReg(c))delete LG[c]});
+  else if(ui.creg)Object.keys(LG).forEach(c=>{if(custReg(c)!==ui.creg)delete LG[c]});
   ({ov:collOverview,st:collStats,cust:collCusts,fc:collFc,mt:collMt,stk:secStock,al:collAlerts,set:collSettings})[ui.csec](el,LG);
 }
 /* مطابقة المديونية مع تقرير "أعمار الديون" من دفترة: العميل بالعميل (الملف بيتقري على الموبايل بس ومش بيترفع) */
@@ -3421,7 +3424,7 @@ function collCusts(el,LG){
   if(isCol())el.append(h('button',{class:'btn pri',style:'width:100%',onclick:addMyCust},'+ إضافة عميل لقائمتي'));
   if(!cs.length){el.append(h('div',{class:'empty'},isCol()?'لا يوجد عملاء في قائمتك بعد.':'لا يوجد عملاء بعد — قم باستيراد ملف المبيعات.'));return}
   const flt=ui.clv==null||ui.clv<0?-1:ui.clv;
-  const xs=cs.filter(c=>!ui.creg||custReg(c)===ui.creg).map(c=>LG[c]||{c,name:custName2(c),bal:0,odAmt:0,maxOd:0,lvl:0,commit:null,col:collOf(c)});
+  const xs=cs.filter(c=>regOk(c)).map(c=>LG[c]||{c,name:custName2(c),bal:0,odAmt:0,maxOd:0,lvl:0,commit:null,col:collOf(c)});
   el.append(h('div',{class:'seg scroll'},h('button',{class:'chip'+(flt<0?' on':''),onclick:()=>{ui.clv=-1;render()}},'الكل ('+xs.length+')'),
     LVL.map((L,i)=>{const n=xs.filter(x=>x.lvl===i).length;return n?h('button',{class:'chip'+(flt===i?' on':''),style:flt===i?'':'border-color:'+lvC(i),onclick:()=>{ui.clv=i;render()}},L.t+' ('+n+')'):null}),
     Object.entries(CST).map(([k,o])=>{const n=xs.filter(x=>(custSt(x.c)||{}).k===k).length;return n?h('button',{class:'chip'+(flt==='s:'+k?' on':''),style:flt==='s:'+k?'':'border-color:'+o.bg,onclick:()=>{ui.clv='s:'+k;render()}},o.t+' ('+n+')'):null})));
@@ -3580,7 +3583,7 @@ function collFc(el,LG){
   const mo=ui.fcm||today().slice(0,7);
   el.append(h('div',{class:'mnav'},h('button',{onclick:()=>{ui.fcm=shiftM(mo,1);render()}},'التالي ›'),h('b',{},'Forecast '+(ui.creg?regName(ui.creg)+' — ':'')+mlabel(mo)),h('button',{onclick:()=>{ui.fcm=shiftM(mo,-1);render()}},'‹ السابق')));
   const F=(S.fc||{})[mo]||{};const f0=mo+'-01',f1=mEnd(mo);
-  const cs=(isCol()?myCusts():myCusts().filter(c=>(LG[c]&&LG[c].bal>0.5)||(S.fc[mo]||{})[c])).filter(c=>!ui.creg||custReg(c)===ui.creg);
+  const cs=(isCol()?myCusts():myCusts().filter(c=>(LG[c]&&LG[c].bal>0.5)||(S.fc[mo]||{})[c])).filter(c=>regOk(c));
   const fcT=cs.reduce((s,c)=>s+(+(F[c]||{}).amt||0),0),act=cs.reduce((s,c)=>s+paidIn(c,f0,f1),0);
   el.append(h('div',{class:'kpis'},h('div',{class:'kpi'},h('div',{class:'v'},fmt(fcT)),h('div',{class:'l'},'المتوقع تحصيله')),h('div',{class:'kpi'},h('div',{class:'v pos'},fmt(act)),h('div',{class:'l'},'المحصَّل فعليًا ('+pct(act,fcT)+')'))));
   if(canNote()){const cols=collCfg().list;
@@ -3907,7 +3910,7 @@ function genericReport(el,reps,key){
 function collStats(el,LG){
   const T=collCfg().terms,B=ageBands(T);
   const xs=Object.values(LG).filter(x=>!/عينات/.test(x.name)&&inScope(x.c));
-  const pays=Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='pay'&&inScope(e.c)&&(!ui.creg||custReg(e.c)===ui.creg));
+  const pays=Object.values(S.ev||{}).filter(e=>!e.del&&e.k==='pay'&&inScope(e.c)&&regOk(e.c));
   const tot=xs.reduce((s,x)=>s+Math.max(0,x.bal),0),od=xs.reduce((s,x)=>s+x.odAmt,0);
   const reps=[
    {k:'aging',icon:'⏳',title:'أعمار الديون',desc:'مديونية كل عميل موزعة حسب عمرها',ex:'يوضح: مديونية كل عميل موزعة: أقل من شهر، شهر، شهرين، 3 أشهر، حتى '+T+' يوم (ضمن مدة السداد)، وبعدها المتأخر موزع شهريًا: أكثر من 4 أشهر، 5، 6 ... حتى أكثر من سنة. المبلغ الذي تجاوز '+T+' يوم فقط يُحتسب متأخرًا.',
