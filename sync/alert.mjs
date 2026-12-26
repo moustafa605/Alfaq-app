@@ -168,7 +168,12 @@ if(!first){
   // تعديل بأثر رجعي (مقارنة برصيد ثابت التاريخ)
   if(W.snap&&W.snap.d){const sd=W.snap.d;const b=W.snap.b||{};const all=new Set([...Object.keys(b),...Object.keys(items)]);
     for(const c of all){const x=led(c);const v=R2(x.L.filter(r=>r.d<=sd).reduce((a,r)=>a+r.dr-r.cr,0));const old=b[c]||0;
-      if(Math.abs(v-old)>1){ERR.push('⚠️ <b>تعديل بتاريخ قديم في دفترة</b>: '+esc(nameOf(c))+' — رصيده يوم '+dmy(sd)+' كان '+fmt(old)+' وبقى '+fmt(v)+' (فرق '+fmt(v-old)+')');b[c]=v}}}
+      const P=(W.pend=W.pend||{});
+      if(Math.abs(v-old)<=1){delete P[c];continue}
+      // لازم الفرق يثبت في مزامنتين بينهم ساعة على الأقل قبل ما يطلع تنبيه (علشان التذبذب المؤقت أثناء المزامنة)
+      if(!P[c]||Math.abs(P[c].v-v)>1){P[c]={v,t:Date.now()};continue}
+      if(Date.now()-P[c].t<55*60e3)continue;
+      ERR.push('⚠️ <b>تعديل بتاريخ قديم في دفترة</b>: '+esc(nameOf(c))+' — رصيده يوم '+dmy(sd)+' كان '+fmt(old)+' وبقى '+fmt(v)+' (فرق '+fmt(v-old)+')');b[c]=v;delete P[c]}}
 }
 // تحديث اللقطة الثابتة كل 7 أيام
 if(!W.snap||!W.snap.at||Date.now()-W.snap.at>7*864e5){const sd=addD(-30),b={};Object.keys(items).forEach(c=>{const x=led(c);const v=R2(x.L.filter(r=>r.d<=sd).reduce((a,r)=>a+r.dr-r.cr,0));if(Math.abs(v)>0.5)b[c]=v});W.snap={d:sd,b,at:Date.now()}}
